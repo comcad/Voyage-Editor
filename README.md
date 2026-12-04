@@ -9,7 +9,6 @@ Pure JavaScript · Part of Voyage, with Voyage-Client and Voyage-Server
 
 <br />
 
-![License](https://img.shields.io/github/license/comcad/Voyage-Editor?style=for-the-badge)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2018-339933?style=flat-square&logo=nodedotjs&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ED?style=flat-square&logo=docker&logoColor=white)
 [![Voyage-Client](https://img.shields.io/badge/Client-Voyage--Client-blue?style=flat-square)](https://github.com/comcad/Voyage-Client)
@@ -18,8 +17,6 @@ Pure JavaScript · Part of Voyage, with Voyage-Client and Voyage-Server
 [![Last commit](https://img.shields.io/github/last-commit/comcad/Voyage-Editor?style=flat-square)](https://github.com/comcad/Voyage-Editor/commits/main)
 
 </div>
-<img width="2872" height="1448" alt="Screenshot of the Voyage Editor map editor" src="https://github.com/user-attachments/assets/312d9637-7013-4e0e-bcae-717a81a58c8d" />
-
 
 <br />
 

@@ -328,7 +328,7 @@ Questions, feedback, or want to help test? Come hang out on Discord.
 
 ## 📄 License
 
-- **License:** [MIT](LICENSE.txt)
+- **License:** [PolyForm Noncommercial License 1.0.0](LICENSE.txt)
 
 
 ## ⚠️ Disclaimer

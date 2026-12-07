@@ -2,7 +2,7 @@
 
 <img src="https://github.com/user-attachments/assets/f3327f7f-5a19-403d-b881-d540287cdf14" width="120" height="120" alt="Voyage Editor logo" />
 
-# Voyage Editor: Version 83 Map Editor
+# Voyage Editor: Version 83 Map, Item, NPC, and Mob Editor
 
 **An open-source version 83 map, item, NPC and quest editor that runs in your browser.**
 Pure JavaScript · Part of Voyage, with Voyage-Client and Voyage-Server

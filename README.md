@@ -41,7 +41,11 @@ Voyage is made up of five projects that work together, all reading one assets fo
 voyage-assets/                 # made by the extractor from your own .wz files
 ├── Map/ Npc/ String/ ...
 └── customs/                   # what Voyage-Editor publishes: files that stand in for the assets' own
-Voyage-Client/  Voyage-Server/  Voyage-Editor/  Voyage-Bots/    # each pointed at ../voyage-assets
+Voyage-Client/
+Voyage-Server/
+Voyage-Editor/
+Voyage-Bots/
+# each pointed at ../voyage-assets
 ```
 
 ## ✨ Features

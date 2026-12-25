@@ -6,8 +6,20 @@ services:
     container_name: voyage-editor
     # uid 1000, so what it writes (settings, drafts, the customs folder) is yours, not root's
     user: "1000:1000"
-    # host networking: it binds Editor.Port directly
-    network_mode: host
+    # Adjusting for Docker Desktop like Voyage-Client
+    # Explanation and fix by comcad
+    # Bridge networking with the page's port published. Host networking bound Server.Port directly, which
+    # worked on Linux but left the page unreachable on Docker Desktop (Mac and Windows): Desktop doesn't
+    # forward host-networked ports, so the container's own healthcheck passed while a browser got connection
+    # refused. A published port works the same everywhere.
+    ports:
+      # The page, the assets and the /ws relay. Both sides must match Server.Port in conf/editor.conf
+      # (the default, 3001): change one and the other must change too. Editor.Host must stay "0.0.0.0".
+      - "3001:3001"
+    extra_hosts:
+      # The machine running Docker. The /ws relay dials the host named in conf/editor.conf's Editor.Host
+      # from inside the container, so the Editor is reached through host.docker.internal
+      - "host.docker.internal:host-gateway"
     volumes:
       # The assets folder the extractor made, shared with Voyage-Client and Voyage-Server. The editor only reads it,
       # except its customs folder, where publishing writes (so it is mounted writable).

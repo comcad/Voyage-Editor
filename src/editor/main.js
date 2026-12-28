@@ -17,15 +17,15 @@ const TABS = [
   { id: 'npcs', name: 'NPCs', make: (el) => thingsTab(el, [['npc', 'NPCs']], 'Find an NPC by its number or name to change it, or make one of your own from a copy or from a picture you brought in.') },
   { id: 'mobs', name: 'Mobs', make: (el) => thingsTab(el, [['mob', 'Monsters']], 'Find a monster by its number or name to change its looks, its stats and what it drops, or make one of your own from a copy or from a picture you brought in.') },
   { id: 'quests', name: 'Quests', make: (el) => thingsTab(el, [['quest', 'Quests']], 'Find a quest by its number or name to change it, or make one of your own: what it says, which NPC gives it, what it needs and what it gives.') },
-  { id: 'jobs', name: 'Jobs', make: (el) => thingsTab(el, [['job', 'Mine'], ['gjob', 'The game’s']], 'Make a class of your own, or change one of the game’s jobs. In a class of yours, a Beginner becomes its 1st job by a questline, and goes on to the 2nd, 3rd and 4th by one each. The quests and the skills of every job are on its board.') },
-  { id: 'skills', name: 'Skills', make: (el) => thingsTab(el, [['skill', 'Mine'], ['gskill', 'The game’s']], 'Change one of the game’s skills, or make one of your own: what it does, its levels, its icon, its sounds and its animations from your pictures. Give it to any job, yours or the game’s.') },
+  { id: 'jobs', name: 'Jobs', make: (el) => thingsTab(el, [['job', 'Custom Jobs'], ['gjob', 'Game’s']], 'Make a class of your own, or change one of the game’s jobs. In a class of yours, a Beginner becomes its 1st job by a questline, and goes on to the 2nd, 3rd and 4th by one each. The quests and the skills of every job are on its board.') },
+  { id: 'skills', name: 'Skills', make: (el) => thingsTab(el, [['skill', 'Custom Skills'], ['gskill', 'Game’s']], 'Change one of the game’s skills, or make one of your own: what it does, its levels, its icon, its sounds and its animations from your pictures. Give it to any job, yours or the game’s.') },
   { id: 'import', name: 'Import', make: importTab },
 ];
 const root = document.getElementById('app');
 let session = { in: false, password: false };
 
 async function start() {
-  try { session = await api('/session'); } catch (e) { fill(root, h('main', { class: 'signin' }, h('h1', null, 'Voyage editor'), h('p', { class: 'error' }, e.message))); return; }
+  try { session = await api('/session'); } catch (e) { fill(root, h('main', { class: 'signin' }, h('h1', null, 'Voyage Editor'), h('p', { class: 'error' }, e.message))); return; }
   if (session.in) shell(); else signIn();
 }
 
@@ -41,7 +41,7 @@ function signIn(message = '') {
       catch (err) { error.textContent = err.message; button.disabled = false; pass.select(); }
     },
   }, h('label', null, 'Password', pass), button, error);
-  fill(root, h('main', { class: 'signin' }, h('h1', null, 'Voyage editor'), h('p', { class: 'muted' }, 'Sign in with the password set as Editor.Password in conf/editor.conf.'), form));
+  fill(root, h('main', { class: 'signin' }, h('h1', null, 'Voyage Editor'), h('p', { class: 'muted' }, 'Sign in with the password set as Editor.Password in conf/editor.conf.'), form));
   pass.focus();
 }
 
@@ -65,14 +65,14 @@ function shell() {
     m.el.hidden = false;
     m.tab.show?.();
     links.forEach((a, i) => { const on = TABS[i] === tab; a.classList.toggle('on', on); a.setAttribute('aria-selected', on); });
-    document.title = `${tab.name} - Voyage editor`;
+    document.title = `${tab.name} - Voyage Editor`;
   };
   // leaving the page with a map not yet saved asks first
   addEventListener('beforeunload', (e) => { if ([...made.values()].some((m) => m.tab.unsaved?.())) { e.preventDefault(); e.returnValue = ''; } });
   whenSignedOut(() => { removeEventListener('hashchange', open); for (const m of made.values()) m.tab.hide?.(); signIn('You were signed out. Sign in again.'); });
   const out = session.password ? h('button', { class: 'quiet', onclick: async () => { try { await api('/logout', { method: 'POST' }); } catch { /* signed out either way */ } location.reload(); } }, 'Sign out') : null;
   fill(root,
-    h('header', { class: 'top' }, h('div', { class: 'brand' }, 'Voyage editor'), h('nav', { role: 'tablist', 'aria-label': 'Sections' }, links), h('div', { class: 'top-right' }, out)),
+    h('header', { class: 'top' }, h('div', { class: 'brand' }, 'Voyage Editor'), h('nav', { role: 'tablist', 'aria-label': 'Sections' }, links), h('div', { class: 'top-right' }, out)),
     body);
   addEventListener('hashchange', open);
   open();

@@ -213,8 +213,8 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
 .map-at { font-variant-numeric: tabular-nums; color: var(--muted); white-space: pre; }
 @media (max-width: 760px) { .map-main { flex-direction: column; } .map-side { width: auto; max-height: 40vh; border-left: 0; border-top: 1px solid var(--border); } .map-stage { min-height: 300px; } }
 
-/* items, equips and NPCs */
-.tab.tab-items, .tab.tab-npcs, .tab.tab-quests { padding: 0; max-width: none; height: calc(100vh - 47px); align-content: stretch; }
+/* items, equips, NPCs, mobs, quests, jobs and skills */
+.tab.tab-items, .tab.tab-npcs, .tab.tab-mobs, .tab.tab-quests, .tab.tab-jobs, .tab.tab-skills { padding: 0; max-width: none; height: calc(100vh - 47px); align-content: stretch; }
 .things { display: flex; min-height: 0; height: 100%; }
 .thing-side { width: 320px; flex: none; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); gap: 8px; padding: 12px; background: var(--surface); border-right: 1px solid var(--border); align-content: start; min-height: 0; }
 .thing-side .segmented { width: max-content; }

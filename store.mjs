@@ -71,6 +71,7 @@ import { REACTOR_DROPS, openLinks } from './src/editor/reactordata.js';
 import { SOUND_FILE } from './src/editor/sounddata.js';
 import { addPlayer, playerRoutes, PLAYER_FILE } from './playerstore.mjs';
 import { addPacks, packRoutes } from './packs.mjs';
+import { packFileRoutes } from './packfiles.mjs';
 import { CHAIR_OWN, isChair } from './src/editor/chairs.js';
 import { linesOf, gameQuests, gameBook, gameJobName, gameLevel, beforeGame, GAME_JOB_IDS, madeFiles, lineChecks, jobsOf, skillJobs, bookFile, isMadeJob, classNumbers, isPassive, topOf, listed, MOST_SKILLS, TIER } from './src/editor/made.js';
 
@@ -1419,6 +1420,7 @@ export function customRoutes(api, guard, store) {
   api.put('/music/:name', guard, express.raw({ type: 'audio/mpeg', limit: '40mb' }), wrap((req, res) => { res.json(store.addTrack(req.params.name, req.body, Number(req.query.ms))); console.log(`music ${req.params.name} brought in`); }));
   reactorRoutes(api, guard, store);
   packRoutes(api, guard, store);
+  packFileRoutes(api, guard, store, bad);
   gameDataRoutes(api, store);
   shopRoutes(api, guard, store);
   playerRoutes(api, guard, store, bad);

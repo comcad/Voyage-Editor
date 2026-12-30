@@ -9,6 +9,7 @@ import { api } from './api.js';
 import { gatherer, savePack, readPack, plan, missing, bringIn, nameOf, isThing, stays, canBe, freeNumber, KIND_NAMES } from './pack.js';
 import { MapDoc } from './mapdoc.js';
 import { packMaker } from './packmaker.js';
+import { bringPacks, importedPacks, isImportedPack } from './packlists.js';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const label = (t) => `${KIND_NAMES[t.kind]} ${t.id}`;
@@ -156,15 +157,25 @@ export function importTab(host) {
   const kept = () => (apart && pack ? pack.things.filter((t) => t.kind === 'cash') : []), out2 = () => new Set([...off, ...kept().map((t) => t.key)]);
   const start = () => {
     pack = null;
-    const input = h('input', { type: 'file', accept: '.zip,application/zip', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) read(f); } });
+    const input = h('input', { type: 'file', accept: '.zip,application/zip', multiple: true, hidden: true, onchange: (e) => { const l = [...e.target.files]; e.target.value = ''; if (l.length) take(l); } });
     const drop = h('div', { class: 'drop', tabindex: 0, role: 'button', 'aria-label': 'Choose a zip to import', onclick: () => input.click(),
       onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } },
       ondragover: (e) => { e.preventDefault(); drop.classList.add('over'); }, ondragleave: () => drop.classList.remove('over'),
-      ondrop: (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) read(f); } },
+      ondrop: (e) => { e.preventDefault(); drop.classList.remove('over'); const l = [...e.dataTransfer.files]; if (l.length) take(l); } },
     h('strong', null, 'Drop a pack or an exported zip here, or click to choose it'), h('span', { class: 'muted' }, 'You see what is in it before anything is brought in.'));
     fill(body, h('p', { class: 'muted' }, 'Open a pack, or a zip made with Export zip on any tab: a map, an item, an equip, a pet, an NPC, a monster, a quest, a class, a skill, hair, a face, a skin colour, a coupon, a beauty parlour or entries of the Cash Shop, with everything it needs.'), drop, input,
       h('p', { class: 'muted' }, 'To bring in pictures, use Pictures... on the tab they are for. For music, use Music... on the Maps tab.'));
   };
+  /** Opens what was chosen: packs of imported things together, or one zip of any other kind. */
+  async function take(list) {
+    try {
+      const packs = [];
+      for (const f of list) if (await isImportedPack(f)) packs.push(f);
+      if (packs.length) { pack = null; if (packs.length < list.length) toast('The packs of imported things are opened. Open the others by themselves.', true); await bringPacks(body, packs, start); return; }
+      if (list.length > 1) toast('Only packs of imported things can be opened together: this is the first.', true);
+      await read(list[0]);
+    } catch (e) { say(e); }
+  }
   async function read(file) {
     fill(body, h('p', { class: 'empty' }, `Reading ${file.name}...`));
     try { pack = await readPack(file); asked = new Map(); said = new Map(); off = new Set(); scripts = new Map(); replace = false; name = file.name; apart = true; shopName = file.name.replace(/\.zip$/i, '').replace(/^cash-shop-/i, '').replace(/[-_]+/g, ' ').trim(); p = null; await again(); } catch (e) { toast(`${file.name} can’t be imported: ${e.message}.`, true); start(); return; }
@@ -277,15 +288,15 @@ export function importTab(host) {
       h('ul', { class: 'pack-list' }, rows.map((r, i) => h('li', { class: 'row' }, h('strong', null, `${KIND_NAMES[r.t.kind]} ${r.id}`), ` ${nameOf(r.t)}`, r.id !== r.t.id ? h('span', { class: 'muted' }, ` was ${r.t.id}`) : null, h('span', { class: 'spacer' }), states[i], h('button', { type: 'button', onclick: () => openOnTab(r.t.kind, r.id) }, 'Open')))),
       h('div', { class: 'dialog-foot' }, h('button', { type: 'button', onclick: start }, 'Import another'), draft ? h('button', { type: 'button', class: rows.length ? null : 'primary', onclick: () => { location.hash = '#shop'; } }, 'Open the Cash Shop') : null, rows.length ? pub : null));
   }
-  const maker = packMaker(), parts = { import: body, make: maker.el };
+  const maker = packMaker(), imported = importedPacks(), making = h('div', null, imported.el, maker.el), parts = { import: body, make: making };
   const tabs = h('div', { class: 'segmented', role: 'group', 'aria-label': 'What to do' }, [['import', 'Import'], ['make', 'Make a pack']].map(([k, text]) => h('button', { type: 'button', 'data-part': k, onclick: () => turn(k) }, text)));
   /** Shows one part of the tab. */
   function turn(k) {
     for (const [p2, el] of Object.entries(parts)) el.hidden = p2 !== k;
     for (const b of tabs.children) { const on = b.dataset.part === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
-    if (k === 'make') maker.show();
+    if (k === 'make') { maker.show(); imported.show(); }
   }
-  fill(host, h('section', { class: 'panel' }, h('header', { class: 'panel-head' }, h('h2', null, 'Import/Export'), tabs), body, maker.el));
+  fill(host, h('section', { class: 'panel' }, h('header', { class: 'panel-head' }, h('h2', null, 'Import/Export'), tabs), body, making));
   start(); turn('import');
-  return { show() { if (!maker.el.hidden) maker.show(); if (pack && p && body.querySelector('.pack-table')) { p = { ...p }; again().catch(say); } } };
+  return { show() { if (!making.hidden) { maker.show(); imported.show(); } if (pack && p && body.querySelector('.pack-table')) { p = { ...p }; again().catch(say); } } };
 }

@@ -31,7 +31,7 @@ function addTo(tree, more) {
 }
 
 /** What a pack adds to a file, only what is published: the items' nodes, or their names. */
-function only(rel, more, on) {
+export function only(rel, more, on) {
   const is = (k) => on.has(Number(k)), out = {};
   if (rel.startsWith('Item/')) return Object.fromEntries(Object.entries(more).filter(([k]) => is(k)));
   for (const [k, v] of Object.entries(more)) if (/^\d{4,8}$/.test(k)) { if (is(k)) out[k] = v; } else if (isObj(v)) { const has = only(rel, v, on); if (Object.keys(has).length) out[k] = has; }

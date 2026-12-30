@@ -1,6 +1,6 @@
 /** NPCs and what they do: how they look, what they say, what they sell, and their quests. */
 import { compileDialogue, CHECKS } from '../../src/editor/dialogue-script.js';
-import { api, str, int, num, bool, one, arr, obj, ref, wrong, isObj, idOf, itemOf, jobOf, open, save, called, nameOf, numberFor, newNumber, slug, RESTART } from '../kit.mjs';
+import { api, str, int, num, bool, one, arr, obj, ref, wrong, isObj, idOf, itemOf, jobOf, open, save, called, nameOf, numberFor, newNumber, slug, stateOf, RESTART } from '../kit.mjs';
 import { SOURCE, framesOf, sizeTo, within, keep, recoloured, RECOLOUR } from '../pics.mjs';
 import { character, characterFrame, poseFrames, strip, canvasOf, pictureOf } from '../draw.mjs';
 import { publish, lookId, problemsOf } from './general.mjs';
@@ -8,7 +8,7 @@ import { placeLife, PLACE } from './maps.mjs';
 
 // ---------------------------------------------------------------- how someone looks
 export const PERSON = obj({
-  hair: str('Which hair: its number or name, its colour in it ("Black Toben Hair")'), face: str('Which face: its number or name'), skin: str('light, tan, dark, pale, blue, green, white, pink, or its number'), equips: arr(str(), 'What is worn, by number or name: a cap, an overall or a top and a bottom, shoes, a cape, a weapon...'),
+  hair: str('Which hair: its number or name, its colour in it ("Black Toben Hair")'), face: str('Which face: its number or name'), skin: str('light, tan, dark, pale, blue, green, white, pink, one of the person’s own, or its number'), equips: arr(str(), 'What is worn, by number or name: a cap, an overall or a top and a bottom, shoes, a cape, a weapon...'),
   gender: one(['male', 'female']), pose: str('How they stand: "stand1" when left out (or "sit", "alert"...)'),
 }, [], 'Somebody put together from the game’s own character parts, as a player is: they fit in with the game, and breathe and blink');
 export const LOOK = obj({
@@ -37,8 +37,8 @@ export async function lookPoses(look, kind, name, a) {
     return t;
   }
   if (look.character) {
-    const p = look.character, skin = p.skin === undefined ? 0 : SKIN[p.skin.toLowerCase()] ?? Number(p.skin), gender = p.gender === 'female' ? 1 : 0;
-    if (!Number.isInteger(skin)) wrong(`There is no skin “${p.skin}”. There is: ${Object.keys(SKIN).join(', ')}.`);
+    const p = look.character, skin = p.skin === undefined ? 0 : SKIN[p.skin.toLowerCase()] ?? (await api('/player')).skin.find((s) => s.name.toLowerCase() === p.skin.toLowerCase())?.id ?? Number(p.skin), gender = p.gender === 'female' ? 1 : 0;
+    if (!Number.isInteger(skin)) wrong(`There is no skin “${p.skin}”. There is: ${Object.keys(SKIN).join(', ')}, and the person’s own.`);
     const equips = [];
     for (const e of p.equips || []) equips.push(await idOf('equip', e, a));
     const c = await character({ skin, gender, hair: p.hair ? await lookId('hair', p.hair, a) : gender ? 31000 : 30030, face: p.face ? await lookId('face', p.face, a) : gender ? 21000 : 20000, equips }), pose = p.pose || c.standAction(), n = c.frameCount(pose), order = n >= 3 && /^(stand|alert)/.test(pose) ? [0, 1, 2, 1] : Array.from({ length: n }, (_, i) => i);
@@ -187,15 +187,16 @@ const QUEST = obj({
   log: obj({ before: str(), during: str(), after: str() }, [], 'What the quest log says. What is counted is added to during by itself'), give_first: arr(COUNTED('What they get as it starts'), 'Items they get as it starts, to deliver or use'),
   reward: obj({ exp: int(), mesos: int(), fame: int(), items: arr(obj({ item: ref('Which item'), count: int('How many (1)', { minimum: 1, maximum: 9999 }), how: one(['always', 'choice', 'random'], 'always; one they choose out of all marked choice; or one of all marked random') }, ['item'], undefined, { plain: () => 'item' })) }, [], 'What they get'),
   repeat_after: int('It can be done again after so many minutes (once only when left out)', { minimum: 1 }), time_limit: int('Seconds to finish it in', { minimum: 1 }), area: int('Which page of the quest log: 10 Job, 20 Maple Island, 30 Victoria Island, 33 Elnath and Aquaroad, 37 Ludus Lake, 41 Leafre, 44 Mu Lung and Nihal, 46 Temple of Time, 47 Party, 50 Event (30 when left out)'),
-}, ['name'], 'One quest');
+}, [], 'One quest. A new one needs a name');
 const lines = (l) => Object.fromEntries((l || []).map((s, i) => [String(i), s]));
 /** Makes quests of what was asked for, each after the one before when they are a chain. Gives their numbers. */
 async function makeQuests({ npc, quests, chain = quests.length > 1 }, a) {
   const main = npc === undefined ? null : await idOf('npc', npc, a), out = [];
   let before = null;
-  const group = chain && quests.length > 1 ? `${quests[0].name}` : null, plan = [];
+  const plan = [];
   for (const q of quests) {   // everything is looked up first, so that nothing is saved when something isn't there
     const rec = q.id !== undefined ? await open('quest', q.id).then((r) => (r.state.draft || r.state.live || r.state.assets ? r : null), () => null) : null;
+    q.name ||= rec?.tree.QuestInfo?.name || wrong(`A new quest needs a name (quests[${quests.indexOf(q)}]).`);
     const giver = q.giver ? await idOf('npc', q.giver, a) : Number(rec?.tree.Check?.[0]?.npc) || main || wrong(`Who gives “${q.name}”? Give npc, or its giver.`), receiver = q.receiver ? await idOf('npc', q.receiver, a) : Number(!q.giver && rec?.tree.Check?.[1]?.npc) || giver;
     const p = { q, rec, giver, receiver, hunt: [], bring: [], first: [], items: [], jobs: [], after: [] };
     for (const m of q.hunt || []) p.hunt.push({ id: await idOf('mob', m.monster, a), count: m.count });
@@ -207,6 +208,7 @@ async function makeQuests({ npc, quests, chain = quests.length > 1 }, a) {
     for (const m of p.bring) if (m.mob) { const r = await open('mob', m.mob); if (r.drops === null || r.drops === undefined) { m.mob = null; a.note(`${called('mob', r.id, nameOf('mob', r))} is the game’s: giving it a drop list here would take the place of all it drops now, so “${q.name}”’s item was not put on it. Make a copy of it to drop the item (make_monster, like), or set its whole list with make_monster.`); } }
     plan.push(p);
   }
+  const group = chain && quests.length > 1 ? `${quests[0].name}` : null;
   for (const p of plan) {
     const { q, rec } = p, id = rec ? rec.id : q.id !== undefined ? await numberFor('quest', q.id) : await newNumber('quest'), t = rec?.tree || { QuestInfo: {}, Check: { 0: {}, 1: {} }, Act: { 0: {}, 1: {} }, Say: { 0: {}, 1: {} } };
     for (const k of ['Check', 'Act', 'Say']) { t[k] ??= {}; t[k][0] ??= {}; t[k][1] ??= {}; }
@@ -296,7 +298,10 @@ export default [
     input: obj({ npc: ref('Whose shop'), ...SHOP, add: bool('Add to the shop it has'), close: bool('Take the shop away'), publish: bool('Put it in the game too') }, ['npc']),
     async run(x, a) {
       const n = await idOf('npc', x.npc, a), rec = await open('npc', n), name = called('npc', n, nameOf('npc', rec));
+      const games = !rec.shop && (await stateOf('npc', n)).assets;   // (what one of the game's sells is on the game server and can't be read here)
+      if (games && x.add) wrong(`${name} is one of the game’s. If it has a shop, what it sells is on the game server and can’t be read from here, so adding to it would lose the rest. Without add, the lists given are all it sells from then on. Or give an NPC of the person’s own this shop.`);
       rec.shop = x.close ? null : await shopOf(x, rec.shop, a);
+      if (games && !x.close) a.note(`${name} is one of the game’s: once this is published, it sells only this, whatever it sold before.`);
       await save(rec);
       a.did(`${x.close ? 'took away' : 'filled'} the shop of ${name}`).line(x.close ? `${name} has no shop now.` : `${name} sells ${rec.shop.sells.map((r) => `${r.item} at ${r.price}`).join(', ') || 'nothing'}${rec.shop.buys.length ? `, and buys ${rec.shop.buys.map((r) => `${r.item} at ${r.price}`).join(', ')}` : ''}.`);
       for (const b of await problemsOf('npc', rec)) if (/shop/.test(b)) a.note(b);

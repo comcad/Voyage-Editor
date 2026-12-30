@@ -2,14 +2,14 @@
 import { trimmed } from '../../src/editor/effects.js';
 import { FIRST_MOVES, boxed, iconsOf, movesOf } from '../../src/editor/petmake.js';
 import { EVOLVE_MOST, PET_EVENTS, PET_MONOLOG, PET_POSES, addCommand, evolving, fillIn, giveManners, commandWords, hasFrames, numbered, petPoses, poseOf, removeCommand, say, setEvolving } from '../../src/editor/pets.js';
-import { str, int, num, bool, one, arr, obj, ref, api, wrong, idOf, open, save, called, nameOf, numberFor, slug, RESTART } from '../kit.mjs';
+import { str, int, num, bool, one, arr, obj, ref, api, wrong, isObj, idOf, open, save, called, nameOf, numberFor, slug, RESTART } from '../kit.mjs';
 import { SOURCE, RECOLOUR, hexOf, make, keep, recoloured, sizeTo } from '../pics.mjs';
 import { balloonCuts, clrOf, cutBalloon, cutTag, inkOn, tagCuts } from '../../src/editor/petart.js';
 import { drawBalloon, drawTag } from '../../src/editor/pettry.js';
 import { ANIMATION, animation, kept } from './art.mjs';
 import { canvasOf, pictureOf, poseFrames, strip } from '../draw.mjs';
 import { publish, problemsOf, wornOnPets } from './general.mjs';
-import { GOES_WITH, GUIDE_HATS, TOOL_DOES, TOOL_NUMBERS, canBeClothes, canBeTool, isTool, toolPlace, dress, firstPlace, isClothes, isForPet, isPetEquip, petFrameAt, petsFor, placesOf, putWear, setPetsFor, takeOff, wearersOf } from '../../src/editor/petwear.js';
+import { GOES_WITH, GUIDE_HATS, TOOL_DOES, TOOL_NUMBERS, canBeClothes, canBeTool, isTool, toolPlace, dress, firstPlace, isClothes, isForPet, isPetEquip, petFrameAt, petsFor, placesOf, ownWear, putWear, setPetsFor, takeOff, wearersOf } from '../../src/editor/petwear.js';
 import { made as drawnSo } from '../../src/editor/picedit.js';
 
 const folderOf = (name) => slug(name, 30).replace(/_/g, ' ');
@@ -38,7 +38,7 @@ export default [
     input: obj({
       id: int('The pet to change. Left out: a new one'), name: str('Its name'), description: str('What it says when pointed at'), picture: SOURCE, height: int('How tall it is made, in pixels (40; a character is about 65)', { minimum: 10, maximum: 400 }), like: ref('Or: a copy of this pet, which wears the same clothes'), recolour: RECOLOUR, icon: SOURCE,
       animations: arr(obj({ name: str(`Which: ${Object.entries(PET_POSES).slice(0, 9).map(([k, v]) => `${k} (${v})`).join(', ')}; or another for a command, as ${Object.keys(PET_POSES).slice(9).join(', ')}`), animation: ANIMATION }, ['name', 'animation']), 'Animations of its own, facing left'),
-      name_tag: SOURCE, name_colour: str('The name’s colour on it, "#rrggbb" (black or white when left out)'), balloon: SOURCE, balloon_colour: str('The colour of the words in it'),
+      name_tag: SOURCE, name_colour: str('The name’s colour on it, "#rrggbb" (black or white when left out)'), balloon: { ...SOURCE, short: `${SOURCE.short} An empty balloon without its tail: that is added. Its corners stay as drawn, its middle grows with the words` }, balloon_colour: str('The colour of the words in it'),
       days: int('How many days it lives before it is a doll (90)', { minimum: 1, maximum: 9999 }), hungry: int('How fast it gets hungry: 0 never, 1 slowly, 2 as most, up to 6', { minimum: 0, maximum: 6 }),
       commands: arr(COMMAND, 'What it obeys, in place of what it obeyed'), fed: arr(str(), 'What it says when it eats'), full: arr(str(), 'What it says when it doesn’t want to'),
       says: obj(Object.fromEntries([...Object.entries(PET_EVENTS).map(([k, v]) => [k, str(v)]), ['now_and_then', arr(str(), 'Of itself, once in half an hour')]]), [], 'What it says by itself, for an owner with the auto-speaking item'),
@@ -48,7 +48,7 @@ export default [
     async run(x, a) {
       let rec = x.id === undefined ? null : await open('pet', x.id).catch(() => null);
       const fresh = !rec;
-      if (rec?.state?.assets) wrong('That is one of the game’s pets, which stay as they are: make one of your own with like.');
+      if (rec?.state?.assets) wrong('That is one of the game’s pets. make_pet makes one of the person’s own from it (like). To change the game’s itself: edit (its values, words and lines) and set_picture (its looks), with kind pet.');
       if (fresh) {
         if (!x.name) wrong('Give it a name.');
         if (!x.picture && x.like === undefined && !x.animations) wrong('Give a picture of it, or like: a pet to start from.');
@@ -153,7 +153,17 @@ export default [
       if (sources.length && isTool(rec.id)) wrong('A tool isn’t drawn on pets: give icon, not picture.');
       if (x.does) { for (const [k] of TOOL_DOES) i[k] = x.does.includes(k) ? 1 : 0; a.line(`With it a pet: ${TOOL_DOES.filter(([k]) => i[k]).map(([, v]) => v).join(', ')}. It goes in the place of the ${toolPlace(rec.id, t)}.`); }
       if (sources.length && !x.pets) wrong('Say which pets it is put on: pets, or ["all"].');
-      if (x.pets && !sources.length) wrong('Give its picture again to put it on pets.');
+      const only = !fresh && !sources.length && x.pets;   // (moved where it is, on these pets alone)
+      if (only && !x.move) wrong('Give its picture again to put it on pets (or move, to move it where it is).');
+      if (!fresh && !sources.length && (x.size !== undefined || x.turn !== undefined || x.goes_with)) wrong('Another size, turn or goes_with is made from its picture: give picture and pets too.');
+      if (!fresh && !sources.length && x.move) {
+        const all = wearersOf(t), ids = only && !x.pets.some((p) => String(p).toLowerCase() === 'all') ? await Promise.all(x.pets.map((p) => idOf('pet', p, a))) : all, seen = new Set();
+        if (isTool(rec.id) || !all.length) wrong('It isn’t drawn on any pet, so there is nothing to move.');
+        const bare = ids.filter((p) => !all.includes(p)); if (bare.length) wrong(`Pet ${bare.join(', ')} doesn’t wear it: put it on with picture and pets.`);
+        const each = (o) => { if (!isObj(o) || seen.has(o)) return; seen.add(o); if (typeof o._canvas === 'string') { o.origin = [(o.origin?.[0] || 0) - Math.round(x.move[0]), (o.origin?.[1] || 0) - Math.round(x.move[1])]; return; } Object.values(o).forEach(each); };
+        for (const p of ids) { ownWear(t, p); each(t[p]); }
+        a.line(`Moved by [${x.move.map(Math.round).join(', ')}] on ${ids.length} pet${ids.length === 1 ? '' : 's'}.`);
+      }
       const pics = [];
       for (const s of sources) pics.push(trimmed([await make(s, { kind: 'equip', answer: a })]).list[0]);
       const icons = async (canvas) => { const { icon, origin } = iconsOf(canvas); i.icon = { ...(await keep(icon, 'equip', `${slug(name, 24)}_icon`, { folder })).node, origin: [origin[0], icon.height] }; i.iconRaw = structuredClone(i.icon); };

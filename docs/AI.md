@@ -31,19 +31,22 @@ The app has to be able to reach the editor. An app on your computer or your netw
 |---|---|
 | An NPC with a look, a dialogue and a shop | `make_npc`, `set_dialogue`, `set_shop` |
 | Quests and questlines | `make_quests` |
-| Items, weapons, clothes, monsters | `make_item`, `make_equip`, `make_monster` |
+| Items: potions, scrolls, chairs, boxes with prizes, throwing stars | `make_item` |
+| Weapons and clothes | `make_equip` |
+| Monsters: poses, attacks, skills, drops | `make_monster` |
 | Pets: animations, commands, lines, what they turn into | `make_pet` |
 | What pets wear, from one picture for many of them | `make_pet_equip` |
-| Hair, faces, skin colours and expressions for players | `make_style`, `make_expression` |
+| Hair, faces, skin colours and expressions for players, or the game's own expressions changed | `make_style`, `make_expression` |
 | Hit numbers, or the game's own in other colours | `make_hit_numbers` |
 | Who gives them: a beauty parlour, a coupon | `set_salon`, `make_coupon` |
 | Maps: ground, platforms, ropes, portals, objects, who is on them | `make_map`, `edit_map`, `read_map` |
 | To learn from the game's maps, compare with them, or take parts of them | `analyze_map`, `list_pieces`, `edit_map` (`copy_from`) |
 | To find what looks or plays wrong on a map | `lint_map` |
 | Classes and skills | `make_class`, `make_skill` |
-| The UI and the login screen | `edit_look`, `read_look` |
-| What the Cash Shop sells, where and for how much | `read_shop`, `edit_shop`, `shop_drafts` |
+| The UI, on computers and phones, and the login screen | `edit_look`, `read_look` |
+| What the Cash Shop sells, where and for how much, with a picture of it | `read_shop`, `edit_shop`, `shop_drafts` |
 | Pictures and music of your own | `make_picture`, `set_picture`, `organise_pictures`, `add_music`, `upload_link` |
+| Another number for a map, a pet, what pets wear, a hair, a face or a skin colour | `change_number` |
 | Anything else about anything | `open`, `edit`, `copy` |
 | To see it, check it, put it in the game | `view`, `check`, `publish`, `unpublish` |
 | To see whether players really get it | `check_live` |
@@ -51,6 +54,15 @@ The app has to be able to reach the editor. An app on your computer or your netw
 | To go back | `history`, `undo` |
 
 It can also change the game's own things, as you can. The game's files themselves are never touched.
+
+## What it can't do
+
+- Give a monster sounds of its own, new skills or new summons. It can use the ones the game has.
+- Make new reactors. It can put the game's on a map.
+- Read what the game's own monsters drop, what its NPCs sell, or its scripts. The editor doesn't have these, but it can replace them.
+- Make clothes, shoes, gloves or capes from one picture.
+- See the phone's UI. It can change it, and you look at it.
+- Restart the game.
 
 ## Pictures
 

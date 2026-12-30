@@ -159,6 +159,8 @@ export const newNumber = (kind, like = 0) => {
   if (kind === 'map') return freeNumber('map', 985000000, 989999900, 100);
   if (kind === 'equip' && isTool(like)) return api('/free/tool').then((r) => r.id);
   if (kind === 'equip' && isClothes(like)) return api('/free/wear').then((r) => r.id);   // (what pets wear has few numbers the game takes)
+  // (what a scroll goes on is in its number: 20430xx is one-handed swords)
+  if (kind === 'item' && Math.floor(like / 10000) === 204) { const p = Math.floor(like / 100) * 100; return freeNumber('item', p + 20, p + 99).catch(() => wrong(`There is no free number left for another scroll like ${like}: give an id.`)); }
   if (kind === 'equip' || kind === 'item') { const p = Math.floor(like / 10000) * 10000; return freeNumber(kind, p + 9000, p + 9998).catch(() => freeNumber(kind, p + 1, p + 9999)); }
   return freeNumber(kind);
 };
@@ -171,8 +173,8 @@ export async function numberFor(kind, asked, like = 0) {
 }
 
 /** Things a record names that aren't here, in words. */
-export async function missing(kind, rec) {
-  const list = refs(kind, rec).filter((r) => !r.soft), keys = [...new Set(list.map((r) => (r.kind === 'picture' && /^maps\/background \d+$/.test(r.id) ? null : r.key)).filter(Boolean))];
+export async function missing(kind, rec, only = '') {
+  const list = refs(kind, rec).filter((r) => !r.soft && r.key?.startsWith(only)), keys = [...new Set(list.map((r) => (r.kind === 'picture' && /^maps\/background \d+$/.test(r.id) ? null : r.key)).filter(Boolean))];
   if (!keys.length) return [];
   const here = {};
   for (let i = 0; i < keys.length; i += 5000) Object.assign(here, await api('/here', { method: 'POST', body: { keys: keys.slice(i, i + 5000) } }));

@@ -43,7 +43,7 @@ export default [
       // its levels
       const n = x.levels || topOf(t) || 20, ends = endsOf(t), can = fieldsFor(type), two = (v) => (v.length < 2 ? [v[0], v[0]] : v);
       // (a buff that says what it raises raises nothing else)
-      if (fresh && type === 'buff' && Object.keys(x.values || {}).some((k) => !['mpCon', 'time', 'cooltime', 'hpCon', 'moneyCon'].includes(k))) for (const k of Object.keys(ends)) if (!['mpCon', 'time', 'lt', 'rb'].includes(k)) delete ends[k];
+      if (fresh && ['buff', 'passive'].includes(type) && Object.keys(x.values || {}).some((k) => !['mpCon', 'time', 'cooltime', 'hpCon', 'moneyCon'].includes(k))) for (const k of Object.keys(ends)) if (!['mpCon', 'time', 'lt', 'rb'].includes(k)) delete ends[k];
       for (const [k, v] of Object.entries(x.values || {})) { if (!can.includes(k)) wrong(`The kind ${type} has no ${k}. It has: ${can.join(', ')}.`); ends[k] = two(v); }
       if (needsReach(type, o.shape || '') && !ends.lt) Object.assign(ends, reachFor(type));
       if (x.reach) { if (!canReach(type)) wrong(`The kind ${type} reaches nothing.`); const was = ends.lt ? ends : { ...ends, ...reachFor(type) }, r = (v, d) => (v ? two(v) : d), f = r(x.reach.front, was.lt.map((p) => -p[0])), u = r(x.reach.up, was.lt.map((p) => -p[1])), b = r(x.reach.back, was.rb.map((p) => p[0])), w = r(x.reach.down, was.rb.map((p) => p[1])); ends.lt = [0, 1].map((i) => [-f[i], -u[i]]); ends.rb = [0, 1].map((i) => [b[i], w[i]]); }

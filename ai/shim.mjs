@@ -16,7 +16,11 @@ globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
   if (!u.startsWith('/')) return out(url, init);
   await before.send(u, init.method || 'GET');
-  return out(base + u, { ...init, headers: { ...init.headers, 'X-Voyage-Ai': `${workerData.secret}.${running.id}` } });
+  const how = init.method || 'GET', again = how === 'GET' || how === 'PUT' || u.endsWith('/here');   // (what does no harm twice)
+  for (let n = 1; ; n++) {
+    try { return await out(base + u, { ...init, headers: { ...init.headers, 'X-Voyage-Ai': `${workerData.secret}.${running.id}` } }); }
+    catch (e) { if (!again || n > 3) throw e; console.error(`${how} ${u}: ${e.cause?.code || e.message}, asked again`); await new Promise((r) => setTimeout(r, 100 * n)); }
+  }
 };
 class Img extends Picture {
   set src(v) {

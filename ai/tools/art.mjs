@@ -84,14 +84,14 @@ export default [
       if (x.animation) {
         if (!keys.length) wrong('Say where: at.');
         const parent = keys.length > 1 ? get(keys.slice(0, -1)) : rec.tree, last = keys[keys.length - 1];
-        if (!isObj(parent)) wrong(`There is no ${keys.slice(0, -1).join('/')}.`);
+        if (!isObj(parent)) wrong(`There is no ${keys.slice(0, -1).join('/')}.${x.kind === 'mob' && /^attack\d\/info\//.test(x.at) ? ' attacks in make_monster gives an attack its ball, hit and effect.' : ''}`);
         if (isCanvas(now) || /icon/i.test(last)) {
           const icon = /icon/i.test(last), f = (await animation(x.animation, 'feet', x.kind, a))[0]; let c = f.canvas;
           if (icon) c = within(c, 32, 32); else if (x.keep_size !== false && now?._w) { const k = Math.min(now._w / c.width, now._h / c.height); c = sizeTo(c, c.width * k, c.height * k); }
           const k = await keep(c, x.kind, `${slug(name, 22)}_${slug(last, 12)}`, { folder }); parent[last] = replaced(now || {}, k, icon ? 'icon' : 'share');
           if (last === 'icon' && 'iconRaw' in parent) parent.iconRaw = structuredClone(parent.icon);
         } else {
-          const slot = ['skill', 'gskill'].includes(x.kind) ? keys[0] : 'feet', list = await animation(x.animation, ['effect', 'effect0', 'ball', 'hit', 'affected'].includes(slot) ? slot : 'feet', x.kind, a), was = isObj(now) ? Object.fromEntries(Object.entries(now).filter(([k]) => !/^\d+$/.test(k) && k !== '_order')) : {};
+          const slot = ['skill', 'gskill'].includes(x.kind) ? keys[0] : /^(bullet|ball|hit)$/.test(last) ? 'ball' : 'feet', list = await animation(x.animation, ['effect', 'effect0', 'ball', 'hit', 'affected'].includes(slot) ? slot : 'feet', x.kind, a), was = isObj(now) ? Object.fromEntries(Object.entries(now).filter(([k]) => !/^\d+$/.test(k) && k !== '_order')) : {};
           if (rec.tree.info?.link) wrong(`It looks like ${rec.tree.info.link} (info/link). Give it all its looks with make_${x.kind} first.`);
           parent[last] = { ...was, ...(await kept(list, x.kind, `${slug(name, 20)}_${slug(last, 10)}`, folder, x.kind === 'mob' || x.kind === 'pet' ? (f) => ({ lt: [-f.origin[0], -f.origin[1]], rb: [f.canvas.width - f.origin[0], f.canvas.height - f.origin[1]] }) : undefined)) };
         }

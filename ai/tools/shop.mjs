@@ -2,6 +2,8 @@
 import { api, str, int, num, bool, one, arr, obj, wrong, itemOf, called, draftsNamed, RESTART, SHOP_NEXT as NEXT } from '../kit.mjs';
 import { publish } from './general.mjs';
 import { GENDERS, MARKS, MESO, TABS, cleanEntry, contentsOf, entryName, freeSN, inOrder, isMakeable, isPackage, itemKind, movedTo, packageOf, periodWords, placeOf, placed, problemsOf, twinKey } from '../../src/editor/shop.js';
+import { shopPaint } from '../../src/editor/shopview.js';
+import { canvasOf } from '../draw.mjs';
 
 const MARK = { none: -1, new: 0, sale: 1, hot: 2, event: 3 }, GENDER = { anyone: 2, male: 0, female: 1 };
 const clean = (s) => String(s ?? '').trim().toLowerCase();
@@ -34,13 +36,30 @@ function tabFrom(s, v) {
   return [hits[0].cat, hits[0].sub];
 }
 
+/** The shop's window with a sub-tab open, drawn as the page's "As in the game" draws it. */
+async function drawShop(s, [cat, sub], page, a) {
+  const icons = new Map(), c = canvasOf(1600, 1200), m = {
+    tabs: s.tabs, items: s.rows, icons, at: s.at, name: s.name, problems: s.problems,
+    want: async (ids) => { const l = [...new Set(ids)].filter((id) => !icons.has(id)); if (l.length) for (const [id, i] of Object.entries(await api('/shop/icons', { method: 'POST', body: { ids: l } }))) icons.set(Number(id), i); },
+  };
+  const v = shopPaint(c, m, cat, sub, { picked: () => new Set(), pick() {}, go() {}, turn() {} }, () => {});
+  if (page > v.pages) wrong(`That tab has ${v.pages} page${v.pages === 1 ? '' : 's'}.`);
+  v.p.page = page - 1;
+  await v.load; await v.want(); v.draw();
+  for (let i = 0; i < 100 && v.pics().length; i++) { await new Promise((r) => setTimeout(r, 40)); v.draw(); }
+  const half = canvasOf(800, 600); half.getContext('2d').drawImage(c, 0, 0, 800, 600);
+  a.line(`${TABS[cat] || cat} > ${s.tab(cat, sub)?.name || sub}, page ${page} of ${v.pages}: ${v.count} for sale there, as players see them once everything is published. The character and the bag aren’t drawn.`).show(half);
+}
+
 export default [
   {
     name: 'read_shop', title: 'Look in the Cash Shop', readOnly: true,
     description: 'What the Cash Shop sells: its sub-tabs with how much is on each, or the entries of one in the order players see them, or a search through all of it (also what is not on sale). Each entry has its SN (the number edit_shop takes), item, price, days, tab and marks. Changes not published yet are in it and said so.',
-    input: obj({ tab: str('One sub-tab: "Equip > Hat"'), query: str('Words of a name, or the start of an SN or an item’s number'), show: one(['on_sale', 'off_sale', 'changed', 'problems', 'all'], 'Which ones; on_sale when left out (all in a search)'), from: int('Go on from this one', { minimum: 0 }) }),
-    async run({ tab, query, show, from = 0 }, a) {
-      const s = await theShop(), q = clean(query), which = show || (q ? 'all' : 'on_sale');
+    input: obj({ tab: str('One sub-tab: "Equip > Hat"'), query: str('Words of a name, or the start of an SN or an item’s number'), show: one(['on_sale', 'off_sale', 'changed', 'problems', 'all'], 'Which ones; on_sale when left out (all in a search)'), from: int('Go on from this one', { minimum: 0 }), picture: bool('With tab: a picture of the shop’s own window with it open, as players will see it, changes that wait included'), page: int('Which page of it (1); ten are on each', { minimum: 1 }) }),
+    async run({ tab, query, show, from = 0, picture, page = 1 }, a) {
+      const s = await theShop();
+      if (picture) { await drawShop(s, tabFrom(s, tab || wrong('Say which tab: "Equip > Hat".')), page, a); return; }
+      const q = clean(query), which = show || (q ? 'all' : 'on_sale');
       if (!tab && !q && (!show || show === 'on_sale')) {
         const n = [...s.rows.values()].filter((r) => r.draft).length;
         a.line(...s.tabs.map((t) => { const l = s.on(t.cat, t.sub); return `${TABS[t.cat] || t.cat} > ${t.name}: ${l.filter(([, x]) => x.OnSale).length} on sale, ${l.length} in all`; }), n ? `${n} changed and not published yet (show: changed).` : 'Nothing waits to be published.');
@@ -124,8 +143,8 @@ export default [
   },
   {
     name: 'shop_drafts', title: 'Whole drafts of the Cash Shop', idempotent: false,
-    description: 'Drafts of the whole Cash Shop, kept side by side: each zip brought in with import_zip is one. list says which there are; look what one has; keep makes one of the shop as it is now, with its changes; publish puts one in the game, in place of what is published (which is kept as a draft first) or, with add, beside it; rename and delete.',
-    input: obj({ do: one(['list', 'look', 'keep', 'publish', 'rename', 'delete'], 'What to do'), draft: str('Which one: its name or its id'), name: str('For keep and rename'), add: bool('With publish: keep what is published now too') }, ['do']),
+    description: 'Drafts of the whole Cash Shop, kept side by side: each zip brought in with import_zip is one. list says which there are; look what one has; keep makes one of the shop as it is now, with its changes; publish puts one in the game, in place of what is published (which is kept as a draft first) or, with add, beside it; rename and delete; load puts what one has among the changes that wait in the shop now, to change it further.',
+    input: obj({ do: one(['list', 'look', 'keep', 'load', 'publish', 'rename', 'delete'], 'What to do'), draft: str('Which one: its name or its id'), name: str('For keep and rename'), add: bool('With publish: keep what is published now too') }, ['do']),
     async run({ do: what, draft, name, add }, a) {
       const all = await api('/shop/kept');
       if (what === 'list') { a.line(...all.map((k) => `“${k.name}” (${k.id}): ${k.count} entries${k.live ? ', in the game now' : ''}`), !all.length && 'There are none.'); return; }
@@ -140,6 +159,7 @@ export default [
       if (what === 'rename') { const r = await api(`/shop/kept/${k.id}`, { method: 'PUT', body: { name: name || '' } }); a.did(`renamed a draft of the Cash Shop to “${r.name}”`).line(`It is called “${r.name}” now.`); return; }
       if (what === 'delete') { await api(`/shop/kept/${k.id}`, { method: 'DELETE' }); a.did(`deleted the draft “${k.name}” of the Cash Shop`).line(`Deleted “${k.name}”. What players have stays.`); return; }
       const { entries } = await api(`/shop/kept/${k.id}`), ids = new Set();
+      if (what === 'load') { await api('/shop', { method: 'PUT', body: { entries } }); a.did(`put the draft “${k.name}” among the changes of the Cash Shop`).line(`${Object.keys(entries).length} entries of “${k.name}” are among the changes that wait now, over what was changed of the same ones. edit_shop changes them further; other changes stay as they are.`); return; }
       for (const [sn, t] of Object.entries(entries)) { const r = s.rows.get(Number(sn)) || { sn: Number(sn), game: null, live: null }; s.rows.set(Number(sn), { ...r, draft: null, live: null, now: t }); }
       for (const t of Object.values(entries)) if (t.OnSale) for (const id of [t.ItemId, ...contentsOf(t).map((sn) => s.at(sn)?.ItemId)]) if (id && isMakeable(id)) ids.add(id);
       const items = await Promise.all([...new Set([...ids, ...Object.values(entries).map((t) => t.ItemId)])].filter((id) => !(id in s.names) || id in s.own).map((id) => api(`/shop/item/${id}`).then((i) => { s.names[id] = i.name; return { id, ...i }; })));

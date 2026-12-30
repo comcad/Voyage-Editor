@@ -1,6 +1,6 @@
 /** Maps: made, read and changed, with everything that stands on them. */
 import { MapDoc, blankMap, NO_MAP, KINDS } from '../../src/editor/mapdoc.js';
-import { str, int, num, bool, one, arr, obj, ref, any, wrong, isObj, idOf, open, save, called, nameOf, numberFor, find, knownWords, RESTART } from '../kit.mjs';
+import { api, str, int, num, bool, one, arr, obj, ref, any, wrong, isObj, idOf, open, save, called, nameOf, numberFor, find, knownWords, RESTART } from '../kit.mjs';
 import { SOURCE, make, within, keep, mine, settle } from '../pics.mjs';
 import { drawMap, holes, keepRender } from '../draw.mjs';
 import { publish, problemsOf } from './general.mjs';
@@ -126,6 +126,16 @@ const N = (v, what, d) => { if (v === undefined || v === null) { if (d !== undef
 const PORTAL = { visible: 2, invisible: 1, touch: 3, spawn: 0, script: 7, hidden: 10 }, REPEAT = { no: 0, across: 1, down: 2, both: 3 };
 const GROUPS = { npcs: (i) => i.kind === 'life' && i.n.type === 'n', monsters: (i) => i.kind === 'life' && i.n.type === 'm', portals: (i) => i.kind === 'portal' && i.n.pt !== 0, ropes: (i) => i.kind === 'rope', seats: (i) => i.kind === 'seat', reactors: (i) => i.kind === 'reactor', objects: (i) => i.kind === 'obj', tiles: (i) => i.kind === 'tile', backgrounds: (i) => i.kind === 'back', ground: (i) => i.kind === 'foothold' };
 
+/** Where on a map a portal back goes when nobody says: near where players arrive, on ground they see, off its other portals. */
+function backPlace(doc) {
+  const e = edges(doc), doors = Object.values(doc.tree.portal || {}).filter(isObj), start = doors.find((p) => p.pt === 0), clear = (x, y) => !doors.some((p) => p.pt !== 0 && Math.abs(p.x - x) < 90 && Math.abs(p.y - y) < 60);
+  const at = (x, y) => { if (x < e.l + 40 || x > e.r - 40) return false; const g = groundAt(doc, x, y); return g && g.y > e.t + 60 && g.y <= e.b && (y === undefined || Math.abs(g.y - y) < 160) && clear(x, g.y); };
+  if (start) for (let d = 120; d <= 1200; d += 60) for (const s of [1, -1]) if (at(start.x + s * d, start.y)) return Math.round(start.x + s * d);
+  for (const f of floors(doc)) for (let x = Math.max(f.l + 60, e.l + 60); x < Math.min(f.r - 40, e.r - 40); x += 60) if (at(x)) return Math.round(x);
+  return start && at(start.x, start.y) ? start.x : null;
+}
+/** The layer something that stands on the ground goes in: the ground's own, so that people walk in front of it. */
+const layerAt = (doc, x, y) => { const g = groundAt(doc, x, y); return g && (y === undefined || Math.abs(g.y - y) < 80) ? g.layer : null; };
 /** Does a list of things to a map that is open; gives what was done in words, and other maps that changed (saved after). */
 async function act(doc, actions, a) {
   const said = [], others = new Map();
@@ -145,7 +155,7 @@ async function act(doc, actions, a) {
         if (to !== NO_MAP) {
           const other = to === doc.id ? { rec: null, doc } : others.get(to) || (() => null)() || await open('map', to).then((rec) => ({ rec, doc: docOf(rec) }));
           const doors = Object.values(other.doc.tree.portal || {}).filter((q) => isObj(q) && q.pt !== 0 && q.pt !== 6);
-          if (x.back) { const f = floors(other.doc)[0]; if (!f && x.back_x === undefined) wrong(`Map ${to} has no ground for a portal back.`); const bx = N(x.back_x, 'back_x', Math.round(f.l + Math.min(120, (f.r - f.l) / 2))), bg = groundAt(other.doc, bx, x.back_y), bp = other.doc.at(other.doc.addPortal(bx, bg?.y ?? f.top)); Object.assign(bp, { tm: doc.id, tn: p.pn }); p.tn = bp.pn; others.set(to, other); said.push(`a portal back on map ${to} at (${bp.x}, ${bp.y}) named ${bp.pn}`); }
+          if (x.back) { const bx = N(x.back_x, 'back_x', backPlace(other.doc) ?? wrong(`Map ${to} has no ground for a portal back that players would see: give back_x and back_y.`)), f = { top: 0 }, bg = groundAt(other.doc, bx, x.back_y), bp = other.doc.at(other.doc.addPortal(bx, bg?.y ?? f.top)); Object.assign(bp, { tm: doc.id, tn: p.pn }); p.tn = bp.pn; others.set(to, other); said.push(`a portal back on map ${to} at (${bp.x}, ${bp.y}) named ${bp.pn}${x.back_x === undefined ? ' (back_x and back_y choose the place)' : ''}`); }
           else if (p.tn && !Object.values(other.doc.tree.portal || {}).some((q) => q?.pn === p.tn)) a.note(`Map ${to} has no portal named ${p.tn}; it has ${doors.map((q) => q.pn).join(', ') || 'none'}. Players arrive at its start instead.`);
         }
         said.push(`portal ${p.pn} at (${p.x}, ${p.y})${to !== NO_MAP ? ` to map ${to}${p.tn ? ` (${p.tn})` : ''}` : ''}: ${path.join('/')}`);
@@ -170,13 +180,13 @@ async function act(doc, actions, a) {
         const e = edges(doc), out = doc.items().filter((y) => (y.kind === 'tile' || y.kind === 'obj' || y.kind === 'foothold') && (y.x < e.l - 200 || y.x > e.r + 200 || y.y < e.t - 200 || y.y > e.b + 200)).length;
         if (out) a.note(`${out} things are outside what the view shows (x ${e.l} to ${e.r}, y ${e.t} to ${e.b}): settings with limits makes it larger, area takes less.`);
       }
-      else if (x.do === 'place_reactor') { const id = String(x.reactor ?? x.id ?? wrong('reactor is needed.')), g = groundAt(doc, N(x.x, 'x'), x.y), p = doc.addReactor(id, N(x.x, 'x'), x.y ?? g?.y ?? 0); Object.assign(doc.at(p), { reactorTime: N(x.respawn, 'respawn', 0), name: String(x.name ?? '') }); said.push(`reactor ${id}: ${p.join('/')}`); }
+      else if (x.do === 'place_reactor') { const id = String(x.reactor ?? x.id ?? wrong('reactor is needed.')).padStart(7, '0'), is = await api('/here', { method: 'POST', body: { keys: [`reactor:${Number(id)}`] } }); if (!is[`reactor:${Number(id)}`]?.here) wrong(`There is no reactor ${x.reactor ?? x.id}.`); const g = groundAt(doc, N(x.x, 'x'), x.y), p = doc.addReactor(id, N(x.x, 'x'), x.y ?? g?.y ?? 0); Object.assign(doc.at(p), { reactorTime: N(x.respawn, 'respawn', 0), name: String(x.name ?? '') }); said.push(`reactor ${id}: ${p.join('/')}`); }
       else if (x.do === 'place_object') {
         const [l0, l1, l2] = String(x.piece ?? '').split('/'), set = await setTree('Obj', String(x.set)), node = set?.[l0]?.[l1]?.[l2];
         if (!node) wrong(!set ? `There is no object set “${x.set}”.` : `${x.set} has no piece ${x.piece}. ${isObj(set[l0]?.[l1]) ? `${l0}/${l1} has ${Object.keys(set[l0][l1]).filter((k) => framesOf(set[l0][l1][k]).length).slice(0, 60).join(', ')}` : `list_pieces (kind object_set, set ${x.set}) lists them`}.`);
         const px = N(x.x, 'x'), pic = framesOf(node)[0], [ox, oy] = pic?.origin || [0, 0], y = x.y === undefined ? groundAt(doc, px)?.y ?? 0 : N(x.y, 'y');
         // (where it stands, not where the point of its picture is)
-        const p = doc.addObj(N(x.layer, 'layer', 2), { oS: String(x.set), l0, l1, l2 }, x.by_origin ? px : Math.round(px + (x.flip ? -1 : 1) * (ox - (pic?._w || 2 * ox) / 2)), x.by_origin ? y : Math.round(y + oy - (pic?._h || oy)));
+        const p = doc.addObj(N(x.layer, 'layer', layerAt(doc, px, x.by_origin ? undefined : x.y === undefined ? undefined : y) ?? 2), { oS: String(x.set), l0, l1, l2 }, x.by_origin ? px : Math.round(px + (x.flip ? -1 : 1) * (ox - (pic?._w || 2 * ox) / 2)), x.by_origin ? y : Math.round(y + oy - (pic?._h || oy)));
         const o = doc.at(p), sits = x.seats === false ? [] : seatsOf(node);
         if (x.z !== undefined) o.z = N(x.z, 'z'); if (x.zM !== undefined) o.zM = N(x.zM, 'zM'); if (x.flip) o.f = 1; if (x.hide) o.hide = 1;
         for (const s of sits) doc.addSeat(o.x + (o.f ? -s[0] : s[0]), o.y + s[1]);
@@ -201,7 +211,7 @@ async function act(doc, actions, a) {
         if (!name || x.width) { let c = await make(x.width ? { ...s, width: Math.round(N(x.width, 'width')) } : s, { kind: 'map', answer: a }); c = within(c, 4000, 3000); const k = await keep(c, 'map', x.name || s.picture || 'map_picture'); name = k.name; w = c.width; h = c.height; }
         if (as === 'background') { const p = (await mine(name, 'map')); said.push(`${name} (${w}x${h}) as a ${await background(doc, { bS: 'custom', no: p.no, ani: 0 }, x, a)}`); }
         else if (as === 'tile') { const l = doc.tileLayer(N(x.layer, 'layer', 0), 'custom'); if (l === null) wrong('Every layer has tiles of another set.'); const p = doc.addTile(l, { tS: 'custom', u: name, no: 0 }, N(x.x, 'x'), N(x.y, 'y')); if (x.z !== undefined) doc.at(p).z = N(x.z, 'z'); said.push(`${name} (${w}x${h}) as a tile: ${p.join('/')}`); }
-        else { const px = N(x.x, 'x'), g = groundAt(doc, px, x.y), p = doc.addObj(N(x.layer, 'layer', 2), { oS: 'custom', l0: 'pictures', l1: name, l2: '0' }, px, x.y ?? g?.y ?? 0); if (x.z !== undefined) doc.at(p).z = N(x.z, 'z'); if (x.flip) doc.at(p).f = 1; said.push(`${name} (${w}x${h}) as an object, the middle of its bottom edge at (${doc.at(p).x}, ${doc.at(p).y}): ${p.join('/')}`); }
+        else { const px = N(x.x, 'x'), g = groundAt(doc, px, x.y), p = doc.addObj(N(x.layer, 'layer', layerAt(doc, px, x.y) ?? 2), { oS: 'custom', l0: 'pictures', l1: name, l2: '0' }, px, x.y ?? g?.y ?? 0); if (x.z !== undefined) doc.at(p).z = N(x.z, 'z'); if (x.flip) doc.at(p).f = 1; said.push(`${name} (${w}x${h}) as an object, the middle of its bottom edge at (${doc.at(p).x}, ${doc.at(p).y}): ${p.join('/')}`); }
       } else if (x.do === 'build_ground') { const set = x.tiles ?? x.set ?? mostUsed(t) ?? 'grassySoil', g = await buildGround(doc, { ...x, tiles: set, x: N(x.x, 'x'), y: N(x.y, 'y'), width: N(x.width, 'width'), rows: Math.max(0, Math.min(40, N(x.rows, 'rows', 2))), slope_left: N(x.slope_left, 'slope_left', 0), slope_right: N(x.slope_right, 'slope_right', 0), down_to: x.down_to === undefined ? undefined : N(x.down_to, 'down_to') }, a); said.push(`ground of ${set} in layer ${g.layer}, its floor at y ${g.y} from x ${g.l} to ${g.r}, down to y ${g.bottom}`); }
       else if (x.do === 'place_foothold') { const pts = (x.points || wrong('points is needed.')).map((p) => (Array.isArray(p) ? { x: N(p[0], 'x'), y: N(p[1], 'y') } : { x: N(p.x, 'x'), y: N(p.y, 'y') })); if (pts.length < 2) wrong('It needs two points or more.'); if (pts[0].x > pts[pts.length - 1].x) pts.reverse(); said.push(`${doc.addFootholds(N(x.layer, 'layer', 1), pts).length} footholds`); }
       else if (x.do === 'move' || x.do === 'change' || x.do === 'remove') {
@@ -209,7 +219,10 @@ async function act(doc, actions, a) {
         if (x.do === 'remove') {
           const gone = x.all_of ? [].concat(x.all_of).flatMap((g) => list.filter(GROUPS[g] || wrong(`all_of is one of ${Object.keys(GROUPS).join(', ')}.`))) : whats.map(found);
           if (!gone.length && !x.all_of) wrong('Say what, or all_of.');
-          for (const g of gone) doc.remove(g);
+          // (a rope's picture is objects of its own, which would stay behind)
+          const pics = x.picture === false ? [] : gone.filter((g) => g.kind === 'rope').flatMap((g) => list.filter((o) => o.kind === 'obj' && o.n.oS === 'connect' && Math.abs(o.x - g.x) <= 12 && o.y >= Math.min(g.n.y1, g.n.y2) - 60 && o.y <= Math.max(g.n.y1, g.n.y2) + 20 && !gone.includes(o)));
+          for (const g of [...new Set([...gone, ...pics])].reverse()) doc.remove(g);
+          if (pics.length) said.push(`with ${new Set(pics).size} objects that were the picture of ${gone.filter((g) => g.kind === 'rope').length === 1 ? 'the rope' : 'the ropes'}`);
           said.push(`removed ${gone.length <= 4 ? gone.map((g) => g.path.join('/')).join(', ') : `${gone.length} things`}`);
         } else for (const w of whats) {
           const it = found(w);

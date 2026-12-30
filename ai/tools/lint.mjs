@@ -2,6 +2,7 @@
  * What looks or plays wrong on a map, though everything on it is there: found from its numbers, before anyone looks at a
  * picture. The limits are what the game's own maps keep to (measured over them), so what they do too isn't told.
  */
+import { pictureOf } from '../draw.mjs';
 import { boxOf, edges, floating, freeSeats } from './mapkit.mjs';
 
 /** How high and how far one jumps at the usual speed (the game client's: 555 up, 2000 down, 125 across, falling 670 at most). */
@@ -72,7 +73,7 @@ const at = (r) => `x ${Math.round(r.l)} to ${Math.round(r.r)}, y ${Math.round(r.
 const some = (l, line, most = 6) => `${l.slice(0, most).map(line).join('; ')}${l.length > most ? `; and ${l.length - most} more` : ''}`;
 /**
  * All of it: [{ rule, text, count }]. `rule`: floating, rope_top, rope_bottom, unreachable, invisible_ground,
- * false_ground, outside, empty_stretch, doubled, stamped, seats.
+ * false_ground, outside, portal_outside, npc_hidden, empty_stretch, doubled, stamped, seats.
  */
 export async function lint(doc) {
   const out = [], items = doc.items(), e = edges(doc), water = !!Number(doc.tree.info?.swim), say = (rule, count, text) => { if (count) out.push({ rule, count, text }); };
@@ -102,6 +103,15 @@ export async function lint(doc) {
   say('false_ground', falls.length, `${falls.length} floor tile${falls.length > 1 ? 's have' : ' has'} no ground on ${falls.length > 1 ? 'them' : 'it'}, so players fall through: ${some(falls, (t) => `${t.path} at x ${Math.round(t.x)}, y ${Math.round(t.y)}`)}. place_foothold puts ground there.`);
   const gone = objs.filter((b) => b.r < e.l || b.l > e.r || b.b < e.t || b.t > e.b);
   say('outside', gone.length, `${gone.length} object${gone.length > 1 ? 's are' : ' is'} wholly outside the view (x ${e.l} to ${e.r}, y ${e.t} to ${e.b}), where nobody sees them: ${some(gone, (b) => `${b.path} (${b.name})`)}.`);
+  const off = items.filter((it) => it.kind === 'portal' && [1, 2, 3, 7].includes(Number(it.n.pt)) && (it.x < e.l || it.x > e.r || it.y < e.t || it.y > e.b + 10));
+  say('portal_outside', off.length, `${off.length} portal${off.length > 1 ? 's are' : ' is'} outside the view (x ${e.l} to ${e.r}, y ${e.t} to ${e.b}), where players can’t walk to: ${some(off, (p) => `${p.path.join('/')} (${p.n.pn}) at (${p.x}, ${p.y})`)}.`);
+  // NPCs behind something: what is in a higher layer than the ground they stand on is drawn over them
+  const hid = [];
+  for (const it of items) if (it.kind === 'life' && it.n.type === 'n' && !Number(it.n.hide)) {
+    const l = Number(doc.lifeLayer(it.n)), y = Number(it.n.cy ?? it.n.y), points = [-10, 0, 10].flatMap((dx) => [12, 30, 48].map((dy) => [it.x + dx, y - dy])), covers = objs.filter((b) => Number(b.it.layer) > l && points.filter(([px, py]) => inBox(b, px, py)).length >= 7);
+    for (const b of covers) { const f = b.node && (b.node._canvas ? b.node : b.node[0]), c = f && await pictureOf(f, 'Map').catch(() => null); if (!c) continue; const g = c.getContext('2d'), n = points.filter(([px, py]) => { const qx = Math.round(b.it.n.f ? b.r - px : px - b.l), qy = Math.round(py - b.t); return qx >= 0 && qy >= 0 && qx < c.width && qy < c.height && g.getImageData(qx, qy, 1, 1).data[3] > 200; }).length; if (n >= 7) { hid.push({ id: it.n.id, x: it.x, y, b, l }); break; } }
+  }
+  say('npc_hidden', hid.length, `${hid.length} NPC${hid.length > 1 ? 's stand' : ' stands'} behind an object that covers ${hid.length > 1 ? 'them' : 'it'}: ${some(hid, (q) => `NPC ${q.id} at (${q.x}, ${q.y}) behind ${q.b.path} (${q.b.name}, layer ${q.b.it.layer})`)}. In layer ${some([...new Set(hid.map((q) => q.l))], (q) => String(q))} (theirs) or lower it is behind them.`);
   // stretches with next to nothing on them
   const wide = e.r - e.l, parts = Math.floor(wide / 800);
   if (parts >= 3 && objs.length >= 12) {

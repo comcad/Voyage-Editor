@@ -10,7 +10,7 @@ import { IN_CSS, SELECTOR, cssColour, rulesCss, swapColours } from './mobilecss.
 import { PLAIN, PRESETS, isPlain, recolourText, partsOfColour, withAlpha } from './uiart.js';
 
 /** What a class is called. */
-const NAMES = {
+export const NAMES = {
   'mh-glass': 'Every panel', 'mh-st': 'Status line', 'mh-st-tab': 'Chat tab', 'mh-id': 'Name and level', 'mh-lv': 'Level', 'mh-nm': 'Name', 'mh-jb': 'Job', 'mh-bar': 'Every gauge', 'mh-hp': 'HP gauge', 'mh-mp': 'MP gauge', 'mh-ex': 'EXP gauge',
   'mh-act': 'Button row', 'mh-btn': 'Every round button', 'mh-b-bag': 'Items button', 'mh-b-armor': 'Equipment button', 'mh-b-star': 'Skills button', 'mh-b-scroll': 'Quests button', 'mh-menubtn': 'Menu button', 'mh-closebtn': 'Close button',
   'mh-menu': 'Menu', 'mh-row': 'Menu line', 'mh-head': 'Menu heading', 'mh-chat': 'Chat', 'mh-log': 'Chat lines', 'mh-tag': 'Chat line with a background', 'mh-say': 'Chat box', 'mh-tgt': 'Who to talk to', 'mh-tlist': 'List of who to talk to', 'mh-send': 'Send button', 'emo-btn': 'Emoji button',

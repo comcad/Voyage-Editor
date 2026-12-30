@@ -4,7 +4,7 @@ import { str, int, num, bool, one, arr, obj, ref, any, api, wrong, isObj, idOf, 
 import { SOURCE, RECOLOUR, make, within, keep, recoloured, sizeTo } from '../pics.mjs';
 import { ANIMATION, animation, kept } from './art.mjs';
 import { canvasOf, character, pictureOf, poseFrames, posesOf, strip, sheet, trim } from '../draw.mjs';
-import { publish, problemsOf, wear } from './general.mjs';
+import { noSuchSkill, publish, problemsOf, wear } from './general.mjs';
 import { placeLife, PLACE } from './maps.mjs';
 
 const folderOf = (name) => slug(name, 30).replace(/_/g, ' ');
@@ -19,7 +19,7 @@ async function closing(kind, rec, x, a, fresh, more = '') {
 }
 
 // ---------------------------------------------------------------- items
-const TYPES = { use: [2000000, 'drunk, eaten or used from the Use tab'], scroll: [2040000, 'an upgrade scroll'], etc: [4000000, 'a thing monsters drop, or a material'], quest: [4031000, 'for a quest: can’t be traded or sold'], chair: [3010000, 'sat on'] };
+const TYPES = { use: [2000000, 'drunk, eaten or used from the Use tab'], scroll: [2040000, 'an upgrade scroll'], etc: [4000000, 'a thing monsters drop, or a material'], quest: [4031000, 'for a quest: can’t be traded or sold'], chair: [3010000, 'sat on'], box: [2022428, 'opened for one of several prizes: give prizes'], star: [2070000, 'thrown with a claw: give flies'], arrow: [2060000, 'shot with a bow'], bolt: [2061000, 'shot with a crossbow'], bullet: [2330000, 'shot with a gun'] };
 const EFFECT = { hp: 'hp', mp: 'mp', hp_percent: 'hpR', mp_percent: 'mpR', seconds: 'time', weapon_attack: 'pad', magic_attack: 'mad', weapon_defense: 'pdd', magic_defense: 'mdd', accuracy: 'acc', avoidability: 'eva', speed: 'speed', jump: 'jump' };
 export const STATS = { str: 'incSTR', dex: 'incDEX', int: 'incINT', luk: 'incLUK', hp: 'incMHP', mp: 'incMMP', weapon_attack: 'incPAD', magic_attack: 'incMAD', weapon_defense: 'incPDD', magic_defense: 'incMDD', accuracy: 'incACC', avoidability: 'incEVA', speed: 'incSpeed', jump: 'incJump' };
 const STAT = obj(Object.fromEntries(Object.keys(STATS).map((k) => [k, int()])), [], 'What it adds');
@@ -58,10 +58,10 @@ const POINTS = { up: -Math.PI / 2, right: 0, down: Math.PI / 2, left: Math.PI, u
  * handle in the hand. `points`: which way its tip points in the picture.
  */
 async function rearm(tree, id, pic, { points = 'up_right', size = 1, hold = 0.06 }, put) {
-  const c = await character({ equips: [id] }, [[id, tree]]), hands = new Map();
+  const c = await character({ equips: [id] }, [[id, tree]]), hands = new Map(), plain = (n) => n._canvas.replace(/^Character\//, '');   // (a file as it is worn has the folder before it, as it is kept it hasn't)
   for (const pose of c.actionList()) for (let f = 0; f < c.frameCount(pose); f++) {
     const parts = c.compose(pose, f), arm = parts.find((p) => p.node.group === 'skin' && p.node.map?.hand);
-    for (const p of parts) if (c.weapon && !hands.has(p.node._canvas) && /Weapon\/|weapon/i.test(`${p.node._canvas}${p.node.z}`) && arm && p.node !== arm.node && !/^0000|^0001/.test(p.node._canvas)) { const o = arm.node.origin || [0, 0]; hands.set(p.node._canvas, [arm.x + o[0] + arm.node.map.hand[0] - p.x, arm.y + o[1] + arm.node.map.hand[1] - p.y]); }
+    for (const p of parts) if (c.weapon && !hands.has(plain(p.node)) && /Weapon\/|weapon/i.test(`${p.node._canvas}${p.node.z}`) && arm && p.node !== arm.node && !/^0000|^0001/.test(plain(p.node))) { const o = arm.node.origin || [0, 0]; hands.set(plain(p.node), [arm.x + o[0] + arm.node.map.hand[0] - p.x, arm.y + o[1] + arm.node.map.hand[1] - p.y]); }
   }
   const from = POINTS[points], cs = Math.cos(from), sn = Math.sin(from);
   // the picture's own handle and tip: how far it goes along the way it points
@@ -76,7 +76,7 @@ async function rearm(tree, id, pic, { points = 'up_right', size = 1, hold = 0.06
       if (!made.has(v._canvas)) {
         const was = await pictureOf(v, 'Character'), ax = was && axis(was);
         if (!ax || ax.hi - ax.lo < 6 || /effect/i.test(k)) { made.set(v._canvas, null); continue; }
-        const L = (ax.hi - ax.lo) * size, k1 = L / long, ends = [[ax.lo, ax.angle], [-ax.hi, ax.angle + Math.PI]].map(([t, ang]) => ({ ang, at: [ax.mid[0] + Math.cos(ang) * t, ax.mid[1] + Math.sin(ang) * t] })), hand = hands.get(v._canvas);
+        const L = (ax.hi - ax.lo) * size, k1 = L / long, ends = [[ax.lo, ax.angle], [-ax.hi, ax.angle + Math.PI]].map(([t, ang]) => ({ ang, at: [ax.mid[0] + Math.cos(ang) * t, ax.mid[1] + Math.sin(ang) * t] })), hand = hands.get(plain(v));
         let tries = ends;
         if (swung && hand) { const far = ends.map((e) => Math.hypot(e.at[0] - hand[0], e.at[1] - hand[1])); if (Math.abs(far[0] - far[1]) > 4) tries = [ends[far[0] < far[1] ? 0 : 1]]; }
         const pad = Math.ceil(Math.max(L, pic.height * k1, pic.width * k1)) + 8, W = was.width + pad * 2, H = was.height + pad * 2, base = canvasOf(W, H);
@@ -144,6 +144,15 @@ const body = (f) => ({ lt: [-f.origin[0], -f.origin[1]], rb: [f.canvas.width - f
 const faded = (c, o, squash = 1) => { const x = canvasOf(c.width, c.height), g = x.getContext('2d'); g.globalAlpha = o; g.drawImage(c, 0, c.height * (1 - squash), c.width, c.height * squash); return x; };
 const lit = (c) => { const x = canvasOf(c.width, c.height), g = x.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(0, 0, c.width, c.height); return x; };
 
+/** How an attack of a monster's finds whom it hits, in the order of info/type. */
+const AIMS = { close: 'whoever is in reach', shot: 'one, at once', ball: 'one, with something that flies', spots: 'several spots on the ground', high_spots: 'several spots at a set height' };
+const ATTACK = obj({
+  kind: one(Object.keys(AIMS), Object.entries(AIMS).map(([k, v]) => `${k}: ${v}`).join('; ')), reach: int('How far it reaches, in pixels', { minimum: 10, maximum: 3000 }), both_sides: bool('For close: behind it too'), spots: int('How many spots at once (4)', { minimum: 1, maximum: 30 }), after_ms: int('How long into the pose it hits', { minimum: 0, maximum: 10000 }), damage: int('Its attack for this one (its own when left out)', { minimum: 1 }), magic: bool('Magic damage'), mp: int('MP it takes (0)', { minimum: 0 }), knocks_back: bool(),
+  gives: obj({ skill: int('Its number: guide tables (Monster skills), 120 seal, 121 darkness, 122 weakness, 123 stun, 124 curse, 125 poison, 126 slow, 127 dispel, 128 seduce'), level: int(undefined, { minimum: 1 }) }, ['skill', 'level'], 'A bad state for whoever it hits'), ball: ANIMATION, hit: ANIMATION, effect: ANIMATION, warning: ANIMATION,
+}, [], 'One attack. ball: what flies; hit: on whoever is hit; effect: on the monster itself; warning: on the ground before spots hit');
+const MOBSKILL = obj({ skill: int('Its number: guide tables (Monster skills), 100 attack up, 114 heal, 120 seal, 121 darkness...'), level: int(undefined, { minimum: 1 }), pose: int('Which pose it takes: 1 is skill1 (1 when left out)', { minimum: 1, maximum: 9 }), after_ms: int('How long into the pose it happens (0)', { minimum: 0 }) }, ['skill', 'level']);
+async function skillLevel(skill, level) { const why = await noSuchSkill(skill, level); if (why) wrong(why); }
+
 export default [
   {
     name: 'make_item', title: 'Make an item', idempotent: false,
@@ -151,7 +160,8 @@ export default [
     input: obj({
       id: int('The item to change. Left out: a new one'), name: str('Its name'), description: str('What it says when pointed at'), type: one(Object.keys(TYPES), `For a new one: ${Object.entries(TYPES).map(([k, [, v]]) => `${k} (${v})`).join(', ')}`), like: ref('Or: start from a copy of this item'), icon: SOURCE, recolour: RECOLOUR,
       price: int('What it is worth', { minimum: 0 }), stack: int('How many go in one slot', { minimum: 1, maximum: 32767 }), effect: obj({ ...Object.fromEntries(Object.keys(EFFECT).map((k) => [k, int()])), to_map: ref('Using it takes one to this map') }, [], 'What using it does: hp and mp given back; or a boost for so many seconds'),
-      scroll: obj({ success: int('In percent', { minimum: 1, maximum: 100 }), destroys: int('Chance that a failure destroys the equip, in percent', { minimum: 0, maximum: 100 }), adds: STAT }, [], 'For a scroll. What it goes on is by its number, as the one it is like'), no_trade: bool('Can’t be traded'), one_only: bool('One can only have one'), info: { type: 'object', additionalProperties: true, description: 'Any other values for info, as the guide (items) has them' }, publish: bool('Put it in the game too'),
+      scroll: obj({ success: int('In percent', { minimum: 1, maximum: 100 }), destroys: int('Chance that a failure destroys the equip, in percent', { minimum: 0, maximum: 100 }), adds: STAT }, [], 'For a scroll. What it goes on is by its number, as the one it is like'), prizes: arr(obj({ item: ref('Which item'), chance: int('Its share against the others: 30 comes up three times as often as 10', { minimum: 1 }), count: int('How many (1)', { minimum: 1, maximum: 32767 }) }, ['item', 'chance']), 'For a box: one of these comes out when it is opened', { minItems: 1, maxItems: 100 }), flies: ANIMATION, seat: obj({ picture: ANIMATION, behind: bool('Drawn behind whoever sits (true when left out)'), hp: int('HP it gives back every 10 seconds', { minimum: 0 }), mp: int('MP too', { minimum: 0 }) }, [], 'For a chair: how it looks with somebody in it, the middle of its bottom edge at their feet, and what it gives back'),
+      no_trade: bool('Can’t be traded'), one_only: bool('One can only have one'), info: { type: 'object', additionalProperties: true, description: 'Any other values for info, as the guide (items) has them' }, publish: bool('Put it in the game too'),
     }),
     async run(x, a) {
       let rec = x.id === undefined ? null : await open('item', x.id).catch(() => null);
@@ -162,6 +172,7 @@ export default [
         const base = x.like ? await idOf('item', x.like, a) : TYPES[x.type || 'etc'][0], b = await open('item', base);
         rec = { id: await numberFor('item', x.id, base), kind: 'item', tree: structuredClone(b.tree), words: { ...b.words, name: x.name, desc: x.description ?? (x.like ? b.words?.desc : '') } };
         if (!x.like && rec.tree.spec) rec.tree.spec = {};
+        if (!x.like) { delete rec.tree.reward; if (x.type === 'chair') { delete rec.tree.effect; delete rec.tree.info.recoveryMP; } if (x.type === 'box') for (const k of ['tradeBlock', 'notSale']) delete rec.tree.info[k]; }
         if (x.type === 'quest') Object.assign(rec.tree.info, { quest: 1, tradeBlock: 1, notSale: 1 });
       }
       const t = rec.tree, i = (t.info ??= {});
@@ -174,10 +185,23 @@ export default [
       for (const [k, v] of [['tradeBlock', x.no_trade], ['only', x.one_only]]) if (v !== undefined) i[k] = v ? 1 : 0;
       if (x.effect) { const { to_map: map, ...e } = x.effect; t.spec = Object.fromEntries(Object.entries(e).map(([k, v]) => [EFFECT[k], k === 'seconds' ? v * 1000 : v])); if (map) t.spec.moveTo = await idOf('map', map, a); if (!t.spec.time && ['pad', 'mad', 'pdd', 'mdd', 'acc', 'eva', 'speed', 'jump'].some((k) => t.spec[k])) wrong('A boost needs seconds: how long it lasts.'); if (Math.floor(rec.id / 1000000) !== 2) a.note('Only items of the Use tab (type use) can be used: this one’s effect does nothing.'); }
       if (x.scroll) { if (x.scroll.success) i.success = x.scroll.success; if (x.scroll.destroys !== undefined) i.cursed = x.scroll.destroys; setStats(i, x.scroll.adds); }
+      const top = Math.floor(rec.id / 10000), tab = Math.floor(rec.id / 1000000), pre = slug(nameOf('item', rec), 22), folder = folderOf(nameOf('item', rec));
+      if (x.prizes) { if (tab !== 2) wrong('Only something of the Use tab (type box) can be opened.'); const l = []; for (const p of x.prizes) l.push({ item: (await itemOf(p.item, a)).id, prob: p.chance, count: p.count || 1, Effect: 'Effect/BasicEff/Event1/Success' }); t.reward = Object.fromEntries(l.map((p, n) => [n, p])); }
+      else if (fresh && x.type === 'box') a.note('Nothing comes out of it yet: give prizes.');
+      if (x.flies) { if (top !== 207 && top !== 233 && top !== 206) wrong('Only a star, an arrow or a bullet flies.'); t.bullet = await kept(await animation(x.flies, 'ball', 'item', a), 'item', `${pre}_flies`, folder); }
+      if (x.seat) {
+        if (top !== 301) wrong('Only a chair has a seat.');
+        if (x.seat.picture) t.effect = { ...(await kept(await animation(x.seat.picture, 'feet', 'item', a), 'item', `${pre}_seat`, folder)), z: x.seat.behind === false ? 1 : -1, pos: 0 };
+        else if (x.seat.behind !== undefined && t.effect) t.effect.z = x.seat.behind ? -1 : 1;
+        for (const [k, v] of [['recoveryHP', x.seat.hp], ['recoveryMP', x.seat.mp]]) if (v !== undefined) i[k] = v;
+      } else if (fresh && x.type === 'chair' && !x.like) a.note('Nobody sees a chair under whoever sits on it yet: give seat with a picture.');
       Object.assign(i, x.info || {});
       await save(rec);
       const c = await pictureOf(i.icon, 'Item');
       if (c) a.show(strip([{ canvas: c, origin: [0, 0] }], { ground: false }), 'Its icon:');
+      if (t.reward) a.line(`One comes out: ${Object.values(t.reward).filter((p) => p?.item).map((p) => `item ${p.item}${p.count > 1 ? ` x${p.count}` : ''} (${p.prob})`).join(', ')}.`);
+      if (top === 204) a.line(`It goes on what the scrolls ${Math.floor(rec.id / 100)}xx go on: the number of a scroll decides that (like, or an id of that group, for another).`);
+      for (const [k, what] of [['bullet', 'As it flies:'], ['effect', 'With somebody in it (the line is the ground, the middle where they are):']]) if (isObj(t[k])) { const l = []; for (const f of Object.values(t[k]).filter((v) => v?._canvas).slice(0, 8)) { const q = await pictureOf(f, 'Item'); if (q) l.push({ canvas: q, origin: f.origin || [0, 0] }); } if (l.length) a.show(strip(l), what); }
       await closing('item', rec, x, a, fresh);
     },
   },
@@ -201,6 +225,10 @@ export default [
         rec = { id, kind: 'equip', folder: b.folder, tree: structuredClone(b.tree), words: { ...b.words, name: x.name, desc: x.description ?? '' } };
         if (!x.like) { for (const k of Object.values(STATS)) delete rec.tree.info[k]; a.note(`It is made from ${called('equip', base, nameOf('equip', b))}.`); }
       }
+      // (made anew from another: its pictures, with the values it has)
+      if (!fresh && x.like) { const b = await open('equip', await idOf('equip', x.like, a)); if (Math.floor(b.id / 10000) !== Math.floor(rec.id / 10000)) wrong(`It is a ${sortOf(rec.id) || 'thing'} and can’t be made from a ${sortOf(b.id) || 'thing of another sort'}: that goes by its number.`); const had = rec.tree.info || {}; rec.tree = { ...structuredClone(b.tree), info: { ...structuredClone(b.tree.info), ...had } }; for (const k of ['icon', 'iconRaw']) rec.tree.info[k] = structuredClone(b.tree.info?.[k] ?? had[k]); }
+      if (!x.picture && (x.size !== undefined || x.points || x.back || (x.move && x.move.some(Boolean)))) wrong('size, points, move and back go with picture. To make it larger, give its picture again, with like (what it was first made from) and the size; to move what it has, set_picture has move.');
+      if (!fresh && x.picture && !x.like && x.size) a.note('size was taken against how large it was before. With like (what it was first made from) it is against that again.');
       const t = rec.tree, i = (t.info ??= {}), name = x.name || nameOf('equip', rec), folder = folderOf(name), pre = Math.floor(rec.id / 10000);
       if (x.name) rec.words = { ...rec.words, name: x.name };
       if (x.description !== undefined) rec.words = { ...rec.words, desc: x.description };
@@ -238,7 +266,8 @@ export default [
       id: int('The monster to change. Left out: a new one'), name: str('Its name'), like: ref('A monster of the game’s it looks like'), recolour: RECOLOUR, size: num('How large against that one (1)', { minimum: 0.2, maximum: 5 }), picture: SOURCE, height: int('How tall picture is made, in pixels: a snail is about 25, a mushroom 60', { minimum: 8, maximum: 800 }),
       poses: { type: 'object', additionalProperties: ANIMATION, description: 'Or: its poses, each an animation: stand, move (or fly), hit1, die1, attack1... { "stand": { "picture": {...}, "sheet": {...} } }' },
       level: int(undefined, { minimum: 1, maximum: 250 }), hp: int(undefined, { minimum: 1, maximum: 2147483647 }), mp: int(undefined, { minimum: 0 }), exp: int(undefined, { minimum: 0 }), attack: int('Weapon attack', { minimum: 0 }), magic_attack: int(undefined, { minimum: 0 }), defense: int(undefined, { minimum: 0 }), magic_defense: int(undefined, { minimum: 0 }), accuracy: int(undefined, { minimum: 0 }), avoidability: int(undefined, { minimum: 0 }),
-      speed: int('Added to 100: -30 is slow'), boss: bool(), attacks_first: bool('Comes at you before it is hit'), undead: bool('Heal hurts it'), harmless: bool('Touching it doesn’t hurt'), elements: str('Letters and numbers as the guide (tables) has them: "F3I2" is weak to fire, strong against ice'),
+      speed: int('Added to 100: -30 is slow'), boss: bool(), attacks_first: bool('Comes at you before it is hit'), undead: bool('Heal hurts it'), harmless: bool('Touching it doesn’t hurt'), elements: str('Letters F fire, I ice, L lightning, S poison, H holy, D dark, P physical, each with 1 immune, 2 strong, 3 weak: "F3I2" is weak to fire, strong against ice'),
+      attacks: { type: 'object', additionalProperties: ATTACK, description: 'Its attacks, by the pose each is: { "attack1": { "kind": "ball", "reach": 250, "damage": 90, "ball": {...} } }. The pose has to be there (poses, or like)' }, skills: arr(MOBSKILL, 'Skills it uses, all of them (an empty list: none)'),
       drops: arr(DROP, 'All it drops; takes the place of what it dropped. Leave out to keep it'), add_drops: arr(DROP, 'These too'), info: { type: 'object', additionalProperties: true, description: 'Any other values for info' }, place: PLACE, publish: bool('Put it in the game too'),
     }),
     async run(x, a) {
@@ -283,12 +312,39 @@ export default [
       if (x.harmless !== undefined) info.bodyAttack = x.harmless ? 0 : 1;
       if (x.elements !== undefined) info.elemAttr = x.elements;
       rec.tree.info = { ...info, ...(x.info || {}) };
+      const inf = rec.tree.info, tree = rec.tree;
+      if (inf.link && (x.attacks || x.skills)) wrong(`It has the looks and attacks of monster ${inf.link} (info/link). Give it like: ${inf.link} for its own.`);
+      // (an attack of the game's says its own damage: that follows the attack asked for)
+      if (from && x.attack !== undefined) { const was = Number(from.tree.info.PADamage) || 0; for (const [k, v] of Object.entries(tree)) if (/^attack\d+$/.test(k) && Number(v?.info?.PADamage) > 0 && !x.attacks?.[k]?.damage) { const p = v.info.PADamage; v.info.PADamage = was ? Math.max(1, Math.round((p * x.attack) / was)) : x.attack; a.line(`Its ${k} does ${v.info.PADamage} now (${p} before).`); } }
+      for (const [k, at] of Object.entries(x.attacks || {})) {
+        if (!/^attack[1-9]$/.test(k)) wrong(`Attacks are attack1, attack2...; not ${k}.`);
+        if (!isObj(tree[k])) wrong(`It has no pose ${k}: give it one in poses. It has ${posesOf(tree).join(', ')}.`);
+        const had = isObj(tree[k].info) ? tree[k].info : null, n = had ? { ...had } : {}, f = tree[k][0] || {}, half = Math.round((f._w || 60) / 2), tall = Math.round(f._h || 60), long = Object.entries(tree[k]).reduce((s, [q, v]) => s + (/^\d+$/.test(q) ? Number(v?.delay) || 100 : 0), 0);
+        if (at.kind || !had) n.type = Object.keys(AIMS).indexOf(at.kind || (at.ball ? 'ball' : 'close'));
+        if (at.reach !== undefined || at.kind || !n.range) { const r = at.reach ?? (n.type ? 250 : half + 60); n.range = n.type === 1 || n.type === 2 ? { sp: [-half, -Math.round(tall / 2)], r } : n.type === 3 || n.type === 4 ? { lt: [-60, -150], rb: [60, 0], start: -Math.round(r / 60), areaCount: Math.max(1, Math.round((r * 2) / 60)), attackCount: at.spots || 4 } : { lt: [-r, -Math.max(tall, 60)], rb: [at.both_sides ? r : 0, 10] }; }
+        n.attackAfter = at.after_ms ?? n.attackAfter ?? Math.round(long * 0.6); n.effectAfter ??= 0; n.conMP = at.mp ?? n.conMP ?? 0;
+        if (at.damage !== undefined) n.PADamage = at.damage;
+        if (at.magic !== undefined) { if (at.magic) n.magic = 1; else delete n.magic; }
+        if (at.knocks_back !== undefined) { if (at.knocks_back) n.knockback = 1; else delete n.knockback; }
+        if (at.gives) { await skillLevel(at.gives.skill, at.gives.level); n.disease = at.gives.skill; n.level = at.gives.level; }
+        for (const [q, slot] of [['ball', 'ball'], ['hit', 'hit'], ['effect', 'feet'], ['warning', 'feet']]) if (at[q]) n[q === 'warning' ? 'areaWarning' : q] = await kept(await animation(at[q], slot, 'mob', a), 'mob', `${pre}_${k}_${q}`, folder);
+        if (n.type === 2 && !n.ball) wrong(`${k} throws a ball: give it one (ball).`);
+        if (n.conMP > (Number(inf.maxMP) || 0)) a.note(`${k} uses ${n.conMP} MP and it has ${Number(inf.maxMP) || 0}: it can’t do it. Give it mp.`);
+        tree[k] = { ...tree[k], info: n };
+        a.line(`Its ${k}: ${Object.keys(AIMS)[n.type]}, hits after ${n.attackAfter} ms${n.PADamage ? `, attack ${n.PADamage}` : ', with its own attack'}${n.magic ? ', magic' : ''}${n.disease ? `, and gives skill ${n.disease} of level ${n.level}` : ''}.`);
+      }
+      if (x.skills) {
+        const l = [];
+        for (const s of x.skills) { await skillLevel(s.skill, s.level); const no = s.pose ?? 1; if (!isObj(tree[`skill${no}`])) wrong(`Using a skill takes a pose: it has no skill${no}. Give it one in poses. It has ${posesOf(tree).join(', ')}.`); l.push({ skill: s.skill, level: s.level, action: no, effectAfter: s.after_ms ?? 0 }); }
+        if (l.length) inf.skill = Object.fromEntries(l.map((s, n) => [n, s])); else delete inf.skill;
+      }
       if (x.name) rec.words = { ...rec.words, name: x.name };
       if (drops) rec.drops = drops;
-      if (more.length) { if (!rec.drops) { rec.drops = []; a.note('It is one of the game’s: these drops take the place of everything it drops now.'); } rec.drops.push(...more); }
+      if (more.length) { if (!rec.drops) wrong('It is one of the game’s, and what it drops now is on the game server, where it can’t be read from here: adding to it would lose the rest. Give drops with all it should drop.'); rec.drops.push(...more); }
+      if (drops && rec.state?.assets && !(await open('mob', rec.id)).drops) a.note('It is one of the game’s: this list takes the place of everything it dropped.');
       await save(rec);
       const i = rec.tree.info;
-      a.line(`Level ${i.level}, HP ${i.maxHP}, EXP ${i.exp}, attack ${i.PADamage}, magic attack ${i.MADamage}, defense ${i.PDDamage} and ${i.MDDamage}, accuracy ${i.acc}, avoidability ${i.eva}. Poses: ${posesOf(rec.tree).join(', ')}.`, rec.drops?.length ? `Drops: ${rec.drops.map((d) => `${d.item ? `item ${d.item}` : 'mesos'} ${d.min}-${d.max} at ${d.chance / 10000}%`).join(', ')}.` : 'It drops nothing: give drops if it should.');
+      a.line(`Level ${i.level}, HP ${i.maxHP}, EXP ${i.exp}, attack ${i.PADamage}, magic attack ${i.MADamage}, defense ${i.PDDamage} and ${i.MDDamage}, accuracy ${i.acc}, avoidability ${i.eva}. Poses: ${posesOf(rec.tree).join(', ')}.`, rec.drops?.length ? `Drops: ${rec.drops.map((d) => `${d.item ? `item ${d.item}` : 'mesos'} ${d.min}-${d.max} at ${d.chance / 10000}%`).join(', ')}.` : rec.drops ? 'It drops nothing: give drops if it should.' : 'It drops what the game server has for it, which can’t be read from here.');
       if (x.place) a.line(await placeLife('m', rec.id, x.place, a));
       const list = [];
       for (const p of posesOf(rec.tree).slice(0, 8)) { const f = await poseFrames('mob', rec.tree, p).catch(() => null); if (f?.list[0]) list.push({ canvas: f.list[Math.min(1, f.list.length - 1)].canvas, label: `${p} (${f.list.length})` }); }

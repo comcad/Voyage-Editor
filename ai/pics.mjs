@@ -42,6 +42,11 @@ export const SOURCE = obj({
   flip: one(['across', 'down'], 'Mirror it'), turn: num('Turn it clockwise, in degrees'), recolour: RECOLOUR, outline: str('Draw a one pixel line of this colour round it, as the game’s icons have ("#000000")'), solid_edges: bool('Make half see-through edges solid or gone, for a pixel art look'), round: int('Round its corners by this many pixels', { minimum: 1, maximum: 200 }),
 }, [], 'Where a picture comes from (one of file, upload, url, base64, svg, pixels, picture, game), and what is done to it', { plain: (s) => (/^https?:/.test(s) ? 'url' : /^\s*</.test(s) ? 'svg' : /^up_/.test(s) ? 'upload' : /^[\\/~]|^[A-Za-z]:[\\/]/.test(s) ? 'file' : 'picture'),
   short: 'A picture: { url } or { upload } or { file } or { svg: "<svg...>" } or { pixels: { rows, colours } } or { base64 } or { picture: "name of one they have" } or { game: { kind, id, path } }, with any of width, height, crop, cut_out, flip, turn, outline "#000000", recolour, solid_edges, round (make_picture’s source tells all of it)' });
+/** paint-order: stroke, which what draws SVGs here doesn't know (it loses the fill): drawn twice instead, its inside last. */
+const strokeFirst = (svg) => (!/paint-order/.test(svg) ? svg : svg.replace(/<(text|path|rect|circle|ellipse|polygon|polyline|line)\b([^>]*?paint-order\s*[:=]\s*["']?\s*stroke[^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/g, (all, tag, given, inside) => {
+  const own = given.replace(/\s*paint-order\s*=\s*(["'])[^"']*\1/g, '').replace(/paint-order\s*:\s*[^;"']*;?/g, ''), top = own.replace(/\sstroke\s*=\s*(["'])[^"']*\1/g, '').replace(/([;"'\s])stroke\s*:\s*[^;"']*;?/g, '$1'), put = (at) => (inside === undefined ? `<${tag}${at}/>` : `<${tag}${at}>${inside}</${tag}>`);
+  return put(own) + put(`${top} stroke="none"`);
+}).replace(/\s*paint-order\s*=\s*(["'])[^"']*\1/g, '').replace(/paint-order\s*:\s*[^;"']*;?/g, ''));
 const FROM = ['upload', 'url', 'base64', 'svg', 'pixels', 'picture', 'game'];
 
 // ---------------------------------------------------------------- the web
@@ -85,7 +90,11 @@ export function uploaded(id) {
 export async function bytesOf(s, most = 64 * 1024 * 1024) {
   if (s.file) wrong('A file on the person’s computer can only be read by apps that run the voyage-mcp.mjs program. Use upload_link and send it, then give its upload.');
   if (s.upload) return uploaded(s.upload);
-  if (s.url) return download(s.url, most);
+  if (s.url) {
+    // (what export_zip made here a moment ago: its address is on this network, which isn't fetched from otherwise)
+    const own = /\/mcp\/file\/([\w-]+)$/.exec(s.url), r = own && await fetch(`/mcp/file/${own[1]}`).catch(() => null);
+    return r?.ok ? Buffer.from(await r.arrayBuffer()) : download(s.url, most);
+  }
   if (s.base64) return Buffer.from(s.base64.replace(/^data:[^,]*,/, ''), 'base64');
   return wrong('Say where it comes from: upload, url or base64.');
 }
@@ -188,6 +197,7 @@ export async function make(s, { kind = null, answer = null } = {}) {
   if (s.pixels) c = fromPixels(s.pixels);
   else if (s.svg) {
     if (!/<svg[\s>]/i.test(s.svg)) wrong('That is not an SVG: it begins with <svg xmlns="http://www.w3.org/2000/svg" ...>.');
+    s = { ...s, svg: strokeFirst(s.svg) };
     const svg = /xmlns=/.test(s.svg) ? s.svg : s.svg.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
     const own = await loadImage(Buffer.from(svg)).then((i) => ({ width: i.width, height: i.height }), () => null);
     // (one that says no size is as large as its viewBox)

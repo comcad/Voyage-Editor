@@ -20,13 +20,13 @@ function sections(names) {
   return out.join('\n\n');
 }
 
-export const INSTRUCTIONS = `This is Voyage Editor, where a person makes content for their own 2D side-scrolling MapleStory (v83) server: maps, NPCs, quests, items, equips, monsters, classes, skills, the game's windows, its login screen and its Cash Shop. You can do everything the editor can.
+export const INSTRUCTIONS = `This is Voyage Editor, where a person makes content for their own 2D side-scrolling MapleStory (v83) server: maps, NPCs, quests, items, equips, monsters, classes, skills, the game's windows, its login screen, its Cash Shop, pets, and hair, faces, expressions and hit numbers for players. You can do everything the editor can.
 
 How to work:
 1. When you are new here, read guide (topic start) once.
 2. Look before you make: search finds the game's own things and the person's; view shows them as pictures.
    Before you make or change a map, read guide topics maps and actions: edit_map can do much more than place things.
-3. Make things with the make_ tools (make_npc, make_quests, make_item, make_equip, make_pet, make_pet_equip, make_monster, make_map, make_class, make_skill), and change them with the same tools by id, or with set_dialogue, set_shop, edit_map, edit_look, set_picture. edit changes any value they have no word for.
+3. Make things with the make_ tools (make_npc, make_quests, make_item, make_equip, make_pet, make_pet_equip, make_monster, make_map, make_class, make_skill; for players make_style, make_expression, make_hit_numbers, make_coupon, set_salon), and change them with the same tools by id, or with set_dialogue, set_shop, edit_map, edit_look, set_picture. edit changes any value they have no word for.
 4. Make what others need first: items and monsters, then the NPC, then its quests, then put it on a map.
 5. The tools answer with pictures. Look at them, and put right what looks wrong, before you say it is done.
 6. Everything is saved as a draft, which only the editor shows. publish puts it in the game; players see it after the game server and client are restarted. Publish when the person asked for it to be in the game, else tell them it is a draft and offer to.
@@ -36,7 +36,7 @@ Choose sensible names, numbers and looks yourself rather than asking about each;
 
 const START = `# How things are made here
 
-**Things.** Everything has a kind and a number: map 100000000, npc 9800000, item 4000000, equip 1302000, mob 100100, quest 30000. Tools take the number, or the name when only one thing has it. Things of the person's own get free numbers by themselves.
+**Things.** Everything has a kind and a number: map 100000000, npc 9800000, item 4000000, equip 1302000, mob 100100, quest 30000. Tools take the number, or the name when only one thing has it. Things of the person's own get free numbers by themselves; change_number gives a map, a pet, what pets wear, a hair, a face or a skin colour another one, and what names it follows.
 
 **Drafts.** Every change is a draft until publish. publish takes along what the thing needs. After it the game server and the game client have to be restarted by the person: say so.
 
@@ -54,7 +54,7 @@ Sizes that fit in: icons 32x32; NPCs and people 60 to 80 tall; small monsters 40
 **An NPC with a questline**, from beginning to end:
 1. search what it is about: monsters to hunt, items to bring, the map it is to stand on.
 2. make_item for things that are new; make_monster if there is a new enemy (its drops can have the quest item in them).
-3. make_npc with a name, look.character (view many hairs or equips by ids to choose), lines, and where it stands (map, x).
+3. make_npc with a name, look.character (view many hairs or equips by ids to choose), dialogue, and where it stands (map, x).
 4. make_quests with npc and several quests: each opens after the one before. Give what is said in the voice of the character.
 5. view the map around it, check, publish if wanted.
 
@@ -83,7 +83,7 @@ const MAPS = `# Making maps
 - moves is the same turned round: moves 100 is rx -100. A type that repeats does so every cx (its own width when 0).
 - They are drawn in the order of their numbers, back/0 farthest. behind: true puts a new one at the back.
 
-**Order.** Layers 0 to 7 go from back to front; in each, the objects come first, its tiles in front of them, then who stands on its ground: for an object in front of a layer's tiles, use a higher layer. Objects: z, then zM, then the later one is in front. Tiles: z where you give one, else as their kind has it (bsc 0, sides -2, edges and slopes -3, corners -4: edges lie behind the body), then the later one in front. A tile's zM does nothing here. A layer's tiles are all of one set.
+**Order.** Layers 0 to 7 go from back to front; in each, the objects come first, its tiles in front of them, then who stands on its ground: for an object in front of a layer's tiles, use a higher layer. An object in a higher layer than the ground is in front of whoever stands there and covers them; without layer, place_object and place_picture use the ground's own. Objects: z, then zM, then the later one is in front. Tiles: z where you give one, else as their kind has it (bsc 0, sides -2, edges and slopes -3, corners -4: edges lie behind the body), then the later one in front. A tile's zM does nothing here. A layer's tiles are all of one set.
 
 **build_ground** puts, for a floor at y and rows r (tiles are 90 wide, 60 deep):
 - body (bsc): r rows of it under the edge. Top edge (enH0) along the floor, bottom edge (enH1) under the last row, sides (enV0, enV1) beside each row, corners (edU, edD) at the four ends.
@@ -151,32 +151,42 @@ const LOOKS = `**The order of things.** make_style makes a hair, a face or a ski
 
 **A hair drawn anew** has parts: what is over the forehead (hairOverHead), what stays under a hat (hair), what hangs behind (hairBelowBody), and the back of the head for ropes and ladders (backHair, backHairBelowCap). Without the back ones the head is bald on a rope. A head is about 40 pixels wide.
 
-**A face** is only eyes, brows and mouth, see-through round them, about 26 pixels wide. Expressions that aren't drawn show the plain face. make_expression makes one for everybody's face, as an item.
+**A face** is only eyes, brows and mouth, see-through round them, about 26 pixels wide. Expressions that aren't drawn show the plain face. make_expression makes one for everybody’s face, as an item; with game it changes one of the game’s own (smile, cry, blink...), for every face, for some, or only its times. view with kind character and look.expression shows a character making it.
 
 **Hit numbers** are an item too: make_hit_numbers gives the game’s digits other colours, or takes ten digits of your own in one picture; edit_shop sells it. A digit is about 33 pixels tall and drawn as it is, so draw it at that size.
 
 **Colours keep their numbers.** Players wear a colour by its number: give a style's colours again with the same names and they stay where they are. Deleting a style that players wear gives them the first of the game's until they choose another.`;
 
 const page = (title, about, say, names) => ({ title, about, say, names });
+const LIMITS = `What can't be made here, with any tool. Say so, and offer what is near it.
+
+- **Sounds of a monster** (hit, dying). Maps and login screens can have music of the person's (add_music), and skills can use any of the game's sounds.
+- **New monster skills or summons.** A monster can use any the game has, at its levels (guide tables).
+- **New reactors** (boxes that are hit). The game's can be put on maps, with a script of the person's.
+- **What the game server keeps to itself:** what the game's own monsters drop, what its own NPCs sell, and its own scripts can't be read. They can be replaced as a whole.
+- **Clothes, shoes, gloves and capes from one picture.** They move with the body: recolour one of the game's, or give a picture for each pose with set_picture.
+- **A picture of the phone's UI**, or of the game as it runs. The person looks at those.
+- **Restarting the game.** Most of what is published is in the game after Voyage-Server and Voyage-Client are restarted; the person does that.`;
 export const TOPICS = {
+  limits: page('What can’t be made', 'what no tool here can do, and what is near it: read it before promising', LIMITS, []),
   start: page('How things are made here', 'read this first', START, []),
   json: page('The JSON of things', 'kinds of value, pictures, animations, links', 'What edit and open work on. In edit, a path begins with tree (what the game reads), words (names), dialogue, shop or drops, as in "tree/info/speed".', ['Kinds of value', 'Names that start with `_`', 'Animations', 'Fields that do nothing here']),
   maps: page('Maps', 'learning from the game’s maps, the view, backgrounds, ground, order; then every value', MAPS, ['Maps', '`fieldLimit`']),
   actions: { title: 'What edit_map can do', about: 'every action with what it takes and an example', get say() { return actionsPage(); }, names: [] },
   coordinates: page('Where things land', 'a piece’s point and its bottom edge, and going from one to the other', COORDINATES, []),
   reviewing: page('Judging a map', 'in which order to look, what is the game’s style, what is wrong', REVIEWING, []),
-  items: page('Items', 'prices, what using one does, chairs, scrolls', '', ['Items']),
+  items: page('Items', 'prices, what using one does, chairs, scrolls, prize boxes, stars', 'make_item does all of this: scroll, prizes (a box that gives one of several things), flies (how a star or a bullet looks in the air), seat (how a chair looks with somebody in it). What a scroll goes on is decided by its number, so make one with like, a scroll for the same thing.', ['Items']),
   equips: page('Equips', 'who can wear it, its stats, its poses', '', ['Equips']),
   pets: page('Pets', 'animations, commands, lines, clothes, evolving', 'make_pet writes nearly all of this for you; its lines and clothes are under "pet" in edit. What pets wear is an equip (1802000 to 1809099, the last three digits below 100): make_pet_equip puts it on them, and its for_pets says which pets can use it (the game’s tools and rings too). Its does makes a pet tool (1812008 to 1812999): no look, only what the pet does with it.', ['Pets']),
   looks: page('Hair, faces and skin colours', 'the person’s own looks for players, expressions, beauty parlours, coupons', LOOKS, ['Hair, faces and skin colours', 'Beauty parlours', 'Coupons and expressions']),
-  monsters: page('Monsters', 'stats, attacks, skills, drops, elements', '', ['Monsters', 'Elements', 'Monster skills']),
-  npcs: page('NPCs', 'looks, shops, dialogues', 'make_npc, set_dialogue and set_shop write all of this for you.', ['NPCs', 'Text codes']),
+  monsters: page('Monsters', 'stats, attacks, skills, drops, elements', 'make_monster does all of this. A pose named attack1 is only a picture until attacks gives it a reach and a time: { "attack1": { "kind": "ball", "reach": 300, "damage": 90, "after_ms": 500, "ball": {...}, "hit": {...} } }. A skill (heal, seal, summon...) takes a pose skill1. A value the game server can’t read stops the monster from loading: check tells, and publish leaves it out. What the game’s own monsters drop is on the game server and can’t be read here, so drops for one of them are a whole new list.', ['Monsters', 'Elements', 'Monster skills']),
+  npcs: page('NPCs', 'looks, shops, dialogues', 'make_npc, set_dialogue and set_shop write all of this for you. What the game’s own NPCs sell is on the game server and can’t be read here, so a shop given to one of them takes the place of all of it.', ['NPCs', 'Text codes']),
   quests: page('Quests', 'what they need, give and say', 'make_quests writes all of this for you.', ['Quests', 'Quest log areas', 'Text codes']),
   classes: page('Classes', 'jobs, levels and questlines', '', ['Classes', 'Job numbers']),
   skills: page('Skills', 'kinds, values by level, looks', '', ['Skills', 'Classes']),
   game_skills: page('The game’s own jobs and skills', 'changing what is there: kinds gjob and gskill', 'edit with kind gskill or gjob changes them; set_picture their looks.', ['The game\'s own jobs and skills', 'Job numbers']),
-  ui: page('UI looks', 'windows, bar, buttons, the phone’s UI', 'edit_look does most of this. The phone’s UI is under "tree/UI/CustomUI.img/mobile" and changed with edit.', ['UI looks']),
-  shop: page('The Cash Shop', 'entries, tabs, prices, packages', 'read_shop and edit_shop do all of this. Its changes need no restart; an item of the person’s sold in it does.', ['The Cash Shop']),
+  ui: page('UI looks', 'windows, bar, buttons, the phone’s UI', 'edit_look does most of this. The phone’s UI is the screens whose names begin with phone (read_look lists them), changed with the actions phone and phone_colours; it can’t be drawn here, so the person looks at it on a phone or in the editor. take_from takes a window from another look. On the bar, screen_size makes a version for screens of that size only.', ['UI looks']),
+  shop: page('The Cash Shop', 'entries, tabs, prices, packages', 'read_shop and edit_shop do all of this; picture: true draws a tab as players see it. Its changes need no restart; an item of the person’s sold in it does.', ['The Cash Shop']),
   login: page('Login screens', 'the title, worlds, characters, making one', 'edit_look with kind login does most of this.', ['Login screens']),
   text: page('Text codes', 'colours, names and pictures in what NPCs say', '', ['Text codes']),
   tables: page('Lookup tables', 'numbers for map limits, elements, monster skills, jobs', '', ['Lookup tables']),

@@ -128,6 +128,7 @@ app.use('/assets', assetGuard, express.static(ASSETS_DIR, { maxAge: 0, fallthrou
 
 const server = http.createServer(app);
 server.on('error', (e) => { console.error(`Can't listen on ${HOST}:${PORT} (${e.message})`); process.exit(1); });
+server.keepAliveTimeout = 10 * 60 * 1000;   // (the AI tools draw for longer than the 5 s of before between two requests: the second went into a connection that was gone)
 server.listen(PORT, HOST, () => {
   console.log(`Voyage editor on http://${HOST}:${PORT} (${PASSWORD ? 'sign in with Editor.Password' : 'no password set: this machine only'})`);
   console.log(`Assets: ${ASSETS_DIR}; publishing to ${store.customs}; drafts in ${DATA_DIR}`);

@@ -298,7 +298,7 @@ export function styleProblems(k, rec) {
     if (!partsIn(t.default).some((p) => p !== 'hairShade')) stop.push('It has no picture from the front.');
     else if (!isCanvas(t.default.hair)) note.push('It has nothing under a hat: with a hat on, the head is bald.');
     if (!partsIn(t.backDefault).length) stop.push('It has no picture from behind: on a ladder or a rope the head is bald.');
-    else if (!isCanvas(t.backDefault.backHairBelowCap)) note.push('It has nothing from behind under a hat.');
+    else if (!['backHairBelowCap', 'backHairBelowCapWide', 'backHairBelowCapNarrow'].some((p) => isCanvas(t.backDefault[p]))) note.push('It has nothing from behind under a hat.');
   }
   if (k === 'face') {
     if (!isCanvas(t.default?.face)) stop.push('It has no plain face.');

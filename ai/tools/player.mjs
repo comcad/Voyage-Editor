@@ -5,6 +5,7 @@ import { SOURCE, RECOLOUR, make, keep, hexOf, settle, sizeTo } from '../pics.mjs
 import { ANIMATION, animation, replaced } from './art.mjs';
 import { assets, character, characterFrame, pictureOf, putOwn, sheet, strip } from '../draw.mjs';
 import { sized } from '../../src/editor/picedit.js';
+import { GAME_EMOTES } from '../../src/editor/emotes.js';
 import { BIGGER, CRIT_SMALL, DIGITS, GAME_HITS, HITS as HIT_ITEMS, HIT_COLOURS, HIT_GROUPS, colourDigit, cutTen, groupsOf, hasPictures, hitCanvas, isHits, overHits, placesOf } from '../../src/editor/hits.js';
 import { publish, problemsOf, lookId } from './general.mjs';
 
@@ -50,7 +51,8 @@ export default [
       kind: one(['hair', 'face', 'skin'], 'What it is'), id: int('The one to change. Left out: a new one'), name: str('Its name, without its colour'), like: str('Begin with this one of the game’s: number or name (skin: 0 light, 1 tanned, 2 dark, 3 pale...). search finds them'),
       colours: arr(obj({ name: str('What it is called: "Teal"'), colour: str('The colour, as #20c0a0. Left out: the game’s own of that place, where it has one'), place: int('Which of the ten (0 black, 1 red, 2 orange, 3 blonde, 4 green, 5 blue, 6 purple, 7 brown for hair)', { minimum: 0, maximum: 9 }), shade: int('How strong its shadows are, in percent (100)', { minimum: 0, maximum: 300 }) }, []), 'The colours it comes in, all of them. The one it is drawn in stays', { maxItems: 10 }),
       colour: str('For a skin: its colour, as #7a9ad0'), shade: int('For a skin: how strong its shadows are, in percent (100)', { minimum: 0, maximum: 300 }),
-      parts: arr(obj({ part: one(Object.keys(HAIR_PARTS), Object.entries(HAIR_PARTS).map(([k, p]) => `${k}: ${p.name.toLowerCase()}`).join('; ')), picture: SOURCE, width: int('How wide, in pixels (as wide as the one it takes the place of; a head is about 40)', { minimum: 1, maximum: 200 }), move: arr(int(), 'And moved [right, down]', { minItems: 2, maxItems: 2 }), remove: bool('Take that part off') }, ['part']), 'For a hair: pictures of its own for its parts, in the colour it is drawn in'),
+      parts: arr(obj({ part: one(Object.keys(HAIR_PARTS), Object.entries(HAIR_PARTS).map(([k, p]) => `${k}: ${p.name.toLowerCase()}`).join('; ')), picture: SOURCE, width: int('How wide, in pixels (as wide as the one it takes the place of; a head is about 40)', { minimum: 1, maximum: 200 }), move: arr(int(), 'And moved [right, down]', { minItems: 2, maxItems: 2 }), remove: bool('Take that part off') }, ['part']), 'For a hair: pictures of its own for its parts, in the colour it is drawn in. With only move, a part it has is moved'),
+      drawn_in: str('What the colour it is drawn in is called (black when it is drawn from nothing): "Honey"'), eyes: arr(str(), 'For a face drawn anew: which of its colours are the eyes’, "#rrggbb" each. Only they change with the eye colour', { minItems: 1, maxItems: 64 }),
       expressions: arr(obj({ name: one(['default', 'blink', ...Object.keys(EMOTES)], 'Which: default is the plain face'), animation: ANIMATION, width: int('How wide, in pixels (as the plain face)', { minimum: 1, maximum: 100 }), move: arr(int(), 'And moved [right, down]', { minItems: 2, maxItems: 2 }) }, ['name', 'animation']), 'For a face: its eyes and mouth drawn anew, see-through round them. What isn’t drawn shows the plain face'),
       who: one(Object.keys(WHO), 'For a hair or a face: who can get it, whatever a coupon or a parlour says (everyone)'),
       publish: bool('Put it in the game too'),
@@ -86,7 +88,7 @@ export default [
       for (const p of x.parts || []) {
         if (k !== 'hair') wrong('parts are a hair’s. A face has expressions.');
         const g = (t[HAIR_PARTS[p.part].back ? 'backDefault' : 'default'] ??= {});
-        if (p.remove) delete g[p.part]; else if (!p.picture) wrong(`${p.part} needs a picture, or remove.`);
+        if (p.remove) delete g[p.part]; else if (!p.picture && p.move && !p.width && isCanvas(g[p.part])) { const n = g[p.part]; n.origin = [n.origin[0] - p.move[0], n.origin[1] - p.move[1]]; continue; } else if (!p.picture) wrong(isCanvas(g[p.part]) ? `${p.part} needs a picture, move or remove.` : `It has no ${p.part} yet: give a picture.`);
         else g[p.part] = { ...await drawn(p.part, g[p.part] || Object.values(g).find(isCanvas), p.picture, p.width, p.move), z: p.part };
         redrawn = true;
       }
@@ -97,7 +99,9 @@ export default [
         else { for (const [i, f] of list.entries()) group[i] = { face: { ...await drawn(`${e.name}_${i}`, was, f, e.width, e.move), z: 'face' }, delay: f.delay }; t[e.name] = group; }
         redrawn = true;
       }
-      if (k !== 'skin' && (x.colours || redrawn)) {
+      if (x.eyes) { if (k !== 'face') wrong('eyes is for a face.'); own.iris = x.eyes.map((c) => hex6(c, 'A colour of its eyes')); }
+      if (x.drawn_in) { if (k === 'skin') wrong('drawn_in is for hair and faces.'); own.colours[own.base] = { ...own.colours[own.base], name: x.drawn_in }; }
+      if (k !== 'skin' && (x.colours || redrawn || x.eyes)) {
         const main = await mainOf(t), base = own.base;
         if (k === 'face' && !own.iris?.length) own.iris = await irisOf(own);
         if (x.colours) {
@@ -119,7 +123,7 @@ export default [
         }
         // (what is drawn anew isn't in the game's other colours: those are made from it)
         if (redrawn) for (const [c, set] of coloursOf(t)) if (c !== base) set.paint = set.paint ? { ...set.paint, main } : newColour(k, c, main).paint;
-        if (k === 'face' && !own.iris?.length && coloursOf(t).length > 1) a.note('It isn’t known which of its colours are the eyes’, so all of it would be coloured. The person can pick them on the face’s page, under Eye colours.');
+        if (k === 'face' && !own.iris?.length && coloursOf(t).length > 1) a.note('It isn’t known which of its colours are the eyes’, so all of it would be coloured. Say which with eyes: the colours the eyes are drawn in.');
       }
       if (x.who) own.gender = WHO[x.who];
       cleanStyle(k, t);
@@ -138,33 +142,62 @@ export default [
     },
   },
   {
-    name: 'make_expression', title: 'Make a facial expression', idempotent: false,
-    description: 'Makes a new facial expression, or changes one: an item that whoever has it puts on a key, to make that face. Its eyes and mouth are drawn once, for every face, see-through round them. Sell it with edit_shop (tab "Etc > Facial Expression" or as read_shop names it). The game’s own expressions (smile, cry, the queasy one...) are changed by hand in the Player tab, under Expressions, The game’s.',
-    input: obj({ id: int('The one to change. Left out: a new one'), name: str('Its name'), description: str('What players read about it'), animation: ANIMATION, width: int('How wide, in pixels (as an ordinary face, about 26)', { minimum: 1, maximum: 100 }), move: arr(int(), 'And moved [right, down]', { minItems: 2, maxItems: 2 }), publish: bool('Put it in the game too') }),
+    name: 'make_expression', title: 'Make or change a facial expression', idempotent: false,
+    description: 'Makes a new facial expression, or changes one: an item that whoever has it puts on a key, to make that face. Its eyes and mouth are drawn once, for every face, see-through round them. Sell it with edit_shop (tab "Etc > Facial Expression" or as read_shop names it). With game (smile, cry, blink...) one of the game’s own is changed instead: its pictures for every face or only some, or only how long it shows. unpublish gives the game’s back: the answer says which kind and number.',
+    input: obj({
+      id: int('The one of the person’s to change. Left out: a new one'), game: one(['blink', ...Object.keys(EMOTES)], `Change this one of the game’s: ${GAME_EMOTES.map((e) => `${e.key} (${e.name})`).join(', ')}`), name: str('Its name'), description: str('What players read about it'),
+      animation: ANIMATION, width: int('How wide, in pixels (as an ordinary face, about 26)', { minimum: 1, maximum: 100 }), move: arr(int(), 'And moved [right, down]', { minItems: 2, maxItems: 2 }),
+      who: one(['all', 'faces', 'times'], 'With game, who shows the change. all: every face, with the eye colour drawn. faces: only those in faces. times: every face keeps its own pictures, only the times change'), faces: arr(str(), 'With who faces: which, by number or name', { minItems: 1, maxItems: 200 }), from_face: str('With game: the face its pictures are copied from to begin with (20000)'),
+      times: arr(int(undefined, { minimum: 20, maximum: 60000 }), 'How long each frame shows, in ms, the first first', { minItems: 1, maxItems: 100 }), lasts: int('How long the face is made in all, in ms (5000)', { minimum: 100, maximum: 600000 }),
+      publish: bool('Put it in the game too'),
+    }),
     async run(x, a) {
-      if (x.id !== undefined && !isExpression(x.id)) wrong(`An expression of the person’s is numbered ${EXPRESSIONS[0]} to ${EXPRESSIONS[1]}.`);
-      const fresh = x.id === undefined;
+      const e = x.game ? GAME_EMOTES.find((g) => g.key === x.game) : null, kind = e?.kind || 'item';
+      if (e && x.id !== undefined) wrong('Give id for one of the person’s, or game for one of the game’s, not both.');
+      if (!e && (x.who || x.faces || x.from_face)) wrong('who, faces and from_face go with game: one of the person’s is the same on every face.');
+      if (e && kind === 'emote' && (x.name || x.description)) wrong(`${e.name} is no item, so it has no name or description to change.`);
+      if (x.id !== undefined && !isExpression(x.id)) wrong(`An expression of the person’s is numbered ${EXPRESSIONS[0]} to ${EXPRESSIONS[1]}. For one of the game’s give game.`);
+      const fresh = !e && x.id === undefined, first = (await assets().json(styleFile('face', 20000))).default.face;
       if (fresh && (!x.name || !x.animation)) wrong('A new one needs its name and its animation.');
-      const rec = fresh ? { id: (await api(`/player/free-item/${EXPRESSIONS.join('/')}`)).id, kind: 'item', tree: { info: { cash: 1 }, own: { face: {} } }, words: { name: '', desc: 'On the KeyConfig, configure this expression on a button of your choice. Press the button and watch your character make the face.' } } : await open('item', x.id);
-      rec.words = { ...rec.words, ...(x.name ? { name: x.name } : {}), ...(x.description === undefined ? {} : { desc: x.description }) };
-      const name = rec.words.name, folder = folderOf(name);
+      const there = e && kind === 'emote' && (await api('/player')).changed.some((c) => c.key === e.key);
+      const rec = fresh ? { id: (await api(`/player/free-item/${EXPRESSIONS.join('/')}`)).id, kind: 'item', tree: { info: { cash: 1 }, own: { face: {} } }, words: { name: '', desc: 'On the KeyConfig, configure this expression on a button of your choice. Press the button and watch your character make the face.' } }
+        : e && kind === 'emote' && !there ? { id: e.id, kind, tree: { own: {} }, words: {} } : await open(kind, e ? e.id : x.id);
+      if (kind === 'item') rec.words = { ...rec.words, ...(x.name ? { name: x.name } : {}), ...(x.description === undefined ? {} : { desc: x.description }) };
+      const name = kind === 'item' ? rec.words.name || e?.name : e.name, folder = folderOf(name), own = (rec.tree.own ??= {});
+      if (e && !numbered(own.face).length && !x.animation) {
+        const n = x.from_face === undefined ? 20000 : await lookId('face', x.from_face, a), t = (await assets().json(styleFile('face', n)))?.[e.key], face = {};
+        for (const f of numbered(t)) { const c = isCanvas(t[f]?.face) && await pictureOf(t[f].face, 'Character'); if (c) { const { origin, map } = t[f].face; face[numbered(face).length] = { face: { origin, map, ...(await keep(c, 'item', `${slug(name, 20)}_${f}`, { folder })).node, z: 'face' }, delay: Number(t[f].delay) || 1000 }; } }
+        if (!numbered(face).length) wrong(`Face ${n} has no pictures for ${e.key}. Give another from_face, or an animation.`);
+        if (Number(t.delay) > 0) face.delay = Number(t.delay);
+        own.face = face;
+      }
       if (x.animation) {
-        const list = await animation(x.animation, 'feet', 'item', a), like = (await assets().json(styleFile('face', 20000))).default.face, face = {};
+        if (x.who === 'times') wrong('With who times every face keeps its own pictures: leave the animation out.');
+        const list = await animation(x.animation, 'feet', 'item', a), face = own.face?.delay ? { delay: own.face.delay } : {};
         for (const [i, f] of list.entries()) {
-          const w = x.width || like._w, c = w === f.canvas.width ? f.canvas : sizeTo(f.canvas, w, f.canvas.height * w / f.canvas.width), n = replaced({ origin: like.origin, map: like.map, _w: like._w, _h: like._h }, await keep(c, 'item', `${slug(name, 20)}_${i}`, { folder }));
+          const w = x.width || first._w, c = w === f.canvas.width ? f.canvas : sizeTo(f.canvas, w, f.canvas.height * w / f.canvas.width), n = replaced({ origin: first.origin, map: first.map, _w: first._w, _h: first._h }, await keep(c, 'item', `${slug(name, 20)}_${i}`, { folder }));
           if (x.move) n.origin = [n.origin[0] - x.move[0], n.origin[1] - x.move[1]];
           face[i] = { face: { ...n, z: 'face' }, delay: f.delay };
         }
-        rec.tree.own = { ...rec.tree.own, face };
+        own.face = face;
+      } else if (x.move) for (const f of numbered(own.face)) { const n = own.face[f].face; n.origin = [n.origin[0] - x.move[0], n.origin[1] - x.move[1]]; }
+      const frames = numbered(own.face);
+      if (x.times) { if (x.times.length > frames.length) wrong(`It has ${frames.length} frame${frames.length === 1 ? '' : 's'}, so ${frames.length} time${frames.length === 1 ? '' : 's'} at most.`); for (const [i, ms] of x.times.entries()) own.face[frames[i]].delay = ms; }
+      if (x.lasts) { if (e?.key === 'blink') wrong('A blink lasts as long as its frames: give times.'); own.face.delay = x.lasts; }
+      if (e) {
+        if (x.faces && (x.who || own.who) !== 'faces') wrong('faces goes with who: "faces".');
+        if (x.who) own.who = x.who;
+        if (x.faces) own.faces = Object.fromEntries([...new Set(await Promise.all(x.faces.map(async (f) => styleOf('face', await lookId('face', f, a)).id)))].map((n, i) => [i, n]));
+        if (own.who === 'faces' && !numbered(own.faces).length) wrong('Say which faces: faces.');
       }
       const shots = [];
-      for (const f of numbered(rec.tree.own.face).slice(0, 8)) { const c = await character({}); c.face = { ...c.face, live: { [f]: { face: { ...structuredClone(rec.tree.own.face[f].face), _canvas: `Item/${rec.tree.own.face[f].face._canvas}` } } } }; shots.push(await characterFrame(c, 'stand1', 0, { name: 'live', frame: Number(f) })); }
-      if (x.animation && shots.length) { const s = shots[0].canvas, w = Math.min(s.width, 46), h = document.createElement('canvas'); h.width = w; h.height = w; h.getContext('2d').drawImage(s, Math.round((w - s.width) / 2), 0); const n = { origin: [0, 32], z: 0, ...(await keep(sizeTo(h, 32, 32), 'item', `${slug(name, 24)}_icon`, { folder })).node }; Object.assign(rec.tree.info, { icon: n, iconRaw: structuredClone(n) }); }
+      for (const f of frames.slice(0, 8)) { const c = await character({}), n = own.face[f].face; c.face = { ...c.face, live: { [f]: { face: { ...structuredClone(n), _canvas: /^(?:Item|Character)\//.test(n._canvas) ? n._canvas : `Item/${n._canvas}` } } } }; shots.push(await characterFrame(c, 'stand1', 0, { name: 'live', frame: Number(f) })); }
+      if (kind === 'item' && x.animation && shots.length) { const s = shots[0].canvas, w = Math.min(s.width, 46), h = document.createElement('canvas'); h.width = w; h.height = w; h.getContext('2d').drawImage(s, Math.round((w - s.width) / 2), 0); const n = { origin: [0, 32], z: 0, ...(await keep(sizeTo(h, 32, 32), 'item', `${slug(name, 24)}_icon`, { folder })).node }; Object.assign((rec.tree.info ??= {}), { icon: n, iconRaw: structuredClone(n) }); }
       await save(rec);
-      const say = called('item', rec.id, name);
-      a.did(`${fresh ? 'made' : 'changed'} ${say}`).line(`${fresh ? 'Made' : 'Changed'} ${say}, a draft: an expression of ${shots.length} frame${shots.length === 1 ? '' : 's'}.`).show(strip(shots));
-      for (const b of await problemsOf('item', rec)) a.note(b);
-      if (x.publish) { const p = await publish('item', rec.id, a); if (p.length) a.line(`Published: ${p.join(', ')}. ${RESTART}`); }
+      const say = e ? `the game’s expression ${e.name}` : called('item', rec.id, name), who = { all: 'every face shows it', faces: `only face ${Object.values(own.faces || {}).join(', ')} shows it`, times: 'every face keeps its own pictures, with these times' }[own.who || 'all'];
+      a.did(`${fresh ? 'made' : 'changed'} ${say}`).line(`${fresh ? 'Made' : 'Changed'} ${say}, a draft: ${frames.length} frame${frames.length === 1 ? '' : 's'} (${frames.map((f) => `${own.face[f].delay} ms`).join(', ')})${own.face.delay ? `, ${own.face.delay} ms in all` : ''}.${e ? ` Once published, ${who}. To have the game’s own back: unpublish with kind ${kind}, id ${rec.id}, how "delete".` : ''}`).show(strip(shots));
+      for (const b of await problemsOf(kind, rec)) a.note(b);
+      if (x.publish) { const p = await publish(kind, rec.id, a); if (p.length) a.line(`Published: ${p.join(', ')}. ${RESTART}`); }
     },
   },
   {

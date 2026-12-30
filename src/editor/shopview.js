@@ -34,26 +34,25 @@ function frameNow(set) {
   return list.find((f) => (t -= Number(f?.delay) || 100) < 0) || list[0] || null;
 }
 
-/** `on`: { pick(sn), picked() -> Set of SNs, go(cat, sub) }. Gives { el, stop }. */
-export function shopView(m, cat, sub, on) {
-  const canvas = h('canvas', { width: W * 2, height: H * 2, class: 'cs-canvas', tabIndex: 0, 'aria-label': 'The Cash Shop as the game shows it: arrow keys turn the pages' }), ctx = canvas.getContext('2d'), a = artOf();
+/** What draws a sub-tab on a canvas of 1600 by 1200: { p (page, hits), pages, first, draw, want, load, waits }. `on` as in shopView; `soon`: a picture has come, draw again. */
+export function shopPaint(canvas, m, cat, sub, on, soon) {
+  const ctx = canvas.getContext('2d'), a = artOf(), used = new Set(), p = { page: 0, hits: [] };
   const list = [...m.items.values()].filter((e) => e.now.OnSale && !e.now.Removed && placeOf(e.sn, e.now).join() === `${cat},${sub}` && !m.problems(e.sn).some((p) => p.bad)).sort((x, y) => inOrder([x.sn, x.now], [y.sn, y.now]));
   const cats = [...new Set(m.tabs.map((t) => t.cat))], pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
-  let page = 0, hits = [], stopped = false, timer = 0;
   const first = [...on.picked()].map((sn) => list.findIndex((e) => e.sn === sn)).find((i) => i >= 0);
-  if (first !== undefined) page = Math.floor(first / PER_PAGE);
-  const soon = () => { if (!stopped && !timer) timer = requestAnimationFrame(() => { timer = 0; draw(); }); };
-  const put = (node, x, y) => { const i = a.pic(node, soon); if (i) ctx.drawImage(i, x, y); return i; };
+  if (first !== undefined) p.page = Math.floor(first / PER_PAGE);
+  const put = (node, x, y) => { const i = a.pic(node, soon); if (node?._canvas && !i) used.add(node._canvas); else used.delete(node?._canvas); if (i) ctx.drawImage(i, x, y); return i; };
   const text = (s, x, y, { color = '#000', bold = false } = {}) => { ctx.font = FONT(bold); ctx.textBaseline = 'top'; ctx.fillStyle = color; ctx.fillText(s, x, y); return ctx.measureText(s).width; };
   const clip = (s, w) => { ctx.font = FONT(false); if (ctx.measureText(s).width <= w) return s; while (s && ctx.measureText(`${s}..`).width > w) s = s.slice(0, -1); return `${s}..`; };
   const wide = (s, bold) => { ctx.font = FONT(bold); return ctx.measureText(s).width; };
-  const hit = (x, y, w, hh, fn) => hits.push({ x, y, w, h: hh, fn });
+  const hit = (x, y, w, hh, fn) => p.hits.push({ x, y, w, h: hh, fn });
   function icon(id, x, y) {
     const i = m.icons.get(id);
     if (!i) return;
     let img = icons.get(i.src);
     if (!img) { img = new Image(); img.onload = soon; img.src = i.src; icons.set(i.src, img); }
-    if (!img.complete || !img.naturalWidth) return;
+    if (!img.complete || !img.naturalWidth) { used.add(i.src); return; }
+    used.delete(i.src);
     const o = i.o || [0, i.h];
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, x - o[0] * 2, y - o[1] * 2, i.w * 2, i.h * 2);
@@ -65,9 +64,9 @@ export function shopView(m, cat, sub, on) {
     return t.Gender === 2 && isEquip(id) && (g === 0 || g === 1) ? g : -1;
   };
   function draw() {
-    if (stopped || !a.tree) return;
-    const C = a.tree;
-    hits = [];
+    if (!a.tree) return;
+    const C = a.tree, page = p.page;
+    p.hits = [];
     ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, W, H);
     put(C.Base.backgrnd, 0, 0);
     put(C.CSTab.Tab[cat + 1], TAB_X, TAB_Y);
@@ -101,19 +100,27 @@ export function shopView(m, cat, sub, on) {
     // the pages, ten to a group
     const group = Math.floor(page / 10), parts = [];
     if (group) parts.push(['◀', group * 10 - 1]);
-    for (let p = group * 10; p < Math.min(pages, group * 10 + 10); p++) parts.push([String(p + 1), p]);
+    for (let n = group * 10; n < Math.min(pages, group * 10 + 10); n++) parts.push([String(n + 1), n]);
     if (pages > group * 10 + 10) parts.push(['▶', group * 10 + 10]);
-    const sep = wide(' |', false), all = parts.reduce((n, [s, p]) => n + wide(s, p === page) + sep, -sep);
+    const sep = wide(' |', false), all = parts.reduce((n, [s, q]) => n + wide(s, q === page) + sep, -sep);
     let px = Math.round(LIST_X + 210 - all / 2);
-    if (list.length) parts.forEach(([s, p], i) => { const w = text(s, px, PAGE_Y, { color: '#fff', bold: p === page }); hit(px - 4, PAGE_Y - 4, w + 8, 22, () => turn(p)); px += w; if (i < parts.length - 1) px += text(' |', px, PAGE_Y, { color: '#fff' }); });
+    if (list.length) parts.forEach(([s, q], i) => { const w = text(s, px, PAGE_Y, { color: '#fff', bold: q === page }); hit(px - 4, PAGE_Y - 4, w + 8, 22, () => on.turn(q)); px += w; if (i < parts.length - 1) px += text(' |', px, PAGE_Y, { color: '#fff' }); });
   }
-  const turn = (p) => { page = (p + pages) % pages; want(); draw(); };
-  const want = () => m.want(list.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((e) => e.now.ItemId), soon);
-  const at = (e) => { const r = canvas.getBoundingClientRect(), x = ((e.clientX - r.left) * W) / r.width, y = ((e.clientY - r.top) * H) / r.height; return hits.find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h); };
+  const want = () => m.want(list.slice(p.page * PER_PAGE, (p.page + 1) * PER_PAGE).map((e) => e.now.ItemId), soon);
+  return { p, pages, count: list.length, draw, want, load: a.load, pics: () => [...used] };
+}
+/** `on`: { pick(sn), picked() -> Set of SNs, go(cat, sub) }. Gives { el, stop }. */
+export function shopView(m, cat, sub, on) {
+  const canvas = h('canvas', { width: W * 2, height: H * 2, class: 'cs-canvas', tabIndex: 0, 'aria-label': 'The Cash Shop as the game shows it: arrow keys turn the pages' });
+  let stopped = false, timer = 0;
+  const soon = () => { if (!stopped && !timer) timer = requestAnimationFrame(() => { timer = 0; draw(); }); };
+  const view = shopPaint(canvas, m, cat, sub, { ...on, turn: (n) => turn(n) }, soon), { p, pages, want } = view, draw = () => { if (!stopped) view.draw(); };
+  const turn = (n) => { p.page = (n + pages) % pages; want(); draw(); };
+  const at = (e) => { const r = canvas.getBoundingClientRect(), x = ((e.clientX - r.left) * W) / r.width, y = ((e.clientY - r.top) * H) / r.height; return p.hits.find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h); };
   canvas.addEventListener('click', (e) => at(e)?.fn());
   canvas.addEventListener('pointermove', (e) => { canvas.style.cursor = at(e) ? 'pointer' : 'default'; });
-  canvas.addEventListener('keydown', (e) => { const by = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key]; if (by) { e.preventDefault(); turn(page + by); } });
-  want(); a.load.then(() => { draw(); }, () => {});
+  canvas.addEventListener('keydown', (e) => { const by = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key]; if (by) { e.preventDefault(); turn(p.page + by); } });
+  want(); view.load.then(() => { draw(); }, () => {});
   const beat = setInterval(soon, 100);
   return { el: canvas, stop() { stopped = true; clearInterval(beat); cancelAnimationFrame(timer); } };
 }

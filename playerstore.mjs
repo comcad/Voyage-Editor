@@ -41,14 +41,14 @@ export function addPlayer(CustomStore, { readJson, bad }) {
     },
     freeStyle(k) { for (const id of ownNumbers(k)) { const s = this.state(k, id); if (!s.assets && !s.draft && !s.live) return id; } throw bad(`There is no number left for another ${k}.`); },
     freeItem(from, to) { for (let id = from; id <= to; id++) { const s = this.state('item', id); if (!s.assets && !s.draft && !s.live) return id; } throw bad('There is no number left for another one.'); },
-    /** The game's styles by name or number, one row for each (not for each colour): [{ id, name, colours }]. */
-    gameStyles(k, q = '', limit = 400) {
+    /** The game's styles by name or number, one row for each (not for each colour): [{ id, name, colours }]. `of`: only those that came in packs ('pack'), or only the game's own ('game'). */
+    gameStyles(k, q = '', limit = 1500, of = '') {
       if (!isStyle(k)) throw bad('No such list.', 404);
-      const words = String(q).trim().toLowerCase(), out = new Map();
-      if (k === 'skin') return Object.entries(GAME_SKINS).filter(([id, n]) => !words || id === words || n.toLowerCase().includes(words)).map(([id, name]) => ({ id: Number(id), name, colours: [Number(id)] }));
+      const words = String(q).trim().toLowerCase(), out = new Map(), came = this.packs()?.ids[k];
+      if (k === 'skin') return of === 'pack' ? [] : Object.entries(GAME_SKINS).filter(([id, n]) => !words || id === words || n.toLowerCase().includes(words)).map(([id, name]) => ({ id: Number(id), name, colours: [Number(id)] }));
       for (const [key, n] of Object.entries(this.string('Eqp').Eqp?.[FOLDER[k]] || {})) {
         const no = Number(key);
-        if (!Number.isInteger(no) || isOwn(k, styleOf(k, no).id)) continue;
+        if (!Number.isInteger(no) || isOwn(k, styleOf(k, no).id) || (of && (of === 'pack') !== !!came?.has(no))) continue;
         const { id } = styleOf(k, no), name = String(n?.name || ''), row = out.get(id);
         const plain = k === 'hair' ? name.replace(/^(black|red|orange|blonde?|yellow|green|blue|purple|brown)\s+/i, '').trim() : name.replace(/\s*\([^)]*\)\s*$/, '');
         if (row) { row.colours.push(no); if (!row.hit && (key.startsWith(words) || name.toLowerCase().includes(words))) row.hit = true; } else out.set(id, { id, name: plain || name, colours: [no], hit: !words || key.startsWith(words) || name.toLowerCase().includes(words) });
@@ -170,7 +170,7 @@ export function playerRoutes(api, guard, store, bad) {
   const wrap = (fn) => (req, res, next) => { try { fn(req, res); } catch (e) { next(e); } };
   const no = (s) => { if (!/^\d{1,7}$/.test(s)) throw bad('That is not a number.'); return Number(s); };
   api.get('/player', guard, wrap((req, res) => res.json(store.playerList())));
-  api.get('/player/game/:kind', guard, wrap((req, res) => res.json(store.gameStyles(req.params.kind, String(req.query.q || '')))));
+  api.get('/player/game/:kind', guard, wrap((req, res) => res.json(store.gameStyles(req.params.kind, String(req.query.q || ''), undefined, String(req.query.of || '')))));
   api.get('/player/game/:kind/:id', guard, wrap((req, res) => res.json(store.styleFrom(req.params.kind, no(req.params.id)))));
   api.get('/player/uses/:kind/:id', guard, wrap((req, res) => res.json(store.usesOf(req.params.kind, no(req.params.id)))));
   api.get('/player/free-item/:from/:to', guard, wrap((req, res) => res.json({ id: store.freeItem(no(req.params.from), no(req.params.to)) })));

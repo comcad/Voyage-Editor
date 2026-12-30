@@ -52,7 +52,7 @@ export function playerTab(host) {
     const k = kind;
     if (SELL[k]) { try { await loadOwn(); if (k === kind) fill(list, sell.rows(k, q)); } catch (e) { fail(e); } return; }
     let rows = [];
-    try { rows = showGame ? await api(`/player/game/${k}?q=${encodeURIComponent(q)}`) : (await loadOwn())[k].filter((r) => !q || String(r.id).startsWith(q) || r.name.toLowerCase().includes(q.toLowerCase())); } catch (e) { fail(e); }
+    try { rows = showGame ? await api(`/player/game/${k}?of=${showGame === 'pack' ? 'pack' : 'game'}&q=${encodeURIComponent(q)}`) : (await loadOwn())[k].filter((r) => !q || String(r.id).startsWith(q) || r.name.toLowerCase().includes(q.toLowerCase())); } catch (e) { fail(e); }
     if (k !== kind) return;
     const isOn = (r) => (rec ? rec.kind === k && rec.id === r.id : game?.kind === k && styleOf(k, game.id).id === r.id);
     fill(list, rows.length ? rows.map((r) => btn([styleThumb(k, showGame ? r.colours[0] : inColourNo(k, r.id, r.colours[0]?.[0] || 0), 58, r.gender), h('span', null, h('strong', null, r.name || '(no name)'), h('small', { class: 'muted' }, `${r.id}${k !== 'skin' && r.colours.length > 1 ? ` · ${r.colours.length} colours` : ''}${r.gender >= 0 ? ` · ${r.gender ? 'women' : 'men'} only` : ''}`)),
@@ -66,11 +66,14 @@ export function playerTab(host) {
   const segments = (items, now, pick, label) => h('div', { class: 'segmented', role: 'group', 'aria-label': label }, items.map(([k, name]) => btn(name, () => pick(k), { class: k === now ? 'on' : null, 'aria-pressed': k === now })));
   const kinds = h('div', { class: 'pl-kinds' }), whose = h('div');
   const makeNew = btn('New...', newOne);
+  let imported = {};   // how many came in packs, by kind
+  api('/packs').then((r) => { imported = r; drawSide(); }, () => {});
   function drawSide() {
     const go = (k) => { kind = k; find.value = ''; drawSide(); lookup(''); };
     fill(kinds, segments(SECTIONS, kind, go, 'What'), segments(Object.entries(SELL).map(([k, v]) => [k, v[1]]), kind, go, 'Who gets it'));
     whose.hidden = !!SELL[kind] && kind !== 'expr' && kind !== 'hits'; makeNew.hidden = kind === 'salon';
-    fill(whose, segments([[false, 'Mine'], [true, 'The game’s']], showGame, (v) => { showGame = v; drawSide(); lookup(find.value); }, 'Whose'));
+    if (showGame === 'pack' && !imported[kind]) showGame = false;
+    fill(whose, segments([[false, 'Mine'], [true, 'The game’s'], ...(imported[kind] ? [['pack', 'Imported']] : [])], showGame, (v) => { showGame = v; drawSide(); lookup(find.value); }, 'Whose'));
   }
 
   // ---------------------------------------------------------------- opening

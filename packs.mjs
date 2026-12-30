@@ -1,5 +1,5 @@
 /**
- * Packs: a great many equips, items and pets brought in at once, from another game's files. They are in the customs
+ * Packs: a great many equips, items, pets, hairs and faces brought in at once, from another game's files. They are in the customs
  * folder as if put there by hand (an equip's file with its pictures, a pet's), and one file says what came:
  *
  *   customs/_packs/<name>.json   { name, at (when), imgs: ["Character/Cap/01000024.img", ...] (the files it brought),
@@ -26,7 +26,7 @@ function addTo(tree, more) {
 }
 
 export function addPacks(Store) { Object.assign(Store.prototype, {
-  /** What came in packs: { files (each .img, with the pack's name), adds (each file added to: [what]), ids: { equip, item, pet: Map(id -> pack's name) } }; null when there are none. */
+  /** What came in packs: { files (each .img, with the pack's name), adds (each file added to: [what]), ids: { equip, item, pet, hair, face: Map(id -> pack's name; hair and faces by the number of each colour) } }; null when there are none. */
   packs() {
     const now = Date.now();
     if (this.packsRead && now - this.packsRead < 2000) return this.packList;
@@ -39,7 +39,7 @@ export function addPacks(Store) { Object.assign(Store.prototype, {
     this.packKey = key;
     // (what was read of the files they add to isn't so any more)
     this.strings = {}; this.folders = null; this.groups = null; this.petWear = null; this.big = null; this.index = null; this.texts.clear();
-    const out = { files: new Map(), adds: new Map(), ids: { equip: new Map(), item: new Map(), pet: new Map() } };
+    const out = { files: new Map(), adds: new Map(), ids: { equip: new Map(), item: new Map(), pet: new Map(), hair: new Map(), face: new Map() } };
     for (const f of names) {
       const p = readJson(path.join(dir, f));
       if (!isObj(p)) continue;
@@ -47,7 +47,7 @@ export function addPacks(Store) { Object.assign(Store.prototype, {
       for (const rel of Array.isArray(p.imgs) ? p.imgs : []) {
         const m = /^(?:Character\/[A-Za-z]+\/(\d{8})|Item\/Pet\/(\d{7}))\.img$/.exec(rel);
         if (!m || fs.existsSync(path.join(this.assets, `${rel}.json`))) continue;
-        out.files.set(rel, name); out.ids[m[1] ? 'equip' : 'pet'].set(Number(m[1] || m[2]), name);
+        out.files.set(rel, name); out.ids[/^Character\/(Hair|Face)\//.exec(rel)?.[1].toLowerCase() || (m[1] ? 'equip' : 'pet')].set(Number(m[1] || m[2]), name);
       }
       for (const [part, items] of [[p.nodes, true], [p.strings, false]]) for (const [rel, more] of Object.entries(isObj(part) ? part : {})) {
         if (!isObj(more) || !/^(?:Item|String)\/[A-Za-z0-9/]+\.img$/.test(rel)) continue;
@@ -106,5 +106,5 @@ export function addPacks(Store) { Object.assign(Store.prototype, {
 export function packRoutes(api, guard, store) {
   api.get('/packs/:kind(equip|item|pet)', guard, (req, res, next) => { try { res.json(store.packSearch(req.params.kind, req.query.q, String(req.query.type || ''), Math.max(0, Number(req.query.from) || 0))); } catch (e) { next(e); } });
   api.get('/own-counts', guard, (req, res, next) => { try { res.json(store.ownCounts()); } catch (e) { next(e); } });
-  api.get('/packs', guard, (req, res) => { const p = store.packs(); res.json(Object.fromEntries(['equip', 'item', 'pet'].map((k) => [k, p?.ids[k].size || 0]))); });
+  api.get('/packs', guard, (req, res) => { const p = store.packs(); res.json(Object.fromEntries(['equip', 'item', 'pet', 'hair', 'face'].map((k) => [k, p?.ids[k].size || 0]))); });
 }

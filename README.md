@@ -422,7 +422,7 @@ After **Publish** or **Unpublish**, restart Voyage-Server and Voyage-Client for 
 
 The editor only ever takes out files it wrote itself (`data/customs-written.json` lists them). A file you put in `customs` by hand stays, and the editor builds on it: a String file of yours gets the names put into it. The assets folder itself is never written to.
 
-**Brought in all at once.** `customs/_packs/<name>.json` says what came from another game's files in one go: the equips and pets whose files are in `customs` beside it, and the items and names it adds to files the game's share. The Items tab lists them under **Imported**, and they can be changed, sold and put in zips as the game's own can; **Unpublish** gives one back as it came. Voyage-Client lists such a file to players only once it changed after that, so a pack of thousands costs nothing at every map change.
+**Brought in all at once.** `customs/_packs/<name>.json` says what came from another game's files in one go: the equips and pets whose files are in `customs` beside it, and the items and names it adds to files the game's share. The Items tab lists them under **Imported** (hairs and faces: the Player tab), and they can be changed, sold and put in zips as the game's own can; **Unpublish** gives one back as it came. Voyage-Client lists such a file to players only once it changed after that, so a pack of thousands costs nothing at every map change.
 
 > [!CAUTION]
 > The sign-in is a password over plain HTTP. Keep the port off the internet (or behind HTTPS), and without a password reach it through an SSH tunnel: `ssh -L 3011:127.0.0.1:3011 you@server`, then open `http://localhost:3011`.

@@ -530,6 +530,9 @@ export class CustomStore {
   resolve(url) {
     const pic = PIC_URL.exec(url);
     if (pic) { const file = path.join(this.dir, pic[1], 'pictures', `${pic[2]}.png`); return fs.existsSync(file) ? { file } : null; }
+    // a track brought in, at once: it is only put with the assets a moment later
+    const song = url.startsWith(`/Sound/${MUSIC}.img/`) && /^([A-Za-z0-9][A-Za-z0-9_-]{0,39})\.mp3$/.exec(url.split('/').pop());
+    if (song) { const file = path.join(this.musicDir(), `${song[1]}.mp3`); return fs.existsSync(file) ? { file } : null; }
     if (!url.endsWith('.img.json')) return null;
     // an NPC or a monster you have a draft of looks, and is called, as in the draft: on a map being edited it is seen
     // before it is published (players get none of this: it is the editor's page that asks here)

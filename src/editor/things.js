@@ -9,6 +9,7 @@
  *              wearing it, in the pose picked.
  *   an item    Item -> Stats, Icon, What using it does.
  *   a pet      Its settings, icon, commands, food, clothes and animations (petboard.js); Try it has it follow a character.
+ *   a reactor  Its settings, what it does, its sounds, and its states, each wired to the next (reactors.js).
  *   an NPC     Looks: NPC -> Settings, poses (their frames). Dialogue: what it says and does when talked to, made into
  *              its script on the game server when it is published (dialogue-script.js).
  *   a quest    Quest -> Given by -> To start -> Start lines -> Start gives -> Handed in to -> To finish -> End lines
@@ -43,9 +44,13 @@ import { startEdit, remake, turns, pngOf } from './picedit.js';
 import { boardWith, pixelEditor } from './drawboard.js';
 import { compileDialogue, CHECKS, ACTS, outsOf } from './dialogue-script.js';
 import { editJson } from './jsonedit.js';
+import { flatReactor, reactorAnim, reactorFrom, reactorSpec } from './reactors.js';
+import { tryReactor } from './reactortry.js';
+import { reactorProblems } from './reactordata.js';
+import { copiedSounds, gameSoundsOf, soundsBody, soundsPanel } from './sounds.js';
 
-const FAMILY = { equip: 'Character', item: 'Item', pet: 'Item', npc: 'Npc', quest: 'Quest', mob: 'Mob', job: 'Skill', skill: 'Skill', gjob: 'Skill', gskill: 'Skill' };
-const NAMES = { equip: 'Equip', item: 'Item', pet: 'Pet', npc: 'NPC', quest: 'Quest', mob: 'Monster', job: 'Class', skill: 'Skill', gjob: 'Job', gskill: 'Skill' };
+const FAMILY = { equip: 'Character', item: 'Item', pet: 'Item', npc: 'Npc', quest: 'Quest', mob: 'Mob', reactor: 'Reactor', job: 'Skill', skill: 'Skill', gjob: 'Skill', gskill: 'Skill' };
+const NAMES = { equip: 'Equip', item: 'Item', pet: 'Pet', npc: 'NPC', quest: 'Quest', mob: 'Monster', reactor: 'Reactor', job: 'Class', skill: 'Skill', gjob: 'Job', gskill: 'Skill' };
 /** Whose pictures a kind uses: the game's skills and jobs, those of yours. */
 const PICS = { gjob: 'job', gskill: 'skill' }, picsOf = (k) => PICS[k] || k;
 const MADE = new Set(['job', 'skill', 'gjob', 'gskill']);   // (their boards know of each other)
@@ -211,6 +216,7 @@ const VIEWS = {
   equip: [['look', 'Board', 'How it is made: its stats, icon, looks and poses'], ['studio', 'Animate', 'Worn by a character, large: move, turn and paint its parts, live']],
   pet: [['look', 'Board', 'How it is made: what it obeys and says, what it eats and wears, and its animations'], ['studio', 'Animate', 'Large and live: move, turn and paint each frame'], ['try', 'Try it', 'Have it follow you about, obey and eat, before it is in the game']],
   mob: [['look', 'Looks', 'How it is made: its stats, drops and poses'], ['studio', 'Animate', 'Large and live: move, turn and paint its frames']],
+  reactor: [['look', 'Board', 'How it is made: its states, what moves each on, and what it does'], ['studio', 'Animate', 'Large and live: move, turn and paint its frames'], ['try', 'Try it', 'Hit it, step into it, and see what it does, before it is in the game']],
   skill: [['look', 'Board', 'How it is made: what it does, its levels, looks and sounds'], ['studio', 'Animate', 'Large and live: move, turn and paint each frame']],
   gskill: [['look', 'Board', 'How it is made: its levels, looks and sounds'], ['studio', 'Animate', 'Large and live: move, turn and paint each frame']],
   npc: [['look', 'Looks', 'How it is made: its settings, quests and poses'], ['studio', 'Animate', 'Large and live: move, turn and paint its frames'], ['dialogue', 'Dialogue', 'What it says and does when talked to']],
@@ -235,7 +241,7 @@ function menuButton(label, rows) {
 /** `kinds`: the kinds this tab works on ([['item', 'Items'], ['equip', 'Equips']]); `blurb`: a line about them, or a kind's own as its third. */
 export function thingsTab(host, kinds, blurb) {
   const tab = TAB_OF[kinds[0][0]], own = tab === 'jobs' || tab === 'skills';   // (own: a new one of yours is made from nothing)
-  let gameTop = 0, jobSkills = null;   // a game skill's levels as the game has it; a game job's skills
+  let gameTop = 0, jobSkills = null, gameSounds = null;   // a game skill's levels as the game has it; a game job's skills
   const petThings = { equips: [], foods: [] };   // what pets wear and eat (filled in once it is asked for: a board open already has it too)
   /** What pets wear is stored with the equips, and has a list and a board of its own here. */
   const real = (k) => (k === 'petequip' ? 'equip' : k), wear = (r = rec) => r?.kind === 'equip' && isPetEquip(r.id), called = (r = rec) => (wear(r) ? 'Pet equip' : NAMES[r.kind]);
@@ -283,8 +289,9 @@ export function thingsTab(host, kinds, blurb) {
     if (rec.kind === 'mob') rec.drops = Array.isArray(rec.drops) ? rec.drops : null;
     if (rec.kind === 'npc') { const s = rec.shop; rec.shop = isObj(s) ? { sells: Array.isArray(s.sells) ? s.sells : [], buys: Array.isArray(s.buys) ? s.buys : [], wish: !!s.wish, closed: !!s.closed } : null; }
     onPet = null;
-    preview = wear() ? null : rec.kind === 'equip' ? wornPreview() : rec.kind === 'npc' || rec.kind === 'mob' || rec.kind === 'pet' ? npcPreview(FAMILY[rec.kind]) : rec.kind === 'skill' ? skillPreview(picSrc) : null;
-    gameTop = 0; jobSkills = null;
+    preview = wear() ? null : rec.kind === 'equip' ? wornPreview() : rec.kind === 'npc' || rec.kind === 'mob' || rec.kind === 'reactor' || rec.kind === 'pet' ? npcPreview(FAMILY[rec.kind]) : rec.kind === 'skill' ? skillPreview(picSrc) : null;
+    gameTop = 0; jobSkills = null; gameSounds = null;
+    if (rec.kind === 'mob' || rec.kind === 'reactor') { const r = rec; gameSoundsOf(r.kind, r.id).then((s) => { if (rec === r) { gameSounds = s; if (board) { showBoard(); side(); } } }, (e) => toast(e.message, true)); }
     if (rec.kind === 'gjob') { const r = rec; api(`/game-jobs/${r.id}/skills`).then((l) => { if (rec === r) { jobSkills = l; if (board) { showBoard(); side(); } } }, (e) => toast(e.message, true)); }
     if (rec.kind === 'gskill') { const r = rec; api(`/game-jobs/${Math.floor(r.id / 10000)}/skills`).then((l) => { if (rec === r) { jobSkills = l; gameTop = l.find((x) => x.id === r.id)?.game || 0; if (board) side(); } }, () => {}); }
     if (MADE.has(rec.kind)) { const r = rec; reloadMade().then(() => { if (rec === r && board) { showBoard(); side(); } }); }
@@ -314,7 +321,8 @@ export function thingsTab(host, kinds, blurb) {
   const soon = settled(() => { if (board && spec) { showBoard(); if (preview && rec) preview.show(shownRec(), posePicked()); } }, 450);
   /** The record as it looks now, for a preview: a copy whose changed pictures are drawn as they are now (edits). */
   function shownRec() {
-    if (!edits.size || rec.kind === 'skill') return rec;   // (a skill's preview asks for each picture as it is now)
+    const flat2 = (t) => (rec.kind === 'reactor' ? flatReactor(t) : t);
+    if (!edits.size || rec.kind === 'skill') return { ...rec, tree: flat2(rec.tree) };   // (a skill's preview asks for each picture as it is now)
     const tree = structuredClone(rec.tree), wz = FAMILY[rec.kind];
     const walk = (a, b, path) => {
       for (const k of Object.keys(a)) {
@@ -331,10 +339,10 @@ export function thingsTab(host, kinds, blurb) {
       }
     };
     walk(rec.tree, tree, '');
-    return { ...rec, tree };
+    return { ...rec, tree: flat2(tree) };
   }
   const touch = () => { if (!changed) { changed = true; drawHead(); } soon(); };
-  const body = () => ({ tree: rec.tree, words: rec.words, folder: rec.folder, layout: rec.layout, dialogue: rec.dialogue, drops: rec.kind === 'mob' ? rec.drops : undefined, shop: rec.kind === 'npc' ? rec.shop : undefined, pet: rec.pet });
+  const body = () => ({ tree: rec.tree, words: rec.words, folder: rec.folder, layout: rec.layout, dialogue: rec.dialogue, drops: rec.kind === 'mob' ? rec.drops : undefined, shop: rec.kind === 'npc' ? rec.shop : undefined, pet: rec.pet, sounds: rec.sounds, does: rec.does });
 
   // ---------------------------------------------------------------- saving, publishing, zips
   async function save() { if (!(await flush())) return false; try { rec.state = await api(`/c/${rec.kind}/${rec.id}`, { method: 'PUT', body: body() }); changed = false; drawHead(); lookup(find.value); toast('Saved as a draft.'); return true; } catch (e) { toast(e.message, true); return false; } }
@@ -344,7 +352,7 @@ export function thingsTab(host, kinds, blurb) {
       if (made.problems.length && made.script && !confirm(`Its dialogue has problems:\n\n${made.problems.join('\n')}\n\nPublish anyway?`)) return;
     }
     if (rec.kind === 'job' || rec.kind === 'gjob') await reloadMade();
-    const wrong = MADE.has(rec.kind) ? makeSpec().problems() : rec.kind === 'pet' ? petProblems(rec).stop : wear() ? wearProblems(rec).stop : [];
+    const wrong = MADE.has(rec.kind) ? makeSpec().problems() : rec.kind === 'pet' ? petProblems(rec).stop : wear() ? wearProblems(rec).stop : rec.kind === 'reactor' ? reactorProblems(rec).stop : [];
     if (wrong.length && !confirm(`Not all of it is ready:\n\n${wrong.join('\n')}\n\nPublish anyway?`)) return;
     if (!(await flush())) return;
     if (rec.kind === 'job' || rec.kind === 'skill') { await publishMade(); return; }
@@ -458,25 +466,27 @@ export function thingsTab(host, kinds, blurb) {
     let source = null, picture = null, empty = false;
     const from = h('button', { type: 'button', onclick: async () => { const r = await pickFromList(`A copy of which ${NAMES[k].toLowerCase()}?`, async (q) => (await api(listOf2(k, q))).map((x) => ({ id: x.id, label: `${x.name || '(no name)'}${x.sub ? `  (${x.sub})` : ''}`, sub: x.sub })));
       if (r) { source = r; picture = null; empty = false; from.textContent = `${r.id} ${r.label}`; if (pic) pic.textContent = k === 'quest' ? 'Start empty' : 'From a picture...'; } } }, 'A copy of...');
-    const pic = k === 'npc' || k === 'mob' ? h('button', { type: 'button', onclick: async () => { const p = await pickPicture(k); if (p) { picture = p; source = null; pic.textContent = `The picture ${p.name}`; from.textContent = 'A copy of...'; } } }, 'From a picture...')
+    const pic = k === 'npc' || k === 'mob' || k === 'reactor' ? h('button', { type: 'button', onclick: async () => { const p = await pickPicture(k); if (p) { picture = p; source = null; pic.textContent = `The picture ${p.name}`; from.textContent = 'A copy of...'; } } }, 'From a picture...')
       : k === 'quest' ? h('button', { type: 'button', onclick: () => { empty = true; source = null; pic.textContent = 'Starting empty'; from.textContent = 'A copy of...'; } }, 'Start empty') : null;
     const range = k === 'quest' ? 'A quest’s number goes up to 32767 (the game keeps it in a small number); the game’s own stop at 29933, so 30000 and up are free. You are told if one is taken. A copy of a quest like the one you want is the easiest start: it has everything the game expects of one.'
       : k === 'npc' ? 'An NPC’s number has up to seven digits. Take one the game doesn’t use: you are told if it is taken.'
       : k === 'mob' ? 'A monster’s number has six or seven digits (100000 and up). Take one the game doesn’t use: you are told if it is taken. A copy of a monster like the one you want is the easiest start: it has all its poses. One from a picture stands, moves, is hit and dies in that picture.'
+      : k === 'reactor' ? 'A reactor’s number has up to seven digits (the game’s own stop at 9980001, so 9990000 and up are free). You are told if it is taken. One from a picture breaks after three hits; a copy has the states of the one it copies.'
       : k === 'equip' ? 'An equip’s number has seven digits and starts like the one it copies (a sword 130xxxx, a hat 100xxxx): the first three say what kind of equip it is.'
         : 'An item’s number has seven digits and starts with 2 (use), 3 (set-up), 4 (etc) or 5 (cash); its first three say which of the game’s files it joins.';
     dialog(`A new ${NAMES[k].toLowerCase()}`, (close) => h('form', { class: 'form', onsubmit: async (e) => {
       e.preventDefault();
       const n = Number(id.value);
       try {
-        if (!source && !picture && !empty) { note.textContent = k === 'npc' || k === 'mob' ? `Say what it starts as: a copy of ${k === 'mob' ? 'a monster' : 'an NPC'}, or a picture.` : k === 'quest' ? 'Say what it starts as: a copy of a quest, or empty.' : 'Say which one it is a copy of.'; return; }
+        if (!source && !picture && !empty) { note.textContent = k === 'npc' || k === 'mob' || k === 'reactor' ? `Say what it starts as: a copy of ${k === 'mob' ? 'a monster' : k === 'reactor' ? 'a reactor' : 'an NPC'}, or a picture.` : k === 'quest' ? 'Say what it starts as: a copy of a quest, or empty.' : 'Say which one it is a copy of.'; return; }
         const there = await api(`/c/${k}/${n}/state`);
         if (there.assets || there.draft || there.live) { note.textContent = `${NAMES[k]} ${n} is there already. Take a free number, or open that one to change it.`; return; }
         const fresh = { assets: false, draft: false, live: false };
-        if (source) {
+        if (k === 'reactor') close(await reactorFrom({ id: n, like: source?.id, picture }));
+        else if (source) {
           const src2 = await api(`/c/${k}/${source.id}`);
           if (k === 'equip' && Math.floor(n / 10000) !== Math.floor(source.id / 10000)) { note.textContent = `Its number has to start with ${Math.floor(source.id / 10000)}, as the one it copies does.`; return; }
-          close({ id: n, kind: k, tree: src2.tree, words: { ...src2.words }, folder: src2.folder, layout: src2.layout, dialogue: src2.dialogue, drops: src2.drops ?? (k === 'mob' ? [] : undefined), shop: k === 'npc' ? src2.shop ?? null : undefined, state: fresh });
+          close({ id: n, kind: k, tree: src2.tree, words: { ...src2.words }, folder: src2.folder, layout: src2.layout, dialogue: src2.dialogue, drops: src2.drops ?? (k === 'mob' ? [] : undefined), shop: k === 'npc' ? src2.shop ?? null : undefined, sounds: k === 'mob' ? await copiedSounds('mob', src2) : undefined, state: fresh });
         } else if (empty) close({ id: n, kind: k, tree: EMPTY_QUEST(), words: {}, state: fresh });
         else if (k === 'mob') close({ id: n, kind: k, tree: mobFromPicture(picture), words: { name: picture.name }, drops: [], state: fresh });
         else close({ id: n, kind: k, tree: { info: {}, stand: { 0: { ...canvasOf('npc', picture, [Math.round(picture.w / 2), picture.h]), z: 0, delay: 200 } } }, words: { name: picture.name, func: '' }, state: fresh });
@@ -721,7 +731,7 @@ export function thingsTab(host, kinds, blurb) {
     t[pose] = Object.fromEntries(Array.from({ length: Math.max(1, n || 1) }, (_, i) => [String(i), first ? structuredClone(first) : {}]));
   }
   /** A record's poses by name: a game skill's are deeper in it ("hit/0"). */
-  const flat = () => (rec.kind === 'gskill' ? Object.fromEntries(gameLooks(rec.tree).map((l) => [l.path, atPath(rec.tree, l.path)])) : rec.tree);
+  const flat = () => (rec.kind === 'gskill' ? Object.fromEntries(gameLooks(rec.tree).map((l) => [l.path, atPath(rec.tree, l.path)])) : rec.kind === 'reactor' ? flatReactor(rec.tree) : rec.tree);
   // ---------------------------------------------------------------- on a pet
   /** The pet it is shown on: the one picked last, or the first that wears it. */
   const petNow = () => { const l = wearersOf(rec.tree); return l.includes(onPet?.id) ? onPet.id : l.find((p) => isForPet(rec.tree, p)) || l[0]; };
@@ -773,7 +783,7 @@ export function thingsTab(host, kinds, blurb) {
     const t = flat(), equip = rec.kind === 'equip', game = rec.kind === 'gskill', skill = rec.kind === 'skill' || game, named = game ? new Map(gameLooks(rec.tree).map((l) => [l.path, l.name])) : null, slots = game ? [...named.keys()] : skill ? TYPES[t.own?.type]?.looks || [] : [];
     return studioView({
       behind: skill ? standing() : null, nameOf: rec.kind === 'pet' ? poseLabel : skill ? (p) => named?.get(p) || LOOKS[p]?.[0] || p : null, whole: skill ? 'this animation' : null,
-      kind: equip ? 'equip' : 'npc', rec: game ? { ...rec, tree: t } : rec, pose: animPose, edits, editFor, touch, picSrc,
+      kind: equip ? 'equip' : 'npc', rec: game || rec.kind === 'reactor' ? { ...rec, tree: t } : rec, pose: animPose, edits, editFor, touch, picSrc,
       /** Every picture of it but its icon: what "all of it" sizes. */
       allPictures: (pose) => {
         if (skill) return framesOf(t[pose]);
@@ -826,6 +836,7 @@ export function thingsTab(host, kinds, blurb) {
         renumber(t[pose]);
         return true;
       },
+      ...(rec.kind === 'reactor' ? reactorAnim(forMade()) : {}),
     });
   }
 
@@ -932,7 +943,7 @@ export function thingsTab(host, kinds, blurb) {
         if (id.startsWith('shared:')) return lookInspector(id.slice(7));
         return poseInspector(id.slice(5));
       },
-      selectedPose: () => (picked?.startsWith('pose:') ? picked.slice(5) : null),
+      selectedPose: () => (picked?.startsWith('pose:') ? picked.slice(5) : picked?.startsWith('state:') ? picked.slice(6) : null),
     };
   }
   /** The layer names the character has (Base/zmap.img), for a part's layer box to offer. */
@@ -1104,7 +1115,8 @@ export function thingsTab(host, kinds, blurb) {
     t.info ??= {};
     const drops = () => rec.drops;
     const types = {
-      mob: { label: 'Monster', color: '#c2410c', outs: () => [{ name: 'info', label: 'stats', kind: 'info' }, { name: 'drops', label: 'drops', kind: 'drops' }, { name: 'poses', label: 'poses', kind: 'pose' }], body: () => h('span', null, rec.words?.name || '(no name)') },
+      mob: { label: 'Monster', color: '#c2410c', outs: () => [{ name: 'info', label: 'stats', kind: 'info' }, { name: 'drops', label: 'drops', kind: 'drops' }, { name: 'sounds', label: 'sounds', kind: 'sounds' }, { name: 'poses', label: 'poses', kind: 'pose' }], body: () => h('span', null, rec.words?.name || '(no name)') },
+      sounds: { label: 'Sounds', color: '#db2777', ins: [{ name: 'in', accepts: ['sounds'] }], body: () => soundsBody(rec, gameSounds) },
       info: { label: 'Stats', color: '#7a5af5', ins: [{ name: 'in', accepts: ['info'] }], body: () => {
         const show2 = ['level', 'maxHP', 'exp', 'PADamage'].filter((k) => t.info[k] !== undefined);
         return show2.length ? h('div', { class: 'nb-facts' }, show2.map((k) => h('span', null, `${LABELS[k] || k} ${t.info[k]}`))) : h('span', { class: 'muted' }, 'none');
@@ -1119,8 +1131,8 @@ export function thingsTab(host, kinds, blurb) {
         body: (n) => { const to = linkOf(t, n.data.pose); return to ? h('span', { class: 'muted' }, `the same as ${to}`) : thumbs(t, n.data.pose, 'mob', 5); } },
     };
     const build = () => {
-      const nodes = [{ id: 'mob', type: 'mob', title: String(rec.id) }, { id: 'info', type: 'info' }, { id: 'drops', type: 'drops' }],
-        wires = [{ from: ['mob', 'info'], to: ['info', 'in'], fixed: true }, { from: ['mob', 'drops'], to: ['drops', 'in'], fixed: true }];
+      const nodes = [{ id: 'mob', type: 'mob', title: String(rec.id) }, { id: 'info', type: 'info' }, { id: 'drops', type: 'drops' }, { id: 'sounds', type: 'sounds' }],
+        wires = [{ from: ['mob', 'sounds'], to: ['sounds', 'in'], fixed: true }, { from: ['mob', 'info'], to: ['info', 'in'], fixed: true }, { from: ['mob', 'drops'], to: ['drops', 'in'], fixed: true }];
       for (const p of posesOf(t)) { nodes.push({ id: `pose:${p}`, type: 'pose', title: `${p}${MOB_POSES[p] ? `  ${MOB_POSES[p]}` : ''}`, data: { pose: p } }); wires.push({ from: ['mob', 'poses'], to: [`pose:${p}`, 'in'], fixed: true }); }
       for (const p of posesOf(t)) { const to = linkOf(t, p); if (to && t[to]) wires.push({ from: [`pose:${to}`, 'frames'], to: [`pose:${p}`, 'same'] }); }
       return { nodes, wires };
@@ -1147,9 +1159,10 @@ export function thingsTab(host, kinds, blurb) {
       },
       inspect(id) {
         if (!id || id === 'mob') return [h('h3', null, 'Monster'), preview?.el, animateButton(null, 'Animate it'), wordsPanel(),
-          h('p', { class: 'muted' }, 'Its stats and its drops are boxes on the board. Put it on a map in the map editor (Add, then Monster...). Published, it is written into the customs folder, which the game server and the client read when they start.')];
+          h('p', { class: 'muted' }, 'Its stats, its drops and its sounds are boxes on the board. Put it on a map in the map editor (Add, then Monster...). Published, it is written into the customs folder, which the game server and the client read when they start.')];
         if (id === 'info') return [h('h3', null, 'Stats'), fields(t.info, MORE.mob), h('p', { class: 'muted' }, 'Speed is how much slower (below 0) or faster than usual it walks. Knockback: the damage a hit needs to push it back.')];
         if (id === 'drops') return dropsInspector();
+        if (id === 'sounds') return soundsPanel(forMade());
         return poseFrames(t, id.slice(5), 'mob', 'A monster stands on its point: the middle of the picture’s bottom edge for one you bring in. Its body, what is hit (lt to rb), is kept from the frame it replaces.');
       },
     };
@@ -1507,7 +1520,7 @@ export function thingsTab(host, kinds, blurb) {
   /** Where the current board's nodes sit, kept with the draft. */
   const kept = () => { const key = rec.kind === 'npc' ? view : 'nodes'; return (rec.layout[key] = isObj(rec.layout[key]) ? rec.layout[key] : {}); };
   /** What the boards of a class and of a skill (classes.js) need of this tab. */
-  const forMade = () => ({ rec, edits, touch, side, showBoard, save, flush, reloadMade, thumbs, picSrc, paintDialog, wordsPanel, animateButton, preview, made: () => mine, flat, gameTop: () => gameTop, jobSkills: () => jobSkills, skillName: (id) => jobSkills?.find((x) => x.id === id)?.name || `Skill ${id}`, dropEdit: (n) => { if (n) edits.delete(n); },
+  const forMade = () => ({ names, pickRow, gameSounds: () => gameSounds, redraw: () => { board = null; draw(); }, rec, edits, touch, side, showBoard, save, flush, reloadMade, thumbs, picSrc, paintDialog, wordsPanel, animateButton, preview, made: () => mine, flat, gameTop: () => gameTop, jobSkills: () => jobSkills, skillName: (id) => jobSkills?.find((x) => x.id === id)?.name || `Skill ${id}`, dropEdit: (n) => { if (n) edits.delete(n); },
     pickPicture: () => picturesWindow(picsOf(rec.kind), { pick: true }),   // (where one was last picked: the folder of its own holds what was made for it)
     things: () => petThings, statFields: () => fields(rec.tree.info, MORE.equip), animateOn: (p) => showOn(p, 'studio'), tryOn: (p) => showOn(p, 'try'), petNow, copyWear: () => { if (leave()) makeWear({ id: rec.id, name: rec.words?.name || '' }); }, showing: (r) => rec === r && !!board, changed: () => changed, tryIt: () => { view = 'try'; picked = null; board = null; draw(); }, changeNumber, copyIt: () => { if (leave()) copyPet({ id: rec.id, name: rec.words?.name || '' }); }, poseFrames, pictureRow, ownFrames,
     openHere: open, select: (id) => { picked = id; board?.select(id, false); side(); } });
@@ -1515,6 +1528,7 @@ export function thingsTab(host, kinds, blurb) {
     if (rec.kind === 'quest') return questSpec();
     if (rec.kind === 'npc') return view === 'dialogue' ? dialogueSpec() : npcLookSpec();
     if (rec.kind === 'mob') return mobSpec();
+    if (rec.kind === 'reactor') return reactorSpec(forMade());
     if (rec.kind === 'pet') return petSpec(forMade());
     if (wear()) return wearSpec(forMade());
     if (rec.kind === 'job') return jobSpec(forMade());
@@ -1584,6 +1598,7 @@ export function thingsTab(host, kinds, blurb) {
       }
     }
     if (view === 'studio') { board = null; anim = makeAnim(); fill(editor, anim.el); return; }
+    if (view === 'try' && rec.kind === 'reactor') { board = null; anim = tryReactor(forMade()); fill(editor, anim.el); return; }
     if (view === 'try') { board = null; anim = tryPet({ rec, picSrc, things: petThings }); fill(editor, anim.el); return; }
     if (!board) newBoard();
     fill(editor, h('div', { class: 'thing-board' }, board.el), inspect);

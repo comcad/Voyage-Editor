@@ -271,7 +271,7 @@ export class MapView {
     else if (t.what === 'portal') path = doc.addPortal(x, y);
     else if (t.what === 'spawn') path = doc.addSpawn(x, y);
     else if (t.what === 'seat') path = doc.addSeat(x, y);
-    else if (t.what === 'reactor') path = doc.addReactor(t.id, x, y);
+    else if (t.what === 'reactor') path = doc.addReactor(t.id, x, y, t.back);
     else if (t.what === 'obj') path = doc.addObj(t.layer, t.pick, x, y);
     else if (t.what === 'tile') path = doc.addTile(t.layer, t.pick, x, y);
     if (!t.again) this.setTool(null);

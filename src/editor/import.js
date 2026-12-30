@@ -11,7 +11,7 @@ import { MapDoc } from './mapdoc.js';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const label = (t) => `${KIND_NAMES[t.kind]} ${t.id}`;
-const missingName = (m) => (isThing(m.kind) || m.kind === 'reactor' ? `${KIND_NAMES[m.kind]} ${m.id}` : `${KIND_NAMES[m.kind]} ${String(m.id).replace(/^(maps|npcs|mobs|equips|items|pets|jobs|skills|ui|hairs|faces|skins)\//, '').replace(/^BgmCustom\//, '')}`);
+const missingName = (m) => (isThing(m.kind) || m.kind === 'reactor' ? `${KIND_NAMES[m.kind]} ${m.id}` : `${KIND_NAMES[m.kind]} ${String(m.id).replace(/^(maps|npcs|mobs|reactors|equips|items|pets|jobs|skills|ui|hairs|faces|skins)\//, '').replace(/^BgmCustom\//, '')}`);
 const say = (e) => toast(e.message, true);
 
 // ---------------------------------------------------------------- exporting

@@ -10,7 +10,7 @@ import { MADE_PIC } from './uilook.js';
 import { drawPicture } from './drawboard.js';
 import { loadCanvas } from './picedit.js';
 
-const FOR = { map: 'maps', npc: 'NPCs', mob: 'monsters', equip: 'equips', item: 'items', pet: 'pets', job: 'classes', skill: 'skills', ui: 'the UI', hair: 'hair', face: 'faces', skin: 'skins' };
+const FOR = { map: 'maps', npc: 'NPCs', mob: 'monsters', reactor: 'reactors', equip: 'equips', item: 'items', pet: 'pets', job: 'classes', skill: 'skills', ui: 'the UI', hair: 'hair', face: 'faces', skin: 'skins' };
 export const cleanName = (n) => n.replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^[_-]+|[_-]+$/g, '').slice(0, 40) || 'picture';
 const folderOfPath = (p) => (p || '').split('/').slice(-2, -1)[0]?.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 40) || '';
 export const isPicture = (f) => f.type.startsWith('image/');

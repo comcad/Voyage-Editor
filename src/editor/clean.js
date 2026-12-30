@@ -4,7 +4,7 @@
  */
 
 /** Each kind's words, which go into a String file. */
-export const WORDS = { map: ['streetName', 'mapName'], npc: ['name', 'func'], equip: ['name', 'desc'], item: ['name', 'desc'], pet: ['name', 'desc', 'descD'], quest: [], cash: [], emote: [], hits: [], mob: ['name'], job: ['name', 'desc'], skill: ['name', 'desc'], ui: ['name', 'desc'], login: ['name', 'desc'], hair: ['name'], face: ['name'], skin: ['name'], salon: [], gjob: ['name', 'bookName'],
+export const WORDS = { map: ['streetName', 'mapName'], npc: ['name', 'func'], equip: ['name', 'desc'], item: ['name', 'desc'], pet: ['name', 'desc', 'descD'], quest: [], cash: [], emote: [], hits: [], mob: ['name'], reactor: ['name'], job: ['name', 'desc'], skill: ['name', 'desc'], ui: ['name', 'desc'], login: ['name', 'desc'], hair: ['name'], face: ['name'], skin: ['name'], salon: [], gjob: ['name', 'bookName'],
   gskill: ['name', 'desc', ...Array.from({ length: 40 }, (_, i) => `h${i + 1}`)] };   // (h1, h2...: what each level says)
 
 const int = (v, lo, hi, d) => { const n = Math.trunc(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };

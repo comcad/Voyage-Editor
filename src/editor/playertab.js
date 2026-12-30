@@ -94,7 +94,7 @@ export function playerTab(host) {
   async function lookAt(k, r) {
     if (!await leave()) return;
     if (rec) forgetStyle(rec.kind, rec.id);
-    rec = null; changed = false; at = null; game = { kind: k, id: r.colours[0], name: r.name, colours: r.colours }; stage.pick(null); stage.under(null);
+    rec = null; changed = false; at = null; game = { kind: k, id: r.colours[0], name: r.name, colours: r.colours, pack: showGame === 'pack' }; stage.pick(null); stage.under(null);
     draw();
   }
   async function copyGame() {
@@ -394,7 +394,7 @@ export function playerTab(host) {
     filesMoved();
     if (game?.emote) { fill(head, h('h2', null, game.name), h('span', { class: 'chip' }, 'The game’s own'), h('span', { class: 'spacer' }), btn('Change it', () => startChange(game.emote), { class: 'primary' })); return; }
     if (game?.kind === 'hits') { fill(head, h('h2', null, game.name), h('span', { class: 'chip' }, 'The game’s own'), h('span', { class: 'spacer' }), btn('Change them', () => sell.hits.change(), { class: 'primary' })); return; }
-    if (game) { fill(head, h('h2', null, `${game.name || NAMES[game.kind]} (${game.id})`), h('span', { class: 'chip' }, 'The game’s own'), h('span', { class: 'spacer' }), btn('Copy into one of my own', copyGame, { class: 'primary' })); return; }
+    if (game) { fill(head, h('h2', null, `${game.name || NAMES[game.kind]} (${game.id})`), h('span', { class: 'chip' }, game.pack ? 'Imported, in the game' : 'The game’s own'), h('span', { class: 'spacer' }), btn('Copy into one of my own', copyGame, { class: 'primary' })); return; }
     if (!rec) { fill(head); return; }
     fill(head, h('h2', null, `${(rec.kind === 'salon' ? sell.npcName() : rec.words?.name) || gameName(rec.kind, rec.id) || nameOfKind(rec)}${rec.kind === 'emote' || rec.kind === 'hits' ? '' : ` (${rec.id})`}`),
       h('span', { class: `chip${changed ? ' warn' : ''}` }, changed ? 'Unsaved changes' : rec.state.draft ? 'Draft saved' : 'No changes'),
@@ -549,7 +549,7 @@ export function playerTab(host) {
     if (game.kind === 'hits') return sell.hits.gamePanel();
     if (game.emote) return [h('p', null, `${game.name}: ${game.emote.how}. This is how the game has it, on the face the character wears.`), h('p', { class: 'muted' }, 'Every face of the game has its own pictures for it. Change it, then say who shows it: every face, only some, or every face with its own pictures and other times.'), btn('Change it', () => startChange(game.emote), { class: 'primary' }), h('p', { class: 'muted' }, 'It starts from the face the character wears now: put on another below, if you want to start from that.')];
     const { kind: k, colours: l } = game;
-    return [h('p', null, 'This is one of the game’s own: it stays as it is. Copy it to change it.'), l.length > 1 ? group2(k === 'face' ? 'Its eye colours' : 'Its colours', h('div', { class: 'pl-colours' }, l.map((n) => btn([h('span', { class: 'pl-dot', style: { background: coloursFor(k)[styleOf(k, n).colour]?.[1] || '#888' } }), coloursFor(k)[styleOf(k, n).colour]?.[0] || n], () => { game.id = n; draw(); }, { class: n === game.id ? 'on' : null, 'aria-pressed': n === game.id })))) : null, btn('Copy into one of my own', copyGame, { class: 'primary' })];
+    return [h('p', null, game.pack ? 'It was imported, and beauty parlours and coupons can offer it as it is. Copy it to change it.' : 'This is one of the game’s own: it stays as it is. Copy it to change it.'), l.length > 1 ? group2(k === 'face' ? 'Its eye colours' : 'Its colours', h('div', { class: 'pl-colours' }, l.map((n) => btn([h('span', { class: 'pl-dot', style: { background: coloursFor(k)[styleOf(k, n).colour]?.[1] || '#888' } }), coloursFor(k)[styleOf(k, n).colour]?.[0] || n], () => { game.id = n; draw(); }, { class: n === game.id ? 'on' : null, 'aria-pressed': n === game.id })))) : null, btn('Copy into one of my own', copyGame, { class: 'primary' })];
   }
   function panel(typing = false) {
     const top = side.scrollTop;
@@ -616,6 +616,6 @@ export function playerTab(host) {
   draw(); lookup(''); take();
   return {
     unsaved: () => changed, show() { lookup(find.value); take(); },
-    files: () => (rec ? { name: `${nameOfKind(rec)} ${rec.id}`, files: filesOfRecord(rec) } : game ? { name: game.name, files: filesOfRecord({ kind: game.emote?.kind || game.kind, id: game.id, tree: {}, state: { assets: true } }) } : null),
+    files: () => (rec ? { name: `${nameOfKind(rec)} ${rec.id}`, files: filesOfRecord(rec) } : game ? { name: game.name, files: filesOfRecord({ kind: game.emote?.kind || game.kind, id: game.id, tree: {}, state: { assets: true } }).map((f) => (game.pack && f.game ? { ...f, from: 'Imported', game: f.game.replace(/^voyage-assets\/(?!customs\/)/, 'voyage-assets/customs/') } : f)) } : null),
   };
 }

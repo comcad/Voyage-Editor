@@ -271,7 +271,7 @@ export function thingsTab(host, kinds, blurb) {
   let asked = 0;
   /** Lists what packs brought of the kind picked: a part of it, and the next with a button. */
   async function listPacked(q, from = 0) {
-    const mine2 = (asked += 1), got = await api(`/packs/${kind}?q=${encodeURIComponent(q)}&type=${packType}&from=${from}`);
+    const mine2 = (asked += 1), got = await api(`/packs/${kind}?q=${encodeURIComponent(q)}&type=${kind === 'equip' ? packType : ''}&from=${from}`);
     if (mine2 !== asked) return;
     const left = got.all - from - got.rows.length, more = left > 0 ? h('button', { type: 'button', class: 'pack-more', onclick: () => { more.disabled = true; listPacked(q, from + got.rows.length).catch((e) => toast(e.message, true)); } }, `Show more (${left.toLocaleString('en')} left)`) : null;
     if (!from) {

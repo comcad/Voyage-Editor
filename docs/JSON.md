@@ -17,6 +17,8 @@ A guide to the JSON behind everything Voyage-Editor makes: how to change it, how
 - [Coupons and expressions](#coupons-and-expressions)
 - [Hit numbers](#hit-numbers)
 - [Monsters](#monsters)
+- [Reactors](#reactors)
+- [Sounds of monsters and reactors](#sounds-of-monsters-and-reactors)
 - [NPCs](#npcs)
 - [Quests](#quests)
 - [Classes](#classes)
@@ -32,7 +34,7 @@ A guide to the JSON behind everything Voyage-Editor makes: how to change it, how
 
 ## Quick start
 
-1. Open a map, item, equip, pet, hair, face, NPC, monster, quest, class, skill or UI look in the editor and click **JSON...**
+1. Open a map, item, equip, pet, hair, face, NPC, monster, reactor, quest, class, skill or UI look in the editor and click **JSON...**
 2. Change what you want. Broken JSON is marked as you type.
 3. Click **Apply**. The change is now in the editor, but not saved yet.
 4. Click **Save** to keep it as a draft, or **Publish** to give it to players.
@@ -802,6 +804,106 @@ See the [skill numbers](#monster-skills). A skill and level that don't exist sto
 
 > [!WARNING]
 > For mesos, `max` has to be **more** than `min`. If they are the same, the server fails when it makes the drop. The number of mesos is always less than `max`.
+
+### Sounds page
+
+What it sounds like. A sound that isn't there is the game's own (a new monster has none); `null`: all are the game's.
+
+```json
+{ "Damage": "Mob/0100100/Damage", "Die": "BgmCustom/ouch", "Attack1": "" }
+```
+
+See [Sounds of monsters and reactors](#sounds-of-monsters-and-reactors).
+
+## Reactors
+
+The boxes, plants, levers and altars of a map: hit, stepped into, or with a skill used or an item dropped on them.
+
+**Number:** 1 to 9999999; the game's own stop at 9980001. **Name page:** `name`, which only the editor shows.
+
+```json
+{
+  "info": {},
+  "0": {
+    "0": { "origin": [25, 50], "_w": 50, "_h": 50, "_canvas": "_custom/reactors/crate.png", "delay": 120 },
+    "hit": { "0": { "origin": [22, 50], "_w": 50, "_h": 50, "_canvas": "_custom/reactors/crate.png", "delay": 80 } },
+    "event": { "0": { "type": 0, "state": 1 } }
+  },
+  "1": {}
+}
+```
+
+| Field | What it does |
+|---|---|
+| `0`, `1`, `2`... | Its states, from 0 without a gap, 100 at most. It starts in 0 |
+| a state's `0`, `1`... | Its picture, or the frames of its animation |
+| `repeat` | `1`: the animation goes over and over |
+| `hit` | Frames played once as it leaves the state |
+| `event` | What moves it on. A state without one is an end |
+| `quest` (beside `info`) | A quest's number: only those doing it can hit it |
+| `info` / `link` | Use the states of another reactor |
+| `info` / `activateByTouch` | `1`: it notices being stepped into. The editor sets it |
+
+An `event` has `"0"`, `"1"`..., each with a `type` and the `state` it goes to. Time (101) comes last.
+
+| `type` | Moves it on |
+|---|---|
+| `0` | Any hit |
+| `1`, `2` | A hit facing right, facing left |
+| `3`, `4` | The same, in the air |
+| `5` | A skill used inside `lt` to `rb`: `"activeSkillID": { "0": 1001004 }` |
+| `6`, `7` | Someone steps into it; everyone has stepped out |
+| `100` | An item dropped inside `lt` to `rb`: `"0"` is the item, `"1"` exactly how many |
+| `101` | Time: `timeOut` ms, written beside the events |
+
+> [!WARNING]
+> The server goes by the first event of a state for hits, steps, skills and items. Use one sort in a state, and time besides.
+
+### What it does page
+
+`null`: what the game server has for it (its own script and drops). For one of your own, `null` is nothing.
+
+```json
+{
+  "drops": [{ "item": 2000000, "chance": 600000, "min": 1, "max": 3, "quest": 0 }, { "item": 0, "chance": 1000000, "min": 50, "max": 150, "quest": 0 }],
+  "acts": [{ "what": "monsters", "id": 100100, "count": 2 }, { "what": "message", "text": "It broke open!", "to": "player" }],
+  "back": 30
+}
+```
+
+`drops` are written as [a monster's](#drops-page). `back` is after how many seconds one put on a map comes back; each on a map has its own `reactorTime`.
+
+| `what` | Values |
+|---|---|
+| `monsters` | `id`, `count` (1 to 50) |
+| `npc` | `id` |
+| `message` | `text`, `to` |
+| `music` | `bgm`, as `Bgm00/GoPicnic` |
+| `sound` | `sound`, as under Sounds. Everybody on the map hears it |
+| `warp` | `map`, `portal`, `to`. One only |
+
+`to` is `player` (who set it off) or `map` (everybody on it).
+
+It happens when a player moves it into a state that is an end, that leads back, or that stays. Time alone never makes it happen. A script of your own in `customs/scripts/reactor/<number>.js` stays, and goes before this.
+
+## Sounds of monsters and reactors
+
+| A monster's | When |
+|---|---|
+| `Damage`, `Die`, `Regen` | It is hit, dies, appears |
+| `Attack1` to `Attack8`, `AttackF` | It uses that attack (`F`: the 9th) |
+| `Skill1` to `Skill16`, `SkillF` | It uses that skill (`F`: the 17th) |
+| `CharDam1`, `CharDam2`, `CharDamF` | Attack 1, 2 or 9 lands on a player. The game has none for the others |
+
+A reactor's are by the state a hit makes it leave: `"0"`, `"1"`...
+
+| Value | What it is |
+|---|---|
+| `Mob/0100100/Die` | A monster's of the game's, its number in seven digits |
+| `Reactor/2000/0/Hit` | A reactor's |
+| `Skill/1001004/Use` | A skill's |
+| `BgmCustom/ouch` | An MP3 you brought in |
+| `""` | Silence |
 
 ## NPCs
 

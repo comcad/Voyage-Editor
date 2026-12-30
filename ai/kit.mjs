@@ -87,11 +87,11 @@ export class Answer {
 }
 
 // ---------------------------------------------------------------- the kinds of things
-export const KIND_WORDS = { emote: 'changed expression of the game', hits: 'changed hit numbers of the game', map: 'map', npc: 'NPC', mob: 'monster', item: 'item', equip: 'equip', pet: 'pet', quest: 'quest', job: 'class', skill: 'skill', gjob: 'game job', gskill: 'game skill', ui: 'UI look', login: 'login screen', cash: 'Cash Shop entry', hair: 'hair', face: 'face', skin: 'skin colour', salon: 'beauty parlour' };
+export const KIND_WORDS = { emote: 'changed expression of the game', hits: 'changed hit numbers of the game', map: 'map', npc: 'NPC', mob: 'monster', reactor: 'reactor', item: 'item', equip: 'equip', pet: 'pet', quest: 'quest', job: 'class', skill: 'skill', gjob: 'game job', gskill: 'game skill', ui: 'UI look', login: 'login screen', cash: 'Cash Shop entry', hair: 'hair', face: 'face', skin: 'skin colour', salon: 'beauty parlour' };
 export const THINGS = Object.keys(KIND_WORDS);
-export const DIRS = { map: 'maps', npc: 'npcs', equip: 'equips', item: 'items', pet: 'pets', mob: 'mobs', job: 'jobs', skill: 'skills', ui: 'ui', login: 'ui', gskill: 'skills', gjob: 'jobs', cash: 'cash', hair: 'hairs', face: 'faces', skin: 'skins' };
+export const DIRS = { map: 'maps', npc: 'npcs', equip: 'equips', item: 'items', pet: 'pets', mob: 'mobs', reactor: 'reactors', job: 'jobs', skill: 'skills', ui: 'ui', login: 'ui', gskill: 'skills', gjob: 'jobs', cash: 'cash', hair: 'hairs', face: 'faces', skin: 'skins' };
 /** Which pictures a kind is drawn with. */
-export const PICS = { map: 'map', npc: 'npc', equip: 'equip', item: 'item', pet: 'pet', mob: 'mob', job: 'job', skill: 'skill', gjob: 'job', gskill: 'skill', ui: 'ui', login: 'ui', hair: 'hair', face: 'face', skin: 'skin' };
+export const PICS = { map: 'map', npc: 'npc', equip: 'equip', item: 'item', pet: 'pet', mob: 'mob', reactor: 'reactor', job: 'job', skill: 'skill', gjob: 'job', gskill: 'skill', ui: 'ui', login: 'ui', hair: 'hair', face: 'face', skin: 'skin' };
 const clean = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const full = (k, r) => (k === 'map' ? [r.sub, r.name].filter(Boolean).join(': ') : r.name);
 
@@ -139,7 +139,7 @@ export const called = (kind, id, name) => `${KIND_WORDS[kind]} ${id}${name ? ` â
 /** A record; words of its own when there is none. */
 export const open = (kind, id) => api(`/c/${kind}/${id}`).then((r) => ({ ...r, kind }), (e) => wrong(e.message));
 export const stateOf = (kind, id) => api(`/c/${kind}/${id}/state`);
-export const bodyOf = (r) => ({ tree: r.tree, words: r.words, folder: r.folder, layout: r.layout, dialogue: r.dialogue, drops: r.kind === 'mob' ? r.drops : undefined, shop: r.kind === 'npc' ? r.shop : undefined, pet: r.kind === 'pet' ? r.pet : undefined });
+export const bodyOf = (r) => ({ tree: r.tree, words: r.words, folder: r.folder, layout: r.layout, dialogue: r.dialogue, drops: r.kind === 'mob' ? r.drops : undefined, shop: r.kind === 'npc' ? r.shop : undefined, pet: r.kind === 'pet' ? r.pet : undefined, sounds: r.sounds, does: r.does });
 export async function save(r) { r.state = await api(`/c/${r.kind}/${r.id}`, { method: 'PUT', body: bodyOf(r) }); return r; }
 
 /** The first number of a kind that nothing has: from `from` up to `to`, `step` apart. */
@@ -156,6 +156,7 @@ export async function freeNumber(kind, from, to, step = 1) {
 export const newNumber = (kind, like = 0) => {
   if (kind === 'npc') return freeNumber('npc', 9800000, 9899999);
   if (kind === 'mob') return freeNumber('mob', 9800000, 9899999);
+  if (kind === 'reactor') return freeNumber('reactor', 9990000, 9999999);
   if (kind === 'map') return freeNumber('map', 985000000, 989999900, 100);
   if (kind === 'equip' && isTool(like)) return api('/free/tool').then((r) => r.id);
   if (kind === 'equip' && isClothes(like)) return api('/free/wear').then((r) => r.id);   // (what pets wear has few numbers the game takes)

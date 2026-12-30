@@ -7,7 +7,7 @@ import { SOURCE, RECOLOUR, make, framesOf, keep, sizeTo, recoloured, within, byt
 import { canvasOf, sheet, strip, pictureOf, FAMILY, poseFrames } from '../draw.mjs';
 import { publish, problemsOf, wear } from './general.mjs';
 
-const FOR = ['npc', 'mob', 'item', 'equip', 'pet', 'map', 'skill', 'job', 'ui'];
+const FOR = ['npc', 'mob', 'reactor', 'item', 'equip', 'pet', 'map', 'skill', 'job', 'ui'];
 export const SHEET = obj({ columns: int('Frames across', { minimum: 1, maximum: 40 }), rows: int('Rows of them (1)', { minimum: 1, maximum: 40 }), count: int('How many in all', { minimum: 1, maximum: 100 }) }, ['columns'], 'The picture is a sheet of frames in equal boxes: cut it up');
 export const ANIMATION = obj({
   picture: SOURCE, frames: arr(SOURCE, 'Pictures, one after another', { maxItems: 40 }), sheet: SHEET,
@@ -75,8 +75,8 @@ export default [
   },
   {
     name: 'set_picture', title: 'Put a picture on something', idempotent: true,
-    description: 'Changes how something that is there looks: a pose of an NPC or a monster ("stand", "move", "attack1"), any one picture of anything by its path ("info/icon", "stand1/0/weapon", "default/default"), or an animation of a skill ("effect", "ball", "hit", "affected"). With only recolour, every picture under that path (or all of it) gets other colours. A picture put in another’s place keeps its joint, so a hat stays on the head.',
-    input: obj({ kind: one(['npc', 'mob', 'item', 'equip', 'pet', 'skill', 'gskill', 'job']), id: str('Its number, or its name'), at: str('A pose or a path; left out with recolour: all of it'), animation: ANIMATION, recolour: RECOLOUR, move: arr(num(), 'Then moved by so many pixels, [right, down]', { minItems: 2, maxItems: 2 }), keep_size: bool('A single picture is made as large as the one it takes the place of (true when left out)'), publish: bool('Put it in the game too') }, ['kind', 'id']),
+    description: 'Changes how something that is there looks: a pose of an NPC or a monster ("stand", "move", "attack1"), a state of a reactor ("0", or "0/hit" as it is hit), any one picture of anything by its path ("info/icon", "stand1/0/weapon", "default/default"), or an animation of a skill ("effect", "ball", "hit", "affected"). With only recolour, every picture under that path (or all of it) gets other colours. A picture put in another’s place keeps its joint, so a hat stays on the head.',
+    input: obj({ kind: one(['npc', 'mob', 'reactor', 'item', 'equip', 'pet', 'skill', 'gskill', 'job']), id: str('Its number, or its name'), at: str('A pose or a path; left out with recolour: all of it'), animation: ANIMATION, recolour: RECOLOUR, move: arr(num(), 'Then moved by so many pixels, [right, down]', { minItems: 2, maxItems: 2 }), keep_size: bool('A single picture is made as large as the one it takes the place of (true when left out)'), publish: bool('Put it in the game too') }, ['kind', 'id']),
     async run(x, a) {
       const n = await idOf(x.kind, x.id, a), rec = await open(x.kind, n), name = nameOf(x.kind, rec) || `${x.kind}${n}`, folder = slug(name, 30).replace(/_/g, ' '), keys = (x.at || '').split('/').filter(Boolean), fam = FAMILY[x.kind];
       const get = (k) => k.reduce((o, q) => (isObj(o) ? o[q] : undefined), rec.tree), now = get(keys);
@@ -104,7 +104,8 @@ export default [
       }
       await save(rec);
       a.did(`changed how ${called(x.kind, n, name)} looks`).line(`Changed ${x.at || 'every picture'} of ${called(x.kind, n, name)}, a draft.`);
-      if (x.kind === 'npc' || x.kind === 'mob' || x.kind === 'pet') { const f = await poseFrames(x.kind, rec.tree, keys[0] && rec.tree[keys[0]] && keys[0] !== 'info' ? keys[0] : null); a.show(strip(f.list), `${f.pose}:`); }
+      if (x.kind === 'reactor') { const f = await poseFrames('reactor', rec.tree, /^\d+(\/hit)?$/.test(x.at || '') ? x.at : null); a.show(strip(f.list), `${f.pose}:`); }
+      else if (x.kind === 'npc' || x.kind === 'mob' || x.kind === 'pet') { const f = await poseFrames(x.kind, rec.tree, keys[0] && rec.tree[keys[0]] && keys[0] !== 'info' ? keys[0] : null); a.show(strip(f.list), `${f.pose}:`); }
       else if (x.kind === 'equip' && !/^info/.test(x.at || '')) await wear(rec, a, rec.tree[keys[0]] && !['default', 'backDefault'].includes(keys[0]) ? keys[0] : null);
       else { const t = keys.length ? get(keys) : rec.tree.info?.icon || rec.tree.icon, l = isCanvas(t) ? [t] : Object.values(t || {}).filter(isCanvas), out = []; for (const y of l.slice(0, 8)) out.push({ canvas: await pictureOf(y, fam), origin: y.origin || [0, 0], delay: y.delay }); if (out.length) a.show(strip(out, { ground: x.kind === 'skill' })); }
       for (const b of await problemsOf(x.kind, rec)) a.note(b);
@@ -112,7 +113,7 @@ export default [
     },
   },
   {
-    name: 'add_music', title: 'Bring in music', idempotent: true, description: 'Brings in an MP3 for maps, from an address or a sent file; a map plays it as "BgmCustom/<name>" (edit_map, settings, music).',
+    name: 'add_music', title: 'Bring in music', idempotent: true, description: 'Brings in an MP3 for maps, from an address or a sent file; a map plays it as "BgmCustom/<name>" (edit_map, settings, music). Short ones do as sounds too (set_sounds, make_reactor).',
     input: obj({ name: str('Letters, digits, - and _'), from: obj({ file: str('Its path on the person’s computer'), upload: str('What sending it gave ("up_...")'), url: str('Its address') }, [], 'Where the MP3 is', { plain: SOURCE.plain }) }, ['name', 'from']),
     async run(x, a) {
       const b = await bytesOf(x.from, 40 * 1024 * 1024), ms = mp3Length(b), name = slug(x.name, 40);

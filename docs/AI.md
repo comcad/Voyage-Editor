@@ -34,6 +34,8 @@ The app has to be able to reach the editor. An app on your computer or your netw
 | Items: potions, scrolls, chairs, boxes with prizes, throwing stars | `make_item` |
 | Weapons and clothes | `make_equip` |
 | Monsters: poses, attacks, skills, drops | `make_monster` |
+| Reactors: boxes, plants, levers, altars, and what they do | `make_reactor` |
+| What monsters and reactors sound like | `set_sounds` |
 | Pets: animations, commands, lines, what they turn into | `make_pet` |
 | What pets wear, from one picture for many of them | `make_pet_equip` |
 | Hair, faces, skin colours and expressions for players, or the game's own expressions changed | `make_style`, `make_expression` |
@@ -57,8 +59,8 @@ It can also change the game's own things, as you can. The game's files themselve
 
 ## What it can't do
 
-- Give a monster sounds of its own, new skills or new summons. It can use the ones the game has.
-- Make new reactors. It can put the game's on a map.
+- Give a monster new skills or new summons. It can use the ones the game has.
+- Hear a sound. It can set them; you listen on the board, under Sounds.
 - Read what the game's own monsters drop, what its NPCs sell, or its scripts. The editor doesn't have these, but it can replace them.
 - Make clothes, shoes, gloves or capes from one picture.
 - See the phone's UI. It can change it, and you look at it.

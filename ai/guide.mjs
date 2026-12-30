@@ -26,7 +26,7 @@ How to work:
 1. When you are new here, read guide (topic start) once.
 2. Look before you make: search finds the game's own things and the person's; view shows them as pictures.
    Before you make or change a map, read guide topics maps and actions: edit_map can do much more than place things.
-3. Make things with the make_ tools (make_npc, make_quests, make_item, make_equip, make_pet, make_pet_equip, make_monster, make_map, make_class, make_skill; for players make_style, make_expression, make_hit_numbers, make_coupon, set_salon), and change them with the same tools by id, or with set_dialogue, set_shop, edit_map, edit_look, set_picture. edit changes any value they have no word for.
+3. Make things with the make_ tools (make_npc, make_quests, make_item, make_equip, make_pet, make_pet_equip, make_monster, make_reactor, make_map, make_class, make_skill; for players make_style, make_expression, make_hit_numbers, make_coupon, set_salon), and change them with the same tools by id, or with set_dialogue, set_shop, edit_map, edit_look, set_picture. edit changes any value they have no word for.
 4. Make what others need first: items and monsters, then the NPC, then its quests, then put it on a map.
 5. The tools answer with pictures. Look at them, and put right what looks wrong, before you say it is done.
 6. Everything is saved as a draft, which only the editor shows. publish puts it in the game; players see it after the game server and client are restarted. Publish when the person asked for it to be in the game, else tell them it is a draft and offer to.
@@ -158,11 +158,29 @@ const LOOKS = `**The order of things.** make_style makes a hair, a face or a ski
 **Colours keep their numbers.** Players wear a colour by its number: give a style's colours again with the same names and they stay where they are. Deleting a style that players wear gives them the first of the game's until they choose another.`;
 
 const page = (title, about, say, names) => ({ title, about, say, names });
+const REACTORS = `make_reactor does all of this; set_sounds the sounds; edit_map place_reactor puts one on a map (as many as you like, each with its own respawn).
+
+**A box that breaks:** { "name": "Crate", "picture": { "svg": "..." }, "height": 50, "hits": 3, "drops": [{ "item": "Red Potion", "chance": 60, "min": 1, "max": 3 }, { "mesos": [50, 150] }] }.
+
+**An altar that takes an item and calls a boss:** states 0 (look, moves_on [{ "by": "item", "item": "Black Crystal", "to": 1 }]) and 1 (look, moves_on []), does [{ "monster": "Mano" }, { "message": "The ground shakes!", "to": "map" }].
+
+**A flower that opens by itself:** { "0": { "look": {...}, "moves_on": [{ "by": "time", "after_ms": 60000, "to": 1 }] }, "1": { "look": {...}, "moves_on": [{ "by": "hit", "to": 2 }] }, "2": { "moves_on": [] } }.
+
+**A plate that is stepped on:** 0 moves on by step_in to 1; 1 by step_out back to 0.
+
+**How the game treats them:**
+- What it does (drops, does) happens when a PLAYER moves it into a state that is an end, that leads back, or that stays. Time passing moves a state on, but never makes it do anything.
+- After its end it is gone until it comes back: respawn on the map, else comes_back.
+- A state waits for one sort of thing, and time besides. Of several items only the first counts.
+- An item is dropped near it, exactly that many in one go; it is taken about five seconds later.
+- Stepping in is noticed about once a second, and it needs a picture to be stepped into.
+- Nobody sees a state without a picture; an end needs none.
+- One of the game's that is changed changes everywhere it stands, and quests or party quests may need it: a copy (like) is safer.
+- What the game's own do is on the game server and can't be read here.`;
 const LIMITS = `What can't be made here, with any tool. Say so, and offer what is near it.
 
-- **Sounds of a monster** (hit, dying). Maps and login screens can have music of the person's (add_music), and skills can use any of the game's sounds.
 - **New monster skills or summons.** A monster can use any the game has, at its levels (guide tables).
-- **New reactors** (boxes that are hit). The game's can be put on maps, with a script of the person's.
+- **Hearing a sound.** You set them (set_sounds) and can't listen: the person does, on the board.
 - **What the game server keeps to itself:** what the game's own monsters drop, what its own NPCs sell, and its own scripts can't be read. They can be replaced as a whole.
 - **Clothes, shoes, gloves and capes from one picture.** They move with the body: recolour one of the game's, or give a picture for each pose with set_picture.
 - **A picture of the phone's UI**, or of the game as it runs. The person looks at those.
@@ -179,7 +197,8 @@ export const TOPICS = {
   equips: page('Equips', 'who can wear it, its stats, its poses', '', ['Equips']),
   pets: page('Pets', 'animations, commands, lines, clothes, evolving', 'make_pet writes nearly all of this for you; its lines and clothes are under "pet" in edit. What pets wear is an equip (1802000 to 1809099, the last three digits below 100): make_pet_equip puts it on them, and its for_pets says which pets can use it (the game’s tools and rings too). Its does makes a pet tool (1812008 to 1812999): no look, only what the pet does with it.', ['Pets']),
   looks: page('Hair, faces and skin colours', 'the person’s own looks for players, expressions, beauty parlours, coupons', LOOKS, ['Hair, faces and skin colours', 'Beauty parlours', 'Coupons and expressions']),
-  monsters: page('Monsters', 'stats, attacks, skills, drops, elements', 'make_monster does all of this. A pose named attack1 is only a picture until attacks gives it a reach and a time: { "attack1": { "kind": "ball", "reach": 300, "damage": 90, "after_ms": 500, "ball": {...}, "hit": {...} } }. A skill (heal, seal, summon...) takes a pose skill1. A value the game server can’t read stops the monster from loading: check tells, and publish leaves it out. What the game’s own monsters drop is on the game server and can’t be read here, so drops for one of them are a whole new list.', ['Monsters', 'Elements', 'Monster skills']),
+  monsters: page('Monsters', 'stats, attacks, skills, drops, elements', 'make_monster does all of this. A pose named attack1 is only a picture until attacks gives it a reach and a time: { "attack1": { "kind": "ball", "reach": 300, "damage": 90, "after_ms": 500, "ball": {...}, "hit": {...} } }. A skill (heal, seal, summon...) takes a pose skill1. A value the game server can’t read stops the monster from loading: check tells, and publish leaves it out. What the game’s own monsters drop is on the game server and can’t be read here, so drops for one of them are a whole new list. set_sounds says what it sounds like: hit, dying, appearing, attack1, skill1, attack1_on_player.', ['Monsters', 'Elements', 'Monster skills']),
+  reactors: page('Reactors and sounds', 'boxes, plants, levers and altars on maps: states, what moves them on, what they do; and the sounds of monsters and reactors', REACTORS, ['Reactors', 'Sounds of monsters and reactors']),
   npcs: page('NPCs', 'looks, shops, dialogues', 'make_npc, set_dialogue and set_shop write all of this for you. What the game’s own NPCs sell is on the game server and can’t be read here, so a shop given to one of them takes the place of all of it.', ['NPCs', 'Text codes']),
   quests: page('Quests', 'what they need, give and say', 'make_quests writes all of this for you.', ['Quests', 'Quest log areas', 'Text codes']),
   classes: page('Classes', 'jobs, levels and questlines', '', ['Classes', 'Job numbers']),

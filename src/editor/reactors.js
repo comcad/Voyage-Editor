@@ -52,8 +52,9 @@ export function reactorSpec(c) {
   const none = (x) => h('span', { class: 'muted' }, x), handmade = !rec.state?.assets;
   const moveLabel = (m) => { const n = m.node; return m.way === 'time' ? 'after a time' : m.way === 'item' ? `item: ${itemName(num(n[0]))}` : m.way ? WAYS[m.way].does : `type ${n.type}`; };
   const types = {
+    // (the board keeps these as they were made: what may change since is asked for again)
     reactor: { label: 'Reactor', color: '#c2410c', outs: () => [['settings', 'settings'], ['does', 'what it does'], ['sounds', 'sounds'], ['first', 'its first state']].map(([name, label]) => ({ name, label, kind: 'x' })),
-      body: () => { const w = reactorProblems({ ...rec, tree: link?.tree ? { ...t, ...link.tree, info: t.info } : t }), n = w.stop.length + w.note.length; return [h('span', null, rec.words?.name || '(no name)'), link && !link.tree ? null : n ? h('span', { class: 'nb-chip warn' }, `${n} thing${n === 1 ? '' : 's'} to look at`) : h('span', { class: 'nb-chip' }, 'ready')]; } },
+      body: () => { const link = linkedTo(c), w = reactorProblems({ ...rec, tree: link?.tree ? { ...t, ...link.tree, info: t.info } : t }), n = w.stop.length + w.note.length; return [h('span', null, rec.words?.name || '(no name)'), link && !link.tree ? null : n ? h('span', { class: 'nb-chip warn' }, `${n} thing${n === 1 ? '' : 's'} to look at`) : h('span', { class: 'nb-chip' }, 'ready')]; } },
     settings: { label: 'Settings', color: '#7a5af5', ins: [{ name: 'in', accepts: ['a'] }], body: () => h('div', { class: 'nb-facts' }, num(t.quest) ? h('span', null, `only for quest ${t.quest}`) : h('span', null, 'for everybody'), rec.does ? h('span', null, rec.does.back ? `comes back after ${rec.does.back} s` : 'comes back at once') : null) },
     does: { label: 'What it does', color: '#16a34a', ins: [{ name: 'in', accepts: ['a'] }], body: () => {
       const d = rec.does;
@@ -62,7 +63,7 @@ export function reactorSpec(c) {
       return [d.drops.length ? h('div', { class: 'nb-chips' }, d.drops.slice(0, 6).map((x) => h('span', { class: 'nb-chip' }, `${itemName(x.item)} ${pct(x.chance)}`)), d.drops.length > 6 ? none(`+${d.drops.length - 6}`) : null) : null, d.acts.length ? h('ul', { class: 'nb-list' }, d.acts.slice(0, 5).map((a) => h('li', null, actWords(a, nameOf)))) : null];
     } },
     sounds: { label: 'Sounds', color: '#db2777', ins: [{ name: 'in', accepts: ['a'] }], body: () => soundsBody(rec, c.gameSounds()) },
-    linked: { label: 'Its states', color: '#0e7490', ins: [{ name: 'in', accepts: ['a'] }], body: () => none(`those of reactor ${link.id}`) },
+    linked: { label: 'Its states', color: '#0e7490', ins: [{ name: 'in', accepts: ['a'] }], body: () => none(`those of reactor ${t.info.link}`) },
     state: { label: 'State', color: '#0e7490', deletable: true, ins: [{ name: 'in', accepts: ['next'] }], outs: (n) => [...movesOf(t[n.data.s]).map((m, i) => ({ name: `m${i}`, label: moveLabel(m), kind: 'next' })), { name: 'new', label: 'then...', kind: 'next' }],
       body: (n) => [c.thumbs(c.flat(), n.data.s, 'reactor', 4), movesOf(t[n.data.s]).length ? null : none('its end')] },
   };
@@ -201,7 +202,7 @@ export function reactorSpec(c) {
         rec.does ? [box('Comes back after (seconds)', rec.does.back, (v) => { rec.does.back = Math.max(0, Math.min(86400, v)); }, { min: 0, max: 86400 }), h('p', { class: 'muted' }, 'For one put on a map from now on: each on a map has its own time, in the map editor’s panel.')] : h('p', { class: 'muted' }, 'How soon it comes back is set for each on its map, in the map editor’s panel.')];
       if (id === 'does') return doesPanel();
       if (id === 'sounds') return soundsPanel({ ...c, soundTree: () => shown });
-      if (id === 'linked') return [h('h3', null, 'Its states'), c.preview?.el, h('p', null, `It uses the states of reactor ${link.id}: their pictures, and what moves them on.`), h('div', { class: 'side-buttons' }, h('button', { type: 'button', class: 'primary', onclick: async () => { try { await ownStates(c); c.showBoard(); c.side(); } catch (e) { toast(e.message, true); } } }, 'Give it its own (a copy)'), h('button', { type: 'button', onclick: () => c.openHere('reactor', link.id) }, `Open ${link.id}`))];
+      if (id === 'linked') return !link ? [] : [h('h3', null, 'Its states'), c.preview?.el, h('p', null, `It uses the states of reactor ${link.id}: their pictures, and what moves them on.`), h('div', { class: 'side-buttons' }, h('button', { type: 'button', class: 'primary', onclick: async () => { try { await ownStates(c); c.redraw(); } catch (e) { toast(e.message, true); } } }, 'Give it its own (a copy)'), h('button', { type: 'button', onclick: () => c.openHere('reactor', link.id) }, `Open ${link.id}`))];
       return t[stateOf(id)] ? statePanel(stateOf(id)) : [];
     },
   };

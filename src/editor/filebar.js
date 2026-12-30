@@ -33,7 +33,7 @@ export function fileBar(root, open) {
     el.hidden = !now; root.classList.toggle('has-files', !!now);
     if (!now) return;
     fill(el, first ? [
-      first.game ? h('span', { class: 'file-one' }, h('span', { class: 'muted' }, 'Game’s own'), pathButton(first.game, first.at)) : null,
+      first.game ? h('span', { class: 'file-one' }, h('span', { class: 'muted' }, first.from || 'Game’s own'), pathButton(first.game, first.at)) : null,
       first.own ? h('span', { class: 'file-one' }, h('span', { class: 'muted' }, 'Publishing writes'), pathButton(first.own, first.at)) : null,
     ] : h('span', { class: 'muted' }, now.none || 'It is in no file yet.'),
     h('span', { class: 'spacer' }), first ? h('button', { type: 'button', class: 'file-all', onclick: () => everyFile(now) }, files.length > 1 ? `All ${files.length} files...` : 'About it...') : null);

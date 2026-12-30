@@ -18,7 +18,7 @@ import { lookProblem } from '../../src/editor/uilook.js';
 import { refs } from '../../src/editor/refs.js';
 import { SCRIPT_PATH, scriptsOf } from '../../src/editor/scripts.js';
 import { sendFile } from '../../src/editor/api.js';
-import { api, str, int, num, bool, one, arr, obj, any, wrong, isObj, find, idOf, itemOf, open, save, stateOf, called, nameOf, missing, draftsNamed, numberFor, THINGS, KIND_WORDS, PICS, RESTART, whenLive } from '../kit.mjs';
+import { api, str, int, num, bool, one, arr, obj, any, wrong, isObj, find, idOf, itemOf, open, save, stateOf, called, nameOf, missing, draftsNamed, numberFor, THINGS, KIND_WORDS, PICS, RESTART, whenLive, slug } from '../kit.mjs';
 import { SOURCE, bytesOf, mine } from '../pics.mjs';
 import { drawMap, keepRender, readRender, rendersKept, poseFrames, strip, sheet, text, fit, character, characterFrame, dressing, drawScreen, pictureOf, FAMILY, canvasOf, SKINS, posesOf } from '../draw.mjs';
 import { TOPICS, readTopic } from '../guide.mjs';
@@ -215,9 +215,15 @@ export default [
   {
     name: 'search', title: 'Find things', readOnly: true,
     description: 'Finds anything by name or number: the game’s own and the person’s. Kinds: map, npc, mob (monsters), item (use, etc, set-up, cash), equip, quest, job (classes of the person’s), skill (skills of the person’s), gskill and gjob (the game’s), ui (looks), login (login screens), hair, face, skin, picture (the person’s own), music, tile_set, object_set (by what is in it too: "beach", "lamp", "nature"), background_set, reactor. Without words it lists what the person made themselves (or, for hair, face, sets and music, all there are). Look here before inventing a number.',
-    input: obj({ kind: one(FIND, 'What to look for'), query: str('Words of its name, or the start of its number'), only: str('For kind equip: only this sort ("Weapon", "Cap", "Longcoat"...). For kind picture: whose ("npc", "item", "map"...)'), limit: int('How many at most (40 when left out)', { minimum: 1, maximum: 300 }) }, ['kind']),
-    async run({ kind, query = '', only, limit = 40 }, a) {
+    input: obj({ kind: one(FIND, 'What to look for'), query: str('Words of its name, or the start of its number'), only: str('For kind equip: only this sort ("Weapon", "Cap", "Longcoat"...). For kind picture: whose ("npc", "item", "map"...)'), imported: bool('For kind equip, item or pet: only what was imported in bulk from another game’s files (8,000 equips can be there: only takes the first three digits of their numbers, "130" one-handed swords)'), limit: int('How many at most (40 when left out)', { minimum: 1, maximum: 300 }) }, ['kind']),
+    async run({ kind, query = '', only, imported, limit = 40 }, a) {
       const q = clean(query).trim(), cut = (l, line) => { a.line(`${l.length} found${l.length > limit ? `, the first ${limit}` : ''}:`, ...l.slice(0, limit).map(line)); if (!l.length) a.line(q ? 'Nothing by that name. Try fewer words.' : 'There are none yet.'); };
+      if (imported) {
+        if (!['equip', 'item', 'pet'].includes(kind)) wrong('imported goes with the kinds equip, item and pet.');
+        const got = await api(`/packs/${kind}?q=${encodeURIComponent(query)}&type=${/^\d{3}$/.test(only || '') ? only : ''}`);
+        a.line(`${got.all} found${got.all > Math.min(limit, got.rows.length) ? `, the first ${Math.min(limit, got.rows.length)}` : ''}:`, ...got.rows.slice(0, limit).map((r) => `${r.id} ${r.name}${r.live || r.draft ? ` [changed: ${stateWords(r)}]` : ''}`));
+        return undefined;
+      }
       const mine = ['hair', 'face', 'skin'].includes(kind) ? (await api('/player'))[kind].filter((x) => !q || String(x.id).startsWith(q) || clean(x.name).includes(q)) : [];
       if (mine.length) a.line('The person’s own:', ...mine.map((x) => `${x.id} ${x.name} [${stateWords(x)}]${x.colours.length ? `: ${x.colours.map(([, n]) => n).join(', ')}` : ''}`));
       if (kind === 'salon') return cut((await api('/player')).salons.filter((x) => !q || String(x.id).startsWith(q) || clean(x.name).includes(q)), (x) => `${x.id} ${x.name}: ${x.styles} offered${x.closed ? ', closed' : ''} [${stateWords(x)}]`);
@@ -396,9 +402,9 @@ export default [
   },
   {
     name: 'export_zip', title: 'Export as a zip', readOnly: true,
-    description: 'Makes a zip of something with everything of the person’s it needs (pictures, music, NPCs, quests, scripts...), to give to somebody else, whose editor’s Import tab (or import_zip) takes it. Answers with an address to download it from.',
-    input: obj({ kind: one(THINGS), id: str('Its number, or its name'), also: arr(obj({ kind: one(THINGS), id: str() }, ['kind', 'id']), 'More things for the same zip, of any kind: several entries of the Cash Shop, a coupon and its parlour...', { maxItems: 500 }), only_this: bool('Without the other monsters, NPCs, maps, items and quests it names: only itself (and also), with its pictures, music and scripts. What it names has to be there where it is brought in') }, ['kind', 'id']),
-    async run({ kind, id, also = [], only_this: alone }, a) {
+    description: 'Makes a zip of something with everything of the person’s it needs (pictures, music, NPCs, quests, scripts...), to give to somebody else, whose editor’s Import/Export tab (or import_zip) takes it. With also and pack_name it is a pack: any mix of things as one file. Answers with an address to download it from.',
+    input: obj({ kind: one(THINGS), id: str('Its number, or its name'), also: arr(obj({ kind: one(THINGS), id: str() }, ['kind', 'id']), 'More things for the same zip, of any kind: several entries of the Cash Shop, a coupon and its parlour...', { maxItems: 500 }), pack_name: str('What to call it, when it is a pack of several things'), about: str('A line about the pack, shown to whoever imports it'), only_this: bool('Without the other monsters, NPCs, maps, items and quests it names: only itself (and also), with its pictures, music and scripts. What it names has to be there where it is brought in') }, ['kind', 'id']),
+    async run({ kind, id, also = [], pack_name: called2, about, only_this: alone }, a) {
       const n = await idOf(kind, id, a), rec = await open(kind, n), more = [];
       for (const x of also) more.push([x.kind, await idOf(x.kind, x.id, a)]);
       const gather = gatherer(rec, more), all = await gather(), own = new Set([`${kind}:${n}`, ...more.map(([k, i]) => `${k}:${i}`)]), rest = [...all.things.values()].filter((t) => !own.has(`${t.kind}:${t.id}`)), g = alone && rest.length ? await gather(new Set(rest.map((t) => `${t.kind}:${t.id}`))) : all;
@@ -407,7 +413,7 @@ export default [
       const was = globalThis.voyageSave;
       globalThis.voyageSave = (blob, name) => { made = [blob, name]; };
       let lost;
-      try { lost = await savePack(g); } finally { globalThis.voyageSave = was; }
+      try { lost = await savePack(called2 ? { ...g, pack: { name: called2.slice(0, 60), about: String(about || '').slice(0, 500) }, file: `pack-${slug(called2, 40) || 'voyage'}.zip` } : g); } finally { globalThis.voyageSave = was; }
       if (!made) wrong('The zip could not be made.');
       fs.mkdirSync(workerData.uploads, { recursive: true });
       const file = path.join(workerData.uploads, `zip_${Date.now()}_${Math.random().toString(36).slice(2)}.zip`);

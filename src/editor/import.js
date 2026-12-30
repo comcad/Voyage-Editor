@@ -1,5 +1,5 @@
 /**
- * The Import tab: opens a zip someone exported and brings in what it has, as your drafts. It shows everything in the
+ * The Import/Export tab: makes packs (packmaker.js), and opens a zip someone exported and brings in what it has, as your drafts. It shows everything in the
  * zip and which number each thing gets here, and asks about anything the zip's things need that neither the zip nor
  * this editor has. Also the window Export zip opens on the other tabs. The work is done in pack.js.
  */
@@ -8,6 +8,7 @@ import { h, fill, toast, dialog, settled, restartNotice, openOnTab, savedElsewhe
 import { api } from './api.js';
 import { gatherer, savePack, readPack, plan, missing, bringIn, nameOf, isThing, stays, canBe, freeNumber, KIND_NAMES } from './pack.js';
 import { MapDoc } from './mapdoc.js';
+import { packMaker } from './packmaker.js';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const label = (t) => `${KIND_NAMES[t.kind]} ${t.id}`;
@@ -16,9 +17,9 @@ const say = (e) => toast(e.message, true);
 
 // ---------------------------------------------------------------- exporting
 /** Exports a record as it is open here: at once when it needs nothing else, else after showing what goes with it. */
-export async function exportRecord(rec, { more = [], title = `Export ${label(rec)}`, file = null, trees = null } = {}) {
+export async function exportRecord(rec, { more = [], title = `Export ${label(rec)}`, file = null, trees = null, pack = null } = {}) {
   const gather = gatherer(rec, more, trees), skip = new Set();
-  let g = { ...await gather(skip), file };
+  let g = { ...await gather(skip), file, pack };
   let spare = true;
   const save = async () => {
     const lost = await savePack(spare ? g : { ...g, extras: new Map() }), n = g.things.size - 1;
@@ -31,7 +32,7 @@ export async function exportRecord(rec, { more = [], title = `Export ${label(rec
     const tick = (k, on, fixed) => h('input', { type: 'checkbox', checked: on, disabled: fixed || (!on && !skip.has(k)), onchange: async (e) => {
       if (e.target.checked) skip.delete(k); else skip.add(k);
       go.disabled = true;
-      try { g = { ...await gather(skip), file }; for (const [k2, t2] of g.things) rows.set(k2, t2); for (const s of g.scripts.keys()) scripts.add(s); } catch (err) { say(err); }
+      try { g = { ...await gather(skip), file, pack }; for (const [k2, t2] of g.things) rows.set(k2, t2); for (const s of g.scripts.keys()) scripts.add(s); } catch (err) { say(err); }
       go.disabled = false; draw();
     } });
     const draw = () => {
@@ -157,8 +158,8 @@ export function importTab(host) {
       onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } },
       ondragover: (e) => { e.preventDefault(); drop.classList.add('over'); }, ondragleave: () => drop.classList.remove('over'),
       ondrop: (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) read(f); } },
-    h('strong', null, 'Drop an exported zip here, or click to choose it'), h('span', { class: 'muted' }, 'You see what is in it before anything is brought in.'));
-    fill(body, h('p', { class: 'muted' }, 'Open a zip made with Export zip on any tab: a map, an item, an equip, a pet, an NPC, a monster, a quest, a class, a skill, hair, a face, a skin colour, a coupon, a beauty parlour or entries of the Cash Shop, with everything it needs.'), drop, input,
+    h('strong', null, 'Drop a pack or an exported zip here, or click to choose it'), h('span', { class: 'muted' }, 'You see what is in it before anything is brought in.'));
+    fill(body, h('p', { class: 'muted' }, 'Open a pack, or a zip made with Export zip on any tab: a map, an item, an equip, a pet, an NPC, a monster, a quest, a class, a skill, hair, a face, a skin colour, a coupon, a beauty parlour or entries of the Cash Shop, with everything it needs.'), drop, input,
       h('p', { class: 'muted' }, 'To bring in pictures, use Pictures... on the tab they are for. For music, use Music... on the Maps tab.'));
   };
   async function read(file) {
@@ -212,7 +213,7 @@ export function importTab(host) {
     const extra = [pack.pictures.size ? plural(pack.pictures.size, 'picture') : '', pack.music.size ? plural(pack.music.size, 'music track') : '', pack.files.length ? plural(pack.files.length, 'reactor or art set', 'reactors and art sets') : ''].filter(Boolean);
     const main = pack.things.find((t) => t.key === pack.main), shop = pack.things.filter((t) => t.kind === 'cash'), keeps = kept().filter((t) => !off.has(t.key)).length;
     const go = h('button', { type: 'button', class: 'primary', disabled: (!coming.length && !keeps && !p.scripts.some(wanted)) || wrong, onclick: () => bring(go) }, 'Import');
-    fill(body, h('h3', null, `${label(main)} ${nameOf(main)}`), h('p', { class: 'muted' }, `${name}: ${plural(pack.things.length, 'thing')}${extra.length ? `, ${extra.join(', ')}` : ''}. Untick what you don’t want.`),
+    fill(body, h('h3', null, pack.called ? pack.called.name : `${label(main)} ${nameOf(main)}`), pack.called?.about ? h('p', { class: 'pack-about' }, pack.called.about) : null, h('p', { class: 'muted' }, `${name}: ${plural(pack.things.length, 'thing')}${extra.length ? `, ${extra.join(', ')}` : ''}. Untick what you don’t want.`),
       open().length ? h('div', { class: 'pack-clash', role: 'status' }, h('p', null, h('strong', null, `${plural(open().length, 'number is', 'numbers are')} taken here. `), 'You are asked what to do with them before anything is brought in. ', h('button', { type: 'button', onclick: () => settle().catch(say) }, 'Choose now...'))) : null,
       shop.length ? h('fieldset', { class: 'pack-clash' }, h('legend', null, 'The Cash Shop'),
         h('label', { class: 'check' }, h('input', { type: 'radio', name: 'apart', checked: apart, onchange: () => { apart = true; again().catch(say); } }), 'Keep its entries as a draft of their own. You can import several, and publish the one you want'),
@@ -273,7 +274,15 @@ export function importTab(host) {
       h('ul', { class: 'pack-list' }, rows.map((r, i) => h('li', { class: 'row' }, h('strong', null, `${KIND_NAMES[r.t.kind]} ${r.id}`), ` ${nameOf(r.t)}`, r.id !== r.t.id ? h('span', { class: 'muted' }, ` was ${r.t.id}`) : null, h('span', { class: 'spacer' }), states[i], h('button', { type: 'button', onclick: () => openOnTab(r.t.kind, r.id) }, 'Open')))),
       h('div', { class: 'dialog-foot' }, h('button', { type: 'button', onclick: start }, 'Import another'), draft ? h('button', { type: 'button', class: rows.length ? null : 'primary', onclick: () => { location.hash = '#shop'; } }, 'Open the Cash Shop') : null, rows.length ? pub : null));
   }
-  fill(host, h('section', { class: 'panel' }, h('header', { class: 'panel-head' }, h('h2', null, 'Import a zip')), body));
-  start();
-  return { show() { if (pack && p && body.querySelector('.pack-table')) { p = { ...p }; again().catch(say); } } };
+  const maker = packMaker(), parts = { import: body, make: maker.el };
+  const tabs = h('div', { class: 'segmented', role: 'group', 'aria-label': 'What to do' }, [['import', 'Import'], ['make', 'Make a pack']].map(([k, text]) => h('button', { type: 'button', 'data-part': k, onclick: () => turn(k) }, text)));
+  /** Shows one part of the tab. */
+  function turn(k) {
+    for (const [p2, el] of Object.entries(parts)) el.hidden = p2 !== k;
+    for (const b of tabs.children) { const on = b.dataset.part === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    if (k === 'make') maker.show();
+  }
+  fill(host, h('section', { class: 'panel' }, h('header', { class: 'panel-head' }, h('h2', null, 'Import/Export'), tabs), body, maker.el));
+  start(); turn('import');
+  return { show() { if (!maker.el.hidden) maker.show(); if (pack && p && body.querySelector('.pack-table')) { p = { ...p }; again().catch(say); } } };
 }

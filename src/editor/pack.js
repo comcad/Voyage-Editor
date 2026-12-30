@@ -1,7 +1,7 @@
 /**
  * Zips: something of yours with everything of yours it needs, to keep or to pass on.
  *
- *   voyage.json                  what is in it: the thing exported (main), and it and every other thing of yours it leads
+ *   voyage.json                  what is in it: the thing exported (main), what a pack is called (pack: { name, about }), and it and every other thing of yours it leads
  *                                to (things: a map's NPCs, monsters and the maps its portals lead to, an NPC's quests and
  *                                what it sells, what a monster drops, a quest's items, a class's questlines and skills...), each with its names, its tree,
  *                                its dialogue, its drops and its shop; the folders its pictures are in
@@ -102,7 +102,7 @@ export function gatherer(main, more = [], trees = null) {
       for (const [kind, dir] of PIC_DIRS) for (const p of await api(`/pictures/${kind}`)) pics.set(`${dir}/${p.name}`, p);
       numbers = new Map([...pics].filter(([k]) => k.startsWith('maps/')).map(([, p]) => [p.no, p.name]));
     }
-    const mainKey = `${main.kind}:${main.id}`, things = new Map(), pictures = new Map(), music = new Map(), files = new Map(), scripts = new Map(), left = new Set(), missing = new Map();
+    const mainKey = `${main.kind}:${main.id}`, asked = new Set([mainKey, ...more.map(([k, id]) => `${k}:${id}`)]), things = new Map(), pictures = new Map(), music = new Map(), files = new Map(), scripts = new Map(), left = new Set(), missing = new Map();
     let next = [[main.kind, main.id], ...more];
     /** The scripts at `paths` written by hand, those they lead to, and what of yours they name. */
     const addScripts = async (paths, by) => {
@@ -146,14 +146,14 @@ export function gatherer(main, more = [], trees = null) {
         // an NPC goes with the quests of yours it gives or takes back
         if (t.kind === 'npc') { if (!npcQuests.has(t.id)) npcQuests.set(t.id, await api(`/npc-quests/${t.id}`)); quests.push(...npcQuests.get(t.id).map((q) => ({ key: `quest:${q.id}`, kind: 'quest', id: q.id, soft: true }))); }
         // a class goes with the skills of yours its jobs have (when it is a skill that is exported, without the rest)
-        if (t.kind === 'job' && main.kind !== 'skill') quests.push(...(skills ??= (await api('/made')).skills).filter((s) => s.jobs.some((j) => isMadeJob(j) && classOf(j) === t.id)).map((s) => ({ key: `skill:${s.id}`, kind: 'skill', id: s.id, soft: true })));
+        if (t.kind === 'job' && (main.kind !== 'skill' || asked.has(key))) quests.push(...(skills ??= (await api('/made')).skills).filter((s) => s.jobs.some((j) => isMadeJob(j) && classOf(j) === t.id)).map((s) => ({ key: `skill:${s.id}`, kind: 'skill', id: s.id, soft: true })));
         // and one of the game's jobs with your changes to its skills, and the skills of yours it has
-        if (t.kind === 'gjob' && key === mainKey) {
+        if (t.kind === 'gjob' && asked.has(key)) {
           quests.push(...(await api(`/game-jobs/${t.id}/skills`)).filter((s) => s.draft || s.live).map((s) => ({ key: `gskill:${s.id}`, kind: 'gskill', id: s.id, soft: true, set() {} })));
           quests.push(...(skills ??= (await api('/made')).skills).filter((s) => s.jobs.includes(t.id)).map((s) => ({ key: `skill:${s.id}`, kind: 'skill', id: s.id, soft: true, set() {} })));
         }
         // (a style goes with the coupons and beauty parlours of yours that give it)
-        if (isStyle(t.kind) && key === mainKey) quests.push(...(await api(`/player/uses/${t.kind}/${t.id}`)).map((u) => ({ key: `${u.kind}:${u.id}`, kind: u.kind, id: u.id, soft: true, set() {} })));
+        if (isStyle(t.kind) && asked.has(key)) quests.push(...(await api(`/player/uses/${t.kind}/${t.id}`)).map((u) => ({ key: `${u.kind}:${u.id}`, kind: u.kind, id: u.id, soft: true, set() {} })));
         const named = [...list, ...quests];
         await addScripts(scriptsOf(t), key);
         know = await here(named.map((r) => r.key));
@@ -202,7 +202,8 @@ export async function savePack(g) {
   for (const f of g.files.values()) for (const rel of f.files) { const bytes = await bytesOf(`/assets/${rel}`); if (bytes) out.push([`files/${rel}`, bytes]); else lost.push(rel); }
   for (const [path, s] of g.scripts) out.push([`scripts/${path}.js`, utf8(s.js)]);
   out.sort(([a], [b]) => (a < b ? -1 : 1));
-  out.unshift(['voyage.json', utf8(JSON.stringify({ format: FORMAT, version: VERSION, main: g.main, things, folders, extras: Object.fromEntries([...(g.extras || [])].map(([k, p]) => [k, p.by])), files: [...g.files.values()].map(({ kind, id }) => ({ kind, id })), scripts: [...g.scripts.keys(), ...g.left].sort() }, null, 1))]);
+  out.unshift(['voyage.json', utf8(JSON.stringify({ format: FORMAT, version: VERSION, main: g.main, pack: g.pack || undefined, things, folders, extras: Object.fromEntries([...(g.extras || [])].map(([k, p]) => [k, p.by])), files: [...g.files.values()].map(({ kind, id }) => ({ kind, id })), scripts: [...g.scripts.keys(), ...g.left].sort() }, null, 1))]);
+  if (out.reduce((n, [, b]) => n + b.length, 0) > MOST) throw new Error('It would be larger than 300 MB, which can’t be imported again. Make two packs of it.');
   const t = things[0], label = fileWord(nameOf(t));
   download(await makeZip(out), g.file || `${t.kind}-${t.id}${label ? `-${label}` : ''}.zip`);
   return lost;
@@ -271,6 +272,7 @@ export async function readPack(file) {
     if (was?.format !== FORMAT || !Array.isArray(was.things)) throw new Error('it isn’t a zip made with Export zip');
     if (was.version > VERSION) throw new Error('it was exported by a newer editor');
     list = was.things; pack.main = String(was.main ?? '');
+    if (isObj(was.pack) && was.pack.name) pack.called = { name: String(was.pack.name).slice(0, 60), about: String(was.pack.about ?? '').slice(0, 500) };
     for (const [n, bytes] of files) { const m = n.startsWith(`${base}pictures/`) && n.endsWith('.png') ? n.slice(base.length + 9, -4) : ''; if (PIC_KEY.test(m)) pics.set(m, bytes); }
     for (const s of (Array.isArray(was.scripts) ? was.scripts : []).slice(0, 2000)) if (SCRIPT_PATH.test(s)) pack.scripts.set(s, null);
     for (const [n, bytes] of files) { const m = n.startsWith(`${base}scripts/`) && n.endsWith('.js') ? n.slice(base.length + 8, -3) : ''; if (SCRIPT_PATH.test(m) && bytes.length <= 2 * 1024 * 1024) pack.scripts.set(m, text(bytes)); }

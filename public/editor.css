@@ -222,6 +222,10 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
 .thing-list { overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-height: 0; }
 .thing-list button { display: flex; gap: 8px; align-items: center; justify-content: space-between; text-align: left; border: 0; background: none; border-radius: 4px; padding: 6px 8px; }
 .thing-list button:hover { background: var(--wash); }
+.thing-find { display: grid; gap: 8px; min-width: 0; }
+.thing-list .pack-pic { width: 34px; height: 34px; flex: none; display: grid; place-items: center; } .thing-list .pack-pic img { max-width: 34px; max-height: 34px; }
+.thing-list button > .pk-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thing-list button.pack-more { justify-content: center; margin: 6px 0; border: 1px solid var(--border); }
 .thing-list button.on { background: var(--wash); box-shadow: inset 2px 0 0 var(--accent); }
 .thing-list button > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .thing-list button > .chip { flex: none; }
@@ -277,6 +281,15 @@ textarea { border: 1px solid var(--border); background: var(--surface); border-r
 /* what goes in a zip, and what comes out of one */
 .pack { display: grid; gap: 12px; }
 .pack > * { margin: 0; }
+.pack-maker { display: grid; gap: 12px; } .pack-maker[hidden] { display: none; } .pack-maker > * { margin: 0; }
+.pm-name { display: grid; grid-template-columns: minmax(180px, 320px) minmax(0, 1fr); gap: 12px; } .pm-name label { display: grid; gap: 4px; align-content: start; } .pm-name input, .pm-name textarea { width: 100%; }
+.pm-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .pm-cols section { display: grid; gap: 8px; align-content: start; min-width: 0; } .pm-cols h4, .pm-cols p { margin: 0; }
+.pm-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.pm-list { height: 46vh; min-height: 220px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; padding: 6px; }
+.pm-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 4px; } .pm-row:hover { background: var(--wash); }
+.pm-row > span:not(.chip) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pm-row img { width: 28px; height: 28px; object-fit: contain; flex: none; } .pm-row .chip { flex: none; }
+.pm-kind { font-weight: 600; padding: 8px 6px 2px; }
+@media (max-width: 760px) { .pm-cols, .pm-name { grid-template-columns: minmax(0, 1fr); } .pm-list { height: 34vh; } }
 .pack-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .pack-list li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .pack-list li > div, .pack-list li > p { flex-basis: 100%; margin: 0; }

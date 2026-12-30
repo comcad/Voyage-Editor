@@ -61,7 +61,7 @@ Voyage-Bots/
 | 🎵 | **Music** | A map's music: any of the game's tracks or one of your own, with a preview; **Import MP3...** brings a track in and sets it |
 | ✅ | **Checks** | Before publishing, a list of what would go wrong on the map (no ground, no place to arrive, something standing on nothing) |
 | ↩️ | **Undo** | Undo and redo every change, and drafts that only the editor sees until you publish |
-| 📦 | **Zips** | **Export zip** saves anything here (a map, item, equip, pet, NPC, monster or quest) with everything of yours it needs; the **Import** tab brings one in, asking about anything that is missing. See [Zips](#-zips) |
+| 📦 | **Zips** | **Export zip** saves anything here (a map, item, equip, pet, NPC, monster or quest) with everything of yours it needs; the **Import/Export** tab brings one in, asking about anything that is missing, and makes **packs**: any mix of your things as one file. See [Zips](#-zips) |
 | 🗡️ | **Items & equips** | A board of nodes: the item, its stats, its icon, what using it does; an equip's worn look as one node for each pose, with each frame's parts (picture, point, layer, the points it is joined by) and a character wearing it, animating |
 | 🐾 | **Pets** | On the Items tab. The game's pets changed, or pets of your own, from one still picture or from a copy: it is made to move, obeys commands, talks, eats, wears clothes, hatches or evolves, and can be tried beside a character. **Pet equips** makes what they wear, from one picture for many pets. See [Pets](#-pets) |
 | 💇 | **Player** | Hair, faces with their expressions and skin colours of your own, on a character to try them on; given by the game's beauty parlours or your own NPCs, or by coupons in the Cash Shop; and hit numbers. See [Player](#-player) |
@@ -223,9 +223,11 @@ map-990000001-My_Island.zip
 > [!NOTE]
 > Scripts you wrote by hand (`customs/scripts/...`) go in when what you export runs them: a portal's, an NPC's, a quest's, an item's, a reactor's or a map's, and the scripts and custom things those name in turn. A name or number that a script only puts together while it runs can't be found this way, so check the list in the export window.
 >
-> **A script runs on your game server and can do anything it can.** Only import scripts from someone you trust: the Import tab lists each one, with **View** to read it, and you can untick any. One with the name of a different script of yours comes in as `<name>_2`, and what it came for runs that one. A newer one of a script you had from the zip before starts unticked; if you take it, yours is kept beside it as `.bak`. Scripts are in `customs/scripts` as soon as you import, not when you publish; restart Voyage-Server for them to be read. An event script only runs when the server's own `scripts/event` has one of the same name.
+> **A script runs on your game server and can do anything it can.** Only import scripts from someone you trust: the Import/Export tab lists each one, with **View** to read it, and you can untick any. One with the name of a different script of yours comes in as `<name>_2`, and what it came for runs that one. A newer one of a script you had from the zip before starts unticked; if you take it, yours is kept beside it as `.bak`. Scripts are in `customs/scripts` as soon as you import, not when you publish; restart Voyage-Server for them to be read. An event script only runs when the server's own `scripts/event` has one of the same name.
 
-The **Import** tab opens a zip and shows what is in it before anything is brought in:
+**Packs.** On the **Import/Export** tab, **Make a pack** saves any mix of your things as one zip: pick a kind, tick what goes in, go on with the next kind, give it a name, and **Export pack...**. It can have up to 1,000 things and 300 MB. What you ticked stays ticked in your browser until you take it out. A pack is imported as any zip is.
+
+**Import** opens a pack or a zip and shows what is in it before anything is brought in:
 
 - **Numbers.** Each thing keeps its number if it is free. If you or the game have a different one there, you are asked at once what to do with each: give the new one another number (the next free one is filled in, or type your own), replace yours, or leave it out. Everything that names it, texts included, follows.
 - **Again.** Something you have from an earlier zip is updated where it is, even under another number. If it is the same, it is left alone.
@@ -419,6 +421,8 @@ After **Publish** or **Unpublish**, restart Voyage-Server and Voyage-Client for 
 
 The editor only ever takes out files it wrote itself (`data/customs-written.json` lists them). A file you put in `customs` by hand stays, and the editor builds on it: a String file of yours gets the names put into it. The assets folder itself is never written to.
 
+**Brought in all at once.** `customs/_packs/<name>.json` says what came from another game's files in one go: the equips and pets whose files are in `customs` beside it, and the items and names it adds to files the game's share. The Items tab lists them under **Imported**, and they can be changed, sold and put in zips as the game's own can; **Unpublish** gives one back as it came. Voyage-Client lists such a file to players only once it changed after that, so a pack of thousands costs nothing at every map change.
+
 > [!CAUTION]
 > The sign-in is a password over plain HTTP. Keep the port off the internet (or behind HTTPS), and without a password reach it through an SSH tunnel: `ssh -L 3011:127.0.0.1:3011 you@server`, then open `http://localhost:3011`.
 
@@ -476,7 +480,8 @@ Voyage-Editor/
 │   │   ├── pack.js       # zips: gathering what one needs, reading one, bringing it in
 │   │   ├── scripts.js    # the hand-written server scripts a thing runs, and what they name
 │   │   ├── refs.js       # what a thing names (NPCs, items, pictures...), to follow, change or take out
-│   │   ├── import.js     # the Import tab, and the window Export zip opens
+│   │   ├── import.js     # the Import/Export tab, and the window Export zip opens
+│   │   ├── packmaker.js  # Make a pack, on that tab
 │   │   ├── pictures.js   # the Pictures... window: bringing pictures in, folders, picking one
 │   │   ├── music.js      # music for maps: the list, the preview, MP3s brought in
 │   │   ├── ai.js         # the AI tab: keys, how to connect, what AI apps changed
@@ -500,6 +505,7 @@ Voyage-Editor/
 ├── server.js             # Express server: sign-in, the page, the assets to draw with, the editor's routes
 ├── store.mjs             # drafts and what is published (data/), and writing the customs folder from them
 ├── shop.mjs              # the Cash Shop's part of it
+├── packs.mjs             # a great many things brought in at once from another game's files (customs/_packs)
 ├── build.mjs             # bundles src/editor → public/Editor.js (esbuild)
 ├── configmgr.mjs         # reads conf/*.conf (TOML)
 ├── editorconfigs.mjs     # server.js's settings

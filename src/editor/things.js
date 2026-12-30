@@ -41,7 +41,7 @@ import { gameSkillSpec, gameJobSpec } from './gameboards.js';
 import { mobSkillSpec, newMobSkillRecord, mobSkillsBody, mobSkillsPanel, cursePanel, skillsToPublish } from './mobskillboard.js';
 import { mobSkillPreview } from './mobskillview.js';
 import { alsoOf, giveSkill, isOwnSkill, mobSkillLooks, mobSkillProblems, partsOfSkill, retypeMobSkill, skillId } from './mobskills.js';
-import { gameLooks, atPath } from './made.js';
+import { gameLooks, atPath, WEAPONS } from './made.js';
 import { TYPES, LOOKS } from './made.js';
 import { startEdit, remake, turns, pngOf } from './picedit.js';
 import { boardWith, pixelEditor } from './drawboard.js';
@@ -243,6 +243,9 @@ function menuButton(label, rows) {
 }
 
 /** `kinds`: the kinds this tab works on ([['item', 'Items'], ['equip', 'Equips']]); `blurb`: a line about them, or a kind's own as its third. */
+const WORN = { 100: 'Hat', 101: 'Face accessory', 102: 'Eye accessory', 103: 'Earrings', 104: 'Top', 105: 'Overall', 106: 'Bottom', 107: 'Shoes', 108: 'Gloves', 109: 'Shield', 110: 'Cape', 111: 'Ring', 112: 'Pendant', 113: 'Belt', 114: 'Medal', 170: 'Weapon cover', 180: 'Pet equip', 181: 'Pet equip', 182: 'Pet equip', 183: 'Pet equip', 190: 'Mount', 191: 'Saddle' };
+/** What an equip is by the first digits of its number: 130 is a one-handed sword. */
+const equipKind = (t) => WORN[t] || WEAPONS[t - 100] || `${t}`;
 export function thingsTab(host, kinds, blurb) {
   const tab = TAB_OF[kinds[0][0]], own = tab === 'jobs' || tab === 'skills';   // (own: a new one of yours is made from nothing)
   let gameTop = 0, jobSkills = null, gameSounds = null;   // a game skill's levels as the game has it; a game job's skills
@@ -258,7 +261,37 @@ export function thingsTab(host, kinds, blurb) {
   const inspect = h('aside', { class: 'thing-inspect' });
 
   // ---------------------------------------------------------------- finding
+  // what came in packs (packs.mjs), listed by itself: with its icons, and by what kind of equip it is
+  let packed = null, onlyPacked = false, packType = '';
+  const packRow = (r) => h('button', { type: 'button', class: rec && rec.id === r.id && rec.kind === real(kind) ? 'on' : null, onclick: () => open(real(kind), r.id) },
+    h('span', { class: 'pack-pic' }, r.icon ? h('img', { src: `/assets/${r.icon}`, alt: '', loading: 'lazy' }) : null), h('span', { class: 'pk-name' }, h('strong', null, r.id), ' ', r.name || '(no name)'),
+    r.live ? h('span', { class: 'chip on' }, 'published') : null, r.draft ? h('span', { class: 'chip' }, 'draft') : null);
+  const typePick = h('select', { 'aria-label': 'Which kind of equip', hidden: true, onchange: () => { packType = typePick.value; lookup(find.value); } });
+  const whose = h('div', { class: 'segmented', role: 'group', 'aria-label': 'Which to look through', hidden: true }, [[false, 'All'], [true, 'Imported']].map(([v, name]) => h('button', { type: 'button', class: v === onlyPacked ? 'on' : null, 'aria-pressed': v === onlyPacked, onclick: () => { onlyPacked = v; lookup(find.value); } }, name)));
+  let asked = 0;
+  /** Lists what packs brought of the kind picked: a part of it, and the next with a button. */
+  async function listPacked(q, from = 0) {
+    const mine2 = (asked += 1), got = await api(`/packs/${kind}?q=${encodeURIComponent(q)}&type=${packType}&from=${from}`);
+    if (mine2 !== asked) return;
+    const left = got.all - from - got.rows.length, more = left > 0 ? h('button', { type: 'button', class: 'pack-more', onclick: () => { more.disabled = true; listPacked(q, from + got.rows.length).catch((e) => toast(e.message, true)); } }, `Show more (${left.toLocaleString('en')} left)`) : null;
+    if (!from) {
+      const sum = got.types.reduce((n, [, c]) => n + c, 0);
+      typePick.hidden = kind !== 'equip';
+      fill(typePick, h('option', { value: '' }, `Every kind (${sum.toLocaleString('en')})`), got.types.map(([t, n]) => h('option', { value: t }, `${equipKind(Number(t))} (${n.toLocaleString('en')})`)));
+      if (packType && !got.types.some(([t]) => t === packType)) typePick.append(h('option', { value: packType }, `${equipKind(Number(packType))} (0)`));
+      typePick.value = packType;
+      fill(list, got.rows.length ? [got.rows.map(packRow), more] : h('p', { class: 'empty' }, 'Nothing by that number or name.'));
+    } else { list.querySelector('.pack-more')?.remove(); list.append(...got.rows.map(packRow), ...(more ? [more] : [])); }
+  }
   const lookup = settled(async (q) => {
+    if (wearList) {
+      try { packed ??= await api('/packs'); } catch { packed = {}; }
+      const has = !!packed[kind];
+      whose.hidden = !has; if (!has || !onlyPacked) typePick.hidden = true;
+      for (const [i, b] of [...whose.children].entries()) { const on = !!i === onlyPacked; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (i) b.textContent = `Imported (${(packed[kind] || 0).toLocaleString('en')})`; }
+      if (has && onlyPacked) { try { await listPacked(q); } catch (e) { toast(e.message, true); } return; }
+      asked += 1;
+    }
     let rows = [];
     try { rows = await api(listOf2(kind, q)); } catch (e) { toast(e.message, true); }
     fill(list, rows.length ? rows.map((r) => h('button', { type: 'button', class: rec && rec.id === r.id && rec.kind === real(kind) ? 'on' : null, onclick: () => (r.line ? openOnTab('quest', r.id, 'jobs') : open(real(kind), r.id)) },
@@ -410,7 +443,7 @@ export function thingsTab(host, kinds, blurb) {
   }
   async function unpublish() {
     if (!rec.state.live) return;
-    if (!confirm(rec.state.assets ? 'Unpublish it? Players get the game’s own again.' : 'Unpublish it? Players will no longer have it.')) return;
+    if (!confirm(rec.state.pack ? 'Unpublish it? Players get it as it was imported again.' : rec.state.assets ? 'Unpublish it? Players get the game’s own again.' : 'Unpublish it? Players will no longer have it.')) return;
     try {
       rec.state = await api(`/c/${rec.kind}/${rec.id}/live`, { method: 'DELETE' });
       // with no draft and nothing unsaved, what players now get is opened: the game's own, or nothing
@@ -578,7 +611,7 @@ export function thingsTab(host, kinds, blurb) {
     const line = rec.kind === 'quest' && tab === 'jobs' ? rec.line : null;
     fill(head, line ? h('button', { type: 'button', onclick: () => open(line.kind || 'job', line.job), title: line.kind === 'gjob' ? 'Back to its job' : 'Back to its class' }, `← ${line.className}`) : null, h('h2', null, `${called()} ${rec.id}${rec.kind === 'quest' && rec.tree?.QuestInfo?.name ? `: ${rec.tree.QuestInfo.name}` : rec.words?.name ? `: ${rec.words.name}` : ''}`),
       h('span', { class: `chip${changed ? ' warn' : ''}`, title: changed ? 'Save keeps them as your draft' : rec.state.draft ? 'Your draft is saved; players don’t have it until you publish' : 'Nothing changed since it was opened' }, changed ? 'Unsaved changes' : rec.state.draft ? 'Draft saved' : 'No changes'),
-      h('span', { class: `chip${rec.state.live ? ' on' : ''}`, title: rec.state.live ? 'Players get yours (after a restart)' : rec.state.assets ? 'Players get the game’s own until you publish' : 'Players don’t have it until you publish' }, rec.state.live ? 'Published' : rec.state.assets ? 'Game’s own in play' : 'Not in the game yet'),
+      h('span', { class: `chip${rec.state.live ? ' on' : ''}`, title: rec.state.live ? 'Players get yours (after a restart)' : rec.state.pack ? `It came with ${rec.state.pack}, and players have it as it came until you publish` : rec.state.assets ? 'Players get the game’s own until you publish' : 'Players don’t have it until you publish' }, rec.state.live ? 'Published' : rec.state.pack ? 'Imported, in the game' : rec.state.assets ? 'Game’s own in play' : 'Not in the game yet'),
       line ? h('span', { class: 'chip', title: `From level ${line.level}, as a ${line.from}` }, `${line.name}, quest ${line.at} of ${line.of}`) : null,
       views() ? h('div', { class: 'segmented', role: 'group', 'aria-label': 'What to show' }, views().map(([v, name, title]) => h('button', {
         type: 'button', class: v === view ? 'on' : null, 'aria-pressed': v === view, title, onclick: () => { if (view !== v) { view = v; picked = null; board = null; draw(); } } }, name))) : null,
@@ -1700,7 +1733,7 @@ export function thingsTab(host, kinds, blurb) {
   }
 
   fill(host, h('div', { class: 'things' },
-    h('aside', { class: 'thing-side' }, pickKind, find, h('div', { class: 'side-buttons' }, h('button', { type: 'button', onclick: newOne }, 'New...'), sidePictures), list),
+    h('aside', { class: 'thing-side' }, pickKind, h('div', { class: 'thing-find' }, whose, find, typePick), h('div', { class: 'side-buttons' }, h('button', { type: 'button', onclick: newOne }, 'New...'), sidePictures), list),
     h('div', { class: 'thing-main' }, head, editor)));
   draw();
   /** A record another tab asked to open (see openOnTab), when it is of a kind this tab works on. */
@@ -1720,5 +1753,5 @@ export function thingsTab(host, kinds, blurb) {
     try { show(await api(`/c/${k}/${id}`)); draw(); lookup(find.value); } catch (err) { toast(err.message, true); }
   });
   take();
-  return { unsaved: () => changed, files: () => rec && { name: `${called()} ${rec.id}`, files: filesOfRecord(rec) }, show() { lookup(find.value); take(); if (rec?.kind === 'npc' && board) { loadNpcQuests(); loadNpcSalon(); } if (own && rec && board) reloadMade().then(() => { if (rec && board) { showBoard(); side(); } }); } };
+  return { unsaved: () => changed, files: () => rec && { name: `${called()} ${rec.id}`, files: rec.state?.pack ? filesOfRecord(rec).map((f) => (f.what === 'Pictures' ? { ...f, game: f.game?.replace(/^voyage-assets\/(?!customs\/)/, 'voyage-assets/customs/') } : f.game?.startsWith('voyage-assets/') ? { ...f, from: 'Imported', game: f.game.replace(/^voyage-assets\/(?!customs\/)/, 'voyage-assets/customs/') } : f)) : filesOfRecord(rec) }, show() { lookup(find.value); take(); if (rec?.kind === 'npc' && board) { loadNpcQuests(); loadNpcSalon(); } if (own && rec && board) reloadMade().then(() => { if (rec && board) { showBoard(); side(); } }); } };
 }

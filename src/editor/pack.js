@@ -8,7 +8,7 @@
  *   pictures/<folder>/<name>.png the pictures of yours they use (<folder>: maps, npcs, mobs, equips, items, pets, hairs, faces, skins, jobs or skills)
  *                                too, unless left out, those they aren't drawn with now but are kept with (extras)
  *   music/<name>.mp3             the music of yours its maps play
- *   files/...                    reactors and sets of art made by hand in the customs folder, as they are there
+ *   files/...                    sets of art (and, in older zips, reactors) made by hand in the customs folder, as they are there
  *
  *   scripts/<path>.js            the game server's scripts written by hand (customs/scripts) that they run
  *
@@ -25,6 +25,8 @@ import { musicUrl, musicList, importTrack } from './music.js';
 import { makeZip, readZip } from './zip.js';
 import { refs, renumber, canvases, isObj, DIR_OF } from './refs.js';
 import { cleanWords, cleanDrops, cleanShop } from './clean.js';
+import { cleanSounds } from './sounddata.js';
+import { cleanDoes } from './reactordata.js';
 import { cleanEntry, entryProblem } from './shop.js';
 import { emoteOf } from './emotes.js';
 import { GAME_HITS, HITS, isHits } from './hits.js';
@@ -37,11 +39,11 @@ import { isOwnSkill, isSkillId, ownSkillNumbers } from './mobskills.js';
 import { SCRIPT_PATH, scriptsOf, scriptLeads, movedPath, movedScript, namedScripts, renamedIn } from './scripts.js';
 
 const FORMAT = 'voyage-pack', VERSION = 1, OWN_MUSIC = 'BgmCustom/', MOST = 300 * 1024 * 1024;
-const NAME = '[A-Za-z0-9][A-Za-z0-9_-]{0,39}', PIC_KEY = new RegExp(`^(maps|npcs|equips|items|pets|mobs|mobskills|jobs|skills|ui|hairs|faces|skins)/(${NAME})$`);
+const NAME = '[A-Za-z0-9][A-Za-z0-9_-]{0,39}', PIC_KEY = new RegExp(`^(maps|npcs|equips|items|pets|mobs|mobskills|reactors|jobs|skills|ui|hairs|faces|skins)/(${NAME})$`);
 export const KIND_NAMES = { map: 'Map', npc: 'NPC', mob: 'Monster', mobskill: 'Monster skill', item: 'Item', equip: 'Equip', pet: 'Pet', quest: 'Quest', job: 'Class', skill: 'Skill', gjob: 'Game job', gskill: 'Game skill', ui: 'UI look', login: 'Login screen', cash: 'Shop entry', hair: 'Hair', face: 'Face', skin: 'Skin colour', salon: 'Beauty parlour', emote: 'Expression of the game', hits: 'Hit numbers of the game', reactor: 'Reactor', obj: 'Object set', tile: 'Tile set', back: 'Background set', picture: 'Picture', bgm: 'Music' };
-const RANGE = { map: [0, 999999999], npc: [1, 9999999], mob: [100000, 9999999], mobskill: [100001, 200255], item: [2000000, 5999999], equip: [1000000, 1999999], pet: [PET_MIN, PET_MAX], quest: [1, 32767], job: [4100, 9500], skill: [1, MOST_SKILLS], gjob: [0, 2112], gskill: [1, 99999999], ui: [1, 999], login: [1, 999], cash: [10000000, 89999999], hair: HAIR_OWN, face: FACE_OWN, skin: SKIN_OWN, salon: [1, 9999999], emote: [1, 100], hits: [1, 1] };
+const RANGE = { map: [0, 999999999], npc: [1, 9999999], mob: [100000, 9999999], reactor: [1, 9999999], mobskill: [100001, 200255], item: [2000000, 5999999], equip: [1000000, 1999999], pet: [PET_MIN, PET_MAX], quest: [1, 32767], job: [4100, 9500], skill: [1, MOST_SKILLS], gjob: [0, 2112], gskill: [1, 99999999], ui: [1, 999], login: [1, 999], cash: [10000000, 89999999], hair: HAIR_OWN, face: FACE_OWN, skin: SKIN_OWN, salon: [1, 9999999], emote: [1, 100], hits: [1, 1] };
 const FIXED = new Set(['gjob', 'gskill', 'emote', 'hits']);   // the game's own, changed: they are what their number says
-const FAMILY = { map: 'Map', npc: 'Npc', mob: 'Mob', mobskill: 'Skill', item: 'Item', equip: 'Character', pet: 'Item', quest: 'Quest', job: 'Skill', skill: 'Skill', gjob: 'Skill', gskill: 'Skill', ui: 'UI', login: 'UI', hair: 'Character', face: 'Character', skin: 'Character' };
+const FAMILY = { map: 'Map', npc: 'Npc', mob: 'Mob', reactor: 'Reactor', mobskill: 'Skill', item: 'Item', equip: 'Character', pet: 'Item', quest: 'Quest', job: 'Skill', skill: 'Skill', gjob: 'Skill', gskill: 'Skill', ui: 'UI', login: 'UI', hair: 'Character', face: 'Character', skin: 'Character' };
 const PIC_DIRS = Object.entries(DIR_OF).filter(([k]) => k !== 'login');   // (a login screen's pictures are the UI's)
 const KIND_OF_DIR = Object.fromEntries(PIC_DIRS.map(([k, d]) => [d, k]));
 const ART_DIR = { reactor: 'Reactor', obj: 'Map/Obj', tile: 'Map/Tile', back: 'Map/Back' };
@@ -87,7 +89,7 @@ export function gatherer(main, more = [], trees = null) {
     if (!kept.has(key)) {
       const mine = id === main.id && kind === main.kind, r = mine ? main : kind === 'cash' && trees?.has(id) ? { tree: trees.get(id), called: trees.called?.(id) } : await api(`/c/${kind}/${id}`);
       if (mine) origin ??= main.origin || (await api(`/c/${kind}/${id}/state`)).origin;
-      const t = structuredClone({ kind, id, words: r.words || {}, folder: r.folder, tree: r.tree, layout: r.layout || null, dialogue: r.dialogue || null, drops: Array.isArray(r.drops) ? r.drops : null, shop: isObj(r.shop) ? r.shop : null, pet: isObj(r.pet) ? r.pet : undefined, called: r.called });
+      const t = structuredClone({ kind, id, words: r.words || {}, folder: r.folder, tree: r.tree, layout: r.layout || null, dialogue: r.dialogue || null, drops: Array.isArray(r.drops) ? r.drops : null, shop: isObj(r.shop) ? r.shop : null, pet: isObj(r.pet) ? r.pet : undefined, sounds: isObj(r.sounds) ? r.sounds : undefined, does: isObj(r.does) ? r.does : undefined, called: r.called });
       t.game = !!h?.game; t.origin = mine ? origin : r.origin;
       for (const b of Object.values(t.tree.back || {})) if (kind === 'map' && b?.bS === 'custom' && numbers.has(Number(b.no))) b._pic = numbers.get(Number(b.no));
       kept.set(key, t);
@@ -161,7 +163,7 @@ export function gatherer(main, more = [], trees = null) {
           if (!h?.here) { if (!things.has(r.key)) gone(); continue; }
           if (h.here === 'game') continue;
           if (r.kind === 'bgm') music.set(r.id, { name: fileWord(String(r.id).split('/').pop()) || 'track', url: musicUrl(r.id) });
-          else if (ART_DIR[r.kind]) files.set(r.key, { kind: r.kind, id: r.id, files: h.files });
+          else if (ART_DIR[r.kind] && h.files) files.set(r.key, { kind: r.kind, id: r.id, files: h.files });
           else if (isThing(r.kind) && !skip.has(r.key) && !things.has(r.key)) next.push([r.kind, r.id]);
         }
       }
@@ -215,7 +217,7 @@ function thingOf(t) {
   const dialogue = plain(t.dialogue) && Array.isArray(t.dialogue.nodes) && Array.isArray(t.dialogue.wires) ? { ...t.dialogue, nodes: t.dialogue.nodes.filter(isObj), wires: t.dialogue.wires.filter(isObj) } : null;
   return {
     key: `${t.kind}:${t.id}`, kind: t.kind, id: t.id, words: cleanWords(t.kind, t.words), folder: typeof t.folder === 'string' ? t.folder : undefined, tree: t.tree, layout: plain(t.layout),
-    dialogue: t.kind === 'npc' ? dialogue : null, drops: t.kind === 'mob' ? cleanDrops(t.drops) : null, shop: t.kind === 'npc' ? cleanShop(t.shop) : null, pet: t.kind === 'pet' ? cleanPet(t.pet) : undefined, game: typeof t.game === 'boolean' ? t.game : undefined, origin: typeof t.origin === 'string' ? t.origin : undefined,
+    dialogue: t.kind === 'npc' ? dialogue : null, drops: t.kind === 'mob' ? cleanDrops(t.drops) : null, shop: t.kind === 'npc' ? cleanShop(t.shop) : null, pet: t.kind === 'pet' ? cleanPet(t.pet) : undefined, sounds: cleanSounds(t.kind, t.sounds) || undefined, does: t.kind === 'reactor' ? cleanDoes(t.does) || undefined : undefined, game: typeof t.game === 'boolean' ? t.game : undefined, origin: typeof t.origin === 'string' ? t.origin : undefined,
     called: t.kind === 'salon' ? String(t.called ?? '').slice(0, 100) : undefined,
   };
 }
@@ -326,7 +328,7 @@ async function placeFiles(pack, here) {
 export const stays = (was) => was === 'same' || was === 'mine';
 const canonTree = (t) => JSON.stringify(t);
 /** What makes a record what it is, to tell whether two are the same. */
-const canon = (t) => JSON.stringify([t.tree, cleanWords(t.kind, t.words), (t.dialogue?.nodes?.length || 0) > 1 ? [t.dialogue.nodes, t.dialogue.wires] : null, t.kind === 'mob' ? cleanDrops(t.drops) : null, t.kind === 'npc' ? cleanShop(t.shop) : null, ...(t.kind === 'pet' ? [cleanPet(t.pet)] : [])]);
+const canon = (t) => JSON.stringify([t.tree, cleanWords(t.kind, t.words), (t.dialogue?.nodes?.length || 0) > 1 ? [t.dialogue.nodes, t.dialogue.wires] : null, t.kind === 'mob' ? cleanDrops(t.drops) : null, t.kind === 'npc' ? cleanShop(t.shop) : null, ...(t.kind === 'pet' ? [cleanPet(t.pet)] : []), cleanSounds(t.kind, t.sounds), t.kind === 'reactor' ? cleanDoes(t.does) : null]);
 /** Whether a script `now` is the one called `was`, by itself or with a number after it (the name was taken). */
 const isCalled = (now, was) => now === was || (now.startsWith(`${was}_`) && /^\d+$/.test(now.slice(was.length + 1)));
 /** A copy of a zip's thing as it is saved here: naming what it names by what that is called here (`names`: scripts, path -> path). */
@@ -376,7 +378,7 @@ export async function plan(pack, { asked = new Map(), off = new Set(), replace =
   origins ??= await api('/origins', { method: 'POST', body: { list: pack.things.map((t) => t.origin).filter(Boolean) } });
   const numbers = new Map((pack.things.some((t) => t.kind === 'map') ? await api('/pictures/map') : []).map((p) => [p.name, p.no]));
   const at = new Map(pack.things.map((t) => [t.key, t.id])), records = new Map();
-  const to = (kind, id) => { const key = `${kind}:${id}`; return isThing(kind) ? (off.has(key) ? id : at.get(key) ?? id) : files.to.get(key) ?? id; };
+  const to = (kind, id) => { const key = `${kind}:${id}`; return isThing(kind) ? (off.has(key) ? id : at.get(key) ?? files.to.get(key) ?? id) : files.to.get(key) ?? id; };
   const isSame = async (t, n) => { const key = `${t.kind}:${n}`; if (!records.has(key)) records.set(key, { ...(await api(`/c/${t.kind}/${n}`)), kind: t.kind });
     const mine = records.get(key), names = new Map(namedScripts(t).flatMap(({ path }) => { const s = namedScripts(mine).find((m) => isCalled(m.path, path)); return s ? [[path, s.path]] : []; }));
     return canon(mine) === canon(shaped(t, to, numbers, names)); };
@@ -525,7 +527,7 @@ export async function bringIn(pack, p, out = [], say = () => {}, scripts = []) {
     say(`${KIND_NAMES[t.kind]} ${id}`);
     const c = shaped(things.get(t.key), p.to, numbers, names);
     if (was === 'join') c.tree = joinedSalon((await api(`/c/salon/${id}`)).tree, c.tree);
-    try { await api(`/c/${t.kind}/${id}`, { method: 'PUT', body: { origin: c.origin, tree: c.tree, words: c.words, folder: c.folder, layout: c.layout, dialogue: c.dialogue, drops: c.drops, shop: c.shop, pet: c.pet } }); }
+    try { await api(`/c/${t.kind}/${id}`, { method: 'PUT', body: { origin: c.origin, tree: c.tree, words: c.words, folder: c.folder, layout: c.layout, dialogue: c.dialogue, drops: c.drops, shop: c.shop, pet: c.pet, sounds: c.sounds, does: c.does } }); }
     catch (e) { throw new Error(`${KIND_NAMES[t.kind]} ${id} could not be saved (${e.message})`); }
   }
   for (const s of scripts) { say('Scripts'); await sendFile(`/scripts/${s.to}`, new Blob([s.js]), 'text/javascript'); }

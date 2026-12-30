@@ -2,6 +2,7 @@
  * What the AI sees: maps, characters, NPCs, monsters, items and the UI, drawn by the page's own code (which is the
  * game's) into pictures. Drafts are drawn as they are, before anyone publishes them.
  */
+import { openLinks, reactorPoses } from '../src/editor/reactordata.js';
 import { GlobalFonts } from '@napi-rs/canvas';
 import { Assets, prepare, isCanvas, frames, pad } from '../src/assets.js';
 import { CharacterLook, loadZmap, drawParts, setCharSprites, equipPath, lookCanvases } from '../src/character.js';
@@ -25,7 +26,7 @@ config.sheets = false;
 setCharSprites(false);
 void GlobalFonts;
 export const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
-export const FAMILY = { map: 'Map', npc: 'Npc', mob: 'Mob', item: 'Item', pet: 'Item', equip: 'Character', quest: 'Quest', job: 'Skill', skill: 'Skill', gjob: 'Skill', gskill: 'Skill', ui: 'UI', login: 'UI', hair: 'Character', face: 'Character', skin: 'Character' };
+export const FAMILY = { map: 'Map', npc: 'Npc', mob: 'Mob', reactor: 'Reactor', item: 'Item', pet: 'Item', equip: 'Character', quest: 'Quest', job: 'Skill', skill: 'Skill', gjob: 'Skill', gskill: 'Skill', ui: 'UI', login: 'UI', hair: 'Character', face: 'Character', skin: 'Character' };
 const MOST = 1400;   // (as large as an AI looks at one)
 /** Behind see-through pictures: light squares, or `dark`. */
 export function board(ctx, w, h, dark = false) { ctx.fillStyle = dark ? '#3a3d44' : '#e9ebef'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = dark ? '#43464e' : '#dfe2e8'; for (let y = 0; y < h; y += 8) for (let x = (y / 8) % 2 ? 8 : 0; x < w; x += 16) ctx.fillRect(x, y, 8, 8); }
@@ -145,6 +146,7 @@ export async function poseFrames(kind, tree, pose = null) {
   let t = prepare(structuredClone(tree), FAMILY[kind]);
   const link = t?.info?.link;
   if (link !== undefined && link !== null && link !== '') t = (await assets().json(`${FAMILY[kind]}/${pad(link, 7)}.img`)) || t;
+  if (kind === 'reactor') t = { info: t.info, ...reactorPoses(openLinks(structuredClone(t))) };
   const all = posesOf(t), name = pose || (all.includes('stand') ? 'stand' : all.includes('stand0') ? 'stand0' : all.includes('fly') ? 'fly' : all[0]);
   if (!all.includes(name)) wrong(pose ? `It has no pose ${pose}. It has: ${all.join(', ') || 'none'}.` : 'It has no pictures yet.');
   const out = [];

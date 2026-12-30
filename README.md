@@ -69,6 +69,8 @@ Voyage-Bots/
 | 🎬 | **Animate** | An equip worn by a character, or an NPC or a monster, large, in any pose and frame, playing or still: click a part and drag it into place, size it (that picture or all of it, by percent or by its height in pixels), turn it about the point it is held by, flip it, paint its pixels or put it in another layer, and see it on the character as you go. **Save** makes what you changed pictures of yours; the game's own pictures are left as they are |
 | 🖌️ | **Draw** | A drawing board right in the editor, for a picture that is there or a new one: **Draw...** beside a picture, **Draw one...** in every window of pictures. Pencil, eraser, fill, line, box, circle, darker and lighter, select and move, copy and paste (a picture from another program too), flip, mirror, brush sizes, layers, undo and redo; the picture's own colours, shades of any colour and the game's own hair, skin and eye shades. Mouse, pen or finger |
 | 👾 | **Mobs** | A monster's stats (with plain names), its poses and their frames, a preview and Animate, and its **drops**: items and mesos, each with its chance, published into the `customs` folder where Voyage-Server reads them in place of its database's. Make one from a copy or from a picture |
+| 📦 | **Reactors** | On the Mobs tab: the boxes, plants, levers and altars of a map, the game's changed or your own from one picture or a copy. Its states on a board, each wired to the next by what moves it on (a hit, a step, a skill, an item dropped on it, time), and **what it does** when it breaks without writing code: drops, monsters, an NPC, a message, music, a sound, a trip to another map. **Try it** has you hit it before it is in the game |
+| 🔊 | **Sounds** | What a monster sounds like when it is hit, dies, appears and attacks, and what hitting a reactor does: listen to each, bring in an MP3, take another monster's, or silence it |
 | 📜 | **Quests** | A quest as a flow, from the NPC that gives it to what finishing it gives, with the items to bring, monsters to hunt, quests needed and items given wired in; levels, EXP, mesos and fame in boxes of their own |
 | 🥷 | **Jobs** | Classes of your own that start as a Beginner: up to four jobs (and more branches), each with its name, its level, its skills and the **questline** that makes you one, all on one board. The class's quests are made and changed right there. The game's own jobs can be changed too: their name, icon and skills, and a questline of yours to become one |
 | ✨ | **Skills** | Skills of your own for any job, yours or the game's: attacks, shots, magic, buffs, heals, passives, teleports and flash jumps, with levels, an icon, sounds, a live preview, and **animations** made from one picture that moves, a few pictures, a sheet of frames or a GIF. The game's own skills can be changed too: every level's numbers and words, looks, icon and sounds. For either kind you say how long the character stands still and whether it can move before the motion is over |
@@ -193,7 +195,8 @@ Other `conf/*.conf` files are read too (each key in only one file), and `node se
 |---|---|
 | A map | Its NPCs, monsters, reactors, pictures and music, and the maps its portals lead to |
 | An NPC | Its dialogue and shop, the items in them, and the quests it gives or takes back |
-| A monster | Its drops, and the monsters it turns into |
+| A monster | Its drops, its sounds, and the monsters it turns into |
+| A reactor | What it drops and brings out, the skills and items it waits for, and its sounds |
 | An item | What is in it, and the monsters it summons |
 | A quest | Its NPCs, items and monsters, and the quests before and after it |
 | A class | Its quests, and the skills its jobs have. It goes along with whatever asks for one of its jobs |
@@ -211,7 +214,7 @@ map-990000001-My_Island.zip
 ├── voyage.json                         # everything in it: names, JSON, dialogues, drops, shops, picture folders
 ├── pictures/maps/Palm.png              # the pictures they use, by what they are for
 ├── music/Theme.mp3                     # the music its maps play
-└── files/Reactor/9992000.img.json      # reactors and sets of art you put in customs by hand
+└── files/Reactor/9992000.img.json      # sets of art (and reactors) you put in customs by hand
 ```
 
 > [!NOTE]
@@ -402,6 +405,7 @@ voyage-assets/
 - The Cash Shop is one file, `Etc/CustomCashShop.img`, with only what differs from the game's own.
 - Music you bring in is written at once as the music set `BgmCustom` (`Sound/BgmCustom.img`), so a map plays a track of yours as `BgmCustom/<name>`, the way it plays the game's `Bgm00/GoPicnic`. Players hear it once a map that plays it is published.
 - A published NPC's dialogue is written as its script, `scripts/npc/<number>.js`, which Voyage-Server runs in place of a script of its own for that NPC.
+- Published reactors' drops are written to `server/reactor-drops.json`, and the rest of what they do to `scripts/reactor/<number>.js`; a script you wrote there by hand stays. Sounds go into `Sound/Mob.img` and `Sound/Reactor.img`, whole, with yours in them.
 - Published monsters' drops are written to `server/mob-drops.json`; Voyage-Server gives each monster listed there those drops in place of its database's (Voyage-Client never hands that folder out).
 - Every file is written whole, with everything published in it. **Unpublish** takes yours out again, and players get the assets' own.
 
@@ -459,6 +463,8 @@ Voyage-Editor/
 │   │   ├── picedit.js    # pictures changed in the editor: turned, flipped, sized and moved
 │   │   ├── preview.js    # an equip worn by a character (the client's character.js), and an NPC playing its poses
 │   │   ├── dialogue-script.js # an NPC's dialogue made into its script (also used by the server)
+│   │   ├── reactordata.js, sounddata.js # reactors and sounds as data: what is wrong with one, the script and files made of it (also used by the server)
+│   │   ├── reactors.js, reactortry.js, sounds.js # a reactor's board, Try it, and the sounds beside a board
 │   │   ├── jsonedit.js   # the JSON... window: anything here changed by hand, checked before it is applied
 │   │   ├── files.js, filebar.js # which files a thing is in (also used by the server); the bar that shows them
 │   │   ├── clean.js      # names, drops and shops made safe (used by the page and the server)

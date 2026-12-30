@@ -911,3 +911,9 @@ dialog progress { width: 100%; }
 .ph-stop input { width: 40px; height: 30px; padding: 1px 2px; }
 .ph-beside .ph-holder { height: 270px; min-height: 0; }
 @media (max-width: 800px) { .ph-colours { grid-template-columns: minmax(0, 1fr); } }
+
+/* Reactors and sounds */
+.try-reactor { display: grid; gap: 10px; padding: 14px; justify-items: start; align-content: start; overflow: auto; }
+.try-canvas { width: 100%; max-width: 720px; height: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--plane); }
+.try-log { margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink-2); }
+.sound-row .play-sound { justify-self: start; }

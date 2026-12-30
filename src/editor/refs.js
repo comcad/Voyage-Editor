@@ -5,7 +5,7 @@
  *
  * refs(kind, rec) lists them: { key ("npc:9999100"), kind, id, set(id) (names another one in its place), and either
  * fix (what taking it out would be, in words) with remove() (does it), or soft (it is only spoken of: never missing) }.
- * Beside the editor's kinds there are: picture ("maps/Palm"), bgm ("BgmCustom/Theme"), reactor, and the art sets obj,
+ * Beside the editor's kinds there are: picture ("maps/Palm"), bgm ("BgmCustom/Theme"; the sounds you brought in too), and the art sets obj,
  * tile and back. After remove(), list them again before set(): a numbered list closes up (tidy()).
  */
 import { PET_OWN } from './pets.js';
@@ -17,9 +17,9 @@ import { LOGIN } from './uilook.js';
 import { kindOfStyle, styleOf } from './player.js';
 import { OWN_LEVELS, alsoOf, calledBy, isSkillId, setAlso, setCalled, skillId } from './mobskills.js';
 export const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-export const DIR_OF = { map: 'maps', npc: 'npcs', equip: 'equips', item: 'items', pet: 'pets', mob: 'mobs', mobskill: 'mobskills', job: 'jobs', skill: 'skills', ui: 'ui', login: 'ui', hair: 'hairs', face: 'faces', skin: 'skins' };
+export const DIR_OF = { map: 'maps', npc: 'npcs', equip: 'equips', item: 'items', pet: 'pets', mob: 'mobs', reactor: 'reactors', mobskill: 'mobskills', job: 'jobs', skill: 'skills', ui: 'ui', login: 'ui', hair: 'hairs', face: 'faces', skin: 'skins' };
 const LAYERS = ['0', '1', '2', '3', '4', '5', '6', '7'], NOWHERE = 999999999;
-const PIC = /^_custom\/(maps|npcs|equips|items|pets|mobs|mobskills|jobs|skills|ui|hairs|faces|skins)\/([A-Za-z0-9][A-Za-z0-9_-]{0,39})\.png$/;
+const PIC = /^_custom\/(maps|npcs|equips|items|pets|mobs|mobskills|reactors|jobs|skills|ui|hairs|faces|skins)\/([A-Za-z0-9][A-Za-z0-9_-]{0,39})\.png$/;
 /** An id written the way it was: a string padded as it was, or a number. */
 const sameForm = (was, id) => (typeof was === 'string' ? String(id).padStart(was.length, '0') : id);
 const numOf = (v) => ((typeof v === 'number' && Number.isInteger(v)) || (typeof v === 'string' && /^\d{1,10}$/.test(v)) ? Number(v) : null);
@@ -158,6 +158,20 @@ export function refs(kind, rec) {
     for (const n of new Set(calledBy(tree))) add('mob', n, (to) => setCalled(tree, calledBy(tree).map((x) => (x === n ? to : x))), 'Don’t call it', () => setCalled(tree, calledBy(tree).filter((x) => x !== n)));
     for (const [, a] of entries(tree.also)) mobSkill(a, 'skill', 'Don’t do it as well', () => setAlso(tree, alsoOf(tree).filter((x) => x !== a)));
   }
+  if (kind === 'reactor') {
+    val(info, 'link', 'reactor', null, null); val(tree, 'quest', 'quest', 'Let everybody hit it');
+    for (const [s, state] of entries(tree)) if (/^\d+$/.test(s)) for (const [e, n] of entries(state?.event)) if (/^\d+$/.test(e) && isObj(n)) {
+      if (Number(n.type) === 100) val(n, '0', 'item', 'Don’t have it wait for that', () => { delete state.event[e]; const l = entries(state.event).filter(([k]) => /^\d+$/.test(k)); for (const [k] of l) delete state.event[k]; l.forEach(([, v], i) => { state.event[i] = v; }); });
+      skillsIn(n.activeSkillID, null, 'Don’t have it wait for that skill');
+    }
+    const does = isObj(rec.does) ? rec.does : {}, out2 = 'Take it out of what it does', cut = (key, x) => () => { does[key] = does[key].filter((y) => y !== x); };
+    for (const d of Array.isArray(does.drops) ? does.drops : []) { val(d, 'item', 'item', 'Take it out of its drops', cut('drops', d)); val(d, 'quest', 'quest', 'Take what drops for it out of its drops', cut('drops', d)); }
+    for (const a of Array.isArray(does.acts) ? does.acts : []) {
+      if (a.what === 'monsters') val(a, 'id', 'mob', out2, cut('acts', a)); if (a.what === 'npc') val(a, 'id', 'npc', out2, cut('acts', a)); if (a.what === 'warp') val(a, 'map', 'map', out2, cut('acts', a));
+      for (const at of ['bgm', 'sound']) if (String(a[at] || '').startsWith('BgmCustom/')) add('bgm', a[at], (v) => { a[at] = v; }, out2, cut('acts', a));
+    }
+  }
+  if (isObj(rec.sounds)) for (const [name, s] of Object.entries(rec.sounds)) if (String(s).startsWith('BgmCustom/')) add('bgm', s, (v) => { rec.sounds[name] = v; }, 'Leave it with the game’s sound', () => { delete rec.sounds[name]; });
   if (kind === 'npc') {
     val(info, 'link', 'npc', null, null);
     for (const side of ['sells', 'buys']) for (const e of rec.shop?.[side] || []) val(e, 'item', 'item', 'Take it out of its shop', () => { rec.shop[side] = rec.shop[side].filter((x) => x !== e); });

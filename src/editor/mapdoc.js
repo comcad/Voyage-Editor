@@ -300,7 +300,7 @@ export class MapDoc {
   addSpawn(x, y) { return this.add(['portal'], { pn: 'sp', pt: 0, x: Math.round(x), y: Math.round(y), tm: NO_MAP, tn: '' }); }
   addSeat(x, y) { return this.add(['seat'], [Math.round(x), Math.round(y)]); }
   addRope(x, y1, y2, ladder, page) { return this.add(['ladderRope'], { l: ladder ? 1 : 0, uf: 1, x: Math.round(x), y1: Math.round(Math.min(y1, y2)), y2: Math.round(Math.max(y1, y2)), page }); }
-  addReactor(id, x, y) { return this.add(['reactor'], { id: String(id), x: Math.round(x), y: Math.round(y), reactorTime: 0, f: 0, name: '' }); }
+  addReactor(id, x, y, back = 0) { return this.add(['reactor'], { id: String(id), x: Math.round(x), y: Math.round(y), reactorTime: back, f: 0, name: '' }); }
   addObj(layer, pick, x, y) {
     const z = entries(this.tree[layer]?.obj).reduce((m, [, o]) => Math.max(m, Number(o.z) || 0), 0);
     return this.add([String(layer), 'obj'], { oS: pick.oS, l0: pick.l0, l1: pick.l1, l2: pick.l2, x: Math.round(x), y: Math.round(y), z, f: 0, zM: 0 });

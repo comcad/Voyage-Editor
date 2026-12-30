@@ -4,6 +4,7 @@
  * read it in place of the assets' own. The canvas is mapview.js, the map itself mapdoc.js; this is the bar above
  * them, the panel beside them and the windows that pick things.
  */
+import { WAYS } from './reactordata.js';
 import { h, fill, toast, dialog, settled, restartNotice, askedToOpen, savedElsewhere } from './ui.js';
 import { filesMoved } from './filebar.js';
 import { filesOfRecord } from './files.js';
@@ -273,6 +274,14 @@ export function mapsTab(host) {
     });
   }
   const pickLife = (kind) => pickRow(kind === 'npc' ? 'Which NPC?' : 'Which monster?', async (q) => (await api(`${kind === 'npc' ? '/c/npc' : '/names/mob'}?q=${encodeURIComponent(q)}`)).map((r) => ({ id: r.id, label: r.name || '(no name)' })), 'number or name');
+  const pickReactor = () => dialog('Which reactor?', (close) => {
+    const grid = h('div', { class: 'pick-grid' }, h('p', { class: 'empty' }, 'Loading...'));
+    let all = [];
+    const show = (q) => { const l = all.filter((r) => `${r.id} ${r.name} ${r.code || ''}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 300); fill(grid, l.length ? l.map((r) => h('button', { type: 'button', title: `${r.name || ''}  ${r.moves.map((m) => WAYS[m]?.does || m).join(', ')}`.trim(), onclick: () => close(r) }, r.pic ? h('img', { alt: '', loading: 'lazy', src: `/assets/Reactor/${r.pic}` }) : h('span', null, 'not seen'), h('span', null, `${r.id}${r.own && r.name ? ` ${r.name}` : ''}`))) : h('p', { class: 'empty' }, 'Nothing by that number or name.')); };
+    const box = h('input', { type: 'search', placeholder: 'number or name', oninput: (e) => show(e.target.value) });
+    api('/reactors').then((l) => { all = l; show(box.value); box.focus(); }, (e) => fill(grid, h('p', { class: 'error' }, e.message)));
+    return [box, h('p', { class: 'muted' }, 'Yours first, then the game’s. Make one of your own on the Mobs tab, under Reactors.'), grid];
+  }, { wide: true });
   const pickMap = (title) => pickRow(title, async (q) => (await api(`/c/map?q=${encodeURIComponent(q)}`)).map((m) => ({ id: m.id, label: [m.sub, m.name].filter(Boolean).join(' : ') || '(no name)' })), 'a map’s number or name');
   /** A window of pictures from one of the game's sets (objects, tiles, backgrounds); resolves with the one picked. */
   function pickArt(title, kind, list, start, rowsOf, note = null) {
@@ -321,7 +330,7 @@ export function mapsTab(host) {
     ['Rope', () => tool({ kind: 'rope', ladder: false, page: layerOf(), hint: 'Drag from the rope’s top to its bottom.' }, 'data')],
     ['Ladder', () => tool({ kind: 'rope', ladder: true, page: layerOf(), hint: 'Drag from the ladder’s top to its bottom.' }, 'data')],
     ['Seat', () => tool({ what: 'seat', again: true, hint: 'Click where the seat is. Click again for more; Select when done.' }, 'data')],
-    ['Reactor...', async () => { const ids = await api('/sets/reactor'); const r = await pickRow('Which reactor?', async (q) => ids.filter((i) => i.includes(q.trim())).slice(0, 80).map((i) => ({ id: Number(i), label: '' })), 'number'); if (r) tool({ what: 'reactor', id: r.id, hint: 'Click where the reactor goes.' }, 'data'); }],
+    ['Reactor...', async () => { const r = await pickReactor(); if (r) tool({ what: 'reactor', id: r.id, back: r.back, hint: 'Click where the reactor goes.' }, 'data'); }],
     ['Object...', async () => {
       const used = Object.values(doc.tree[layerOf()]?.obj || {}).find((o) => o?.oS)?.oS, r = await pickArt(`An object for layer ${layerOf()}`, 'Obj', await api('/sets/obj'), used, objRows);
       if (r) { view.assets.preload([r.node]); tool({ what: 'obj', layer: layerOf(), pick: r.pick, node: r.node, again: true, hint: `Click to put it on layer ${layerOf()}. Click again for more; Select when done.` }, 'scenery'); }

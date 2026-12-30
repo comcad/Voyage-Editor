@@ -357,7 +357,7 @@ export function drawWindow({ title, pixels, beside = null, next = null, use = 'U
   }, { wide: true, look: 'draw', leave: leaving }).then((r) => r || null);
   function leaving() { return !pe.changed || ask('Leave without keeping what you drew?', 'Leave it', true); }
 }
-const SIZES = { item: [32, 32], skill: [32, 32], pet: [50, 40], equip: [40, 40], npc: [60, 80], mob: [80, 70], map: [90, 60] };
+const SIZES = { item: [32, 32], skill: [32, 32], pet: [50, 40], equip: [40, 40], npc: [60, 80], mob: [80, 70], reactor: [70, 70], map: [90, 60] };
 /** A picture of yours drawn from nothing, or on a copy of another (`start`): its size and name asked first. Gives it as the server has it ({ name, w, h }), or null. */
 export async function drawPicture(kind, { folder = '', start = null, name = '' } = {}) {
   const [w0, h0] = start ? [start.width, start.height] : SIZES[kind] || [64, 64];

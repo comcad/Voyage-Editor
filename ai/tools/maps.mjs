@@ -55,6 +55,12 @@ export async function placeLife(type, id, place, a) {
   await save(rec);
   return `Stands on ${called('map', n, nameOf('map', rec))} at ${r.text} (${r.keys.slice(0, 3).join(', ')}${r.keys.length > 3 ? '...' : ''}); the map is a draft too.`;
 }
+/** Puts a reactor on a map (place: { map, x, y, respawn }): on the ground there when y is left out. */
+export async function placeReactor(id, place, a, back = 0) {
+  const n = await idOf('map', place.map, a), rec = await open('map', n), doc = docOf(rec), x = Math.round(place.x), y = Math.round(place.y ?? groundAt(doc, x)?.y ?? 0), p = doc.addReactor(String(id).padStart(7, '0'), x, y, place.respawn ?? back);
+  await save(rec);
+  return `Stands on ${called('map', n, nameOf('map', rec))} at (${x}, ${y}), as ${p.join('/')}; the map is a draft too.`;
+}
 
 // ---------------------------------------------------------------- the ground, of tiles
 const count = (o) => Object.keys(o || {}).filter((k) => /^\d+$/.test(k) && o[k]?._canvas).length;
@@ -180,7 +186,7 @@ async function act(doc, actions, a) {
         const e = edges(doc), out = doc.items().filter((y) => (y.kind === 'tile' || y.kind === 'obj' || y.kind === 'foothold') && (y.x < e.l - 200 || y.x > e.r + 200 || y.y < e.t - 200 || y.y > e.b + 200)).length;
         if (out) a.note(`${out} things are outside what the view shows (x ${e.l} to ${e.r}, y ${e.t} to ${e.b}): settings with limits makes it larger, area takes less.`);
       }
-      else if (x.do === 'place_reactor') { const id = String(x.reactor ?? x.id ?? wrong('reactor is needed.')).padStart(7, '0'), is = await api('/here', { method: 'POST', body: { keys: [`reactor:${Number(id)}`] } }); if (!is[`reactor:${Number(id)}`]?.here) wrong(`There is no reactor ${x.reactor ?? x.id}.`); const g = groundAt(doc, N(x.x, 'x'), x.y), p = doc.addReactor(id, N(x.x, 'x'), x.y ?? g?.y ?? 0); Object.assign(doc.at(p), { reactorTime: N(x.respawn, 'respawn', 0), name: String(x.name ?? '') }); said.push(`reactor ${id}: ${p.join('/')}`); }
+      else if (x.do === 'place_reactor') { const id = String(x.reactor ?? x.id ?? wrong('reactor is needed.')).padStart(7, '0'), is = await api('/here', { method: 'POST', body: { keys: [`reactor:${Number(id)}`] } }); if (!is[`reactor:${Number(id)}`]?.here) wrong(`There is no reactor ${x.reactor ?? x.id}.`); const g = groundAt(doc, N(x.x, 'x'), x.y), p = doc.addReactor(id, N(x.x, 'x'), x.y ?? g?.y ?? 0); Object.assign(doc.at(p), { reactorTime: N(x.respawn, 'respawn', (await open('reactor', Number(id))).does?.back ?? 0), name: String(x.name ?? '') }); said.push(`reactor ${id}: ${p.join('/')}`); }
       else if (x.do === 'place_object') {
         const [l0, l1, l2] = String(x.piece ?? '').split('/'), set = await setTree('Obj', String(x.set)), node = set?.[l0]?.[l1]?.[l2];
         if (!node) wrong(!set ? `There is no object set “${x.set}”.` : `${x.set} has no piece ${x.piece}. ${isObj(set[l0]?.[l1]) ? `${l0}/${l1} has ${Object.keys(set[l0][l1]).filter((k) => framesOf(set[l0][l1][k]).length).slice(0, 60).join(', ')}` : `list_pieces (kind object_set, set ${x.set}) lists them`}.`);

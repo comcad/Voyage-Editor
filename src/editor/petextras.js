@@ -43,7 +43,7 @@ export function sellPanel(c, sell = { shop: 'cat=6&sub=0', price: 4900, what: 'p
         close(n);
       } catch (err) { note.textContent = err.message; }
     } }, h('label', null, 'Price (NX)', price), h('label', null, sell.what === 'pet' ? 'It lives (days)' : 'It lasts (days)', days), h('label', { class: 'check' }, ever, 'For ever: it never runs out'), note,
-    h('p', { class: 'muted' }, 'It goes on the shop’s Pet tab as a draft. Publish the ' + sell.what + ' first, then the shop.'), h('div', { class: 'dialog-foot' }, h('button', { class: 'primary', type: 'submit' }, 'Put it in the shop'))));
+    h('p', { class: 'muted' }, `It goes on the shop’s ${sell.tab || 'Pet'} tab as a draft. Publish the ` + sell.what + ' first, then the shop.'), h('div', { class: 'dialog-foot' }, h('button', { class: 'primary', type: 'submit' }, 'Put it in the shop'))));
     if (!sn) return;
     savedElsewhere('cash', sn);
     openOnTab('cash', sn);
@@ -120,7 +120,7 @@ export async function petGif(c, first = 'stand0') {
     const cv = Object.assign(document.createElement('canvas'), { width: w, height: hh }), x = cv.getContext('2d', { willReadFrequently: true }), out = gifWriter(w, hh, Number(scale.value));
     for (const f of frames) { x.fillStyle = back.value; x.fillRect(0, 0, w, hh); x.drawImage(f.img, l - f.o[0], up - f.o[1]); out.add(x.getImageData(0, 0, w, hh).data, Math.abs(Number(f.n.delay)) || 120); }
     const url = URL.createObjectURL(out.done());
-    h('a', { href: url, download: `${(rec.words?.name || `pet ${rec.id}`).replace(/[^\w -]+/g, '') || 'pet'} ${pose.value}.gif` }).click();
+    h('a', { href: url, download: `${(rec.words?.name || `${rec.kind} ${rec.id}`).replace(/[^\w -]+/g, '') || rec.kind} ${pose.value}.gif` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   } catch (e) { toast(`It couldn’t be made: ${e.message}`, true); }
 }

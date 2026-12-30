@@ -34,9 +34,14 @@ import { jobSpec, skillSpec, newClass, newSkillRecord } from './classes.js';
 import { newPet, petSpec, poseLabel } from './petboard.js';
 import { tryPet } from './pettry.js';
 import { newWear, wearSpec } from './petequip.js';
+import { chairEditor, chairProblems, newChair } from './chair.js';
+import { topBar } from './topbar.js';
+import { noneWords, whosePick } from './whose.js';
+import { petGif } from './petextras.js';
+import { isChair } from './chairs.js';
 import { petToDress } from './petfit.js';
 import { TOOL_NUMBERS, canBeTool, isForPet, isClothes, isPetEquip, isTool, ownPose, petFrameAt, wearProblems, wearersOf, wornAt } from './petwear.js';
-import { numbered, petFrame, petPoint, petPoses, petProblems } from './pets.js';
+import { hasFrames, numbered, petFrame, petPoint, petPoses, petProblems } from './pets.js';
 import { gameSkillSpec, gameJobSpec } from './gameboards.js';
 import { mobSkillSpec, newMobSkillRecord, mobSkillsBody, mobSkillsPanel, cursePanel, skillsToPublish } from './mobskillboard.js';
 import { mobSkillPreview } from './mobskillview.js';
@@ -214,7 +219,10 @@ let layers = null;
 const zLayers = () => (layers ??= fetch('/assets/Base/zmap.img.json').then((r) => r.json()).then((z) => Object.keys(z).filter((k) => !k.startsWith('_'))).catch(() => []));
 
 /** What an equip or an NPC can be shown as (`wear`: what a pet wears). */
+/** The kinds whose animations are poses of numbered frames, any of which can be saved as a GIF. */
+const POSED = new Set(['pet', 'mob', 'npc', 'reactor']);
 const VIEWS = {
+  chair: [['chair', 'Chair', 'Somebody sitting on it, and everything there is to set'], ['look', 'Board', 'Every value the game keeps of it']],
   wear: [['look', 'Board', 'How it is made: its stats, its icon and the pets that wear it'], ['studio', 'Animate', 'Worn by a pet, large: move, turn and paint it, frame by frame'], ['try', 'Try it', 'See it on a pet that follows you about, before it is in the game']],
   equip: [['look', 'Board', 'How it is made: its stats, icon, looks and poses'], ['studio', 'Animate', 'Worn by a character, large: move, turn and paint its parts, live']],
   pet: [['look', 'Board', 'How it is made: what it obeys and says, what it eats and wears, and its animations'], ['studio', 'Animate', 'Large and live: move, turn and paint each frame'], ['try', 'Try it', 'Have it follow you about, obey and eat, before it is in the game']],
@@ -229,19 +237,9 @@ const VIEWS = {
 const GIVES = [['exp', 'EXP'], ['money', 'Mesos (below 0 takes)'], ['pop', 'Fame']];
 /** The three steps, for a tab with nothing open. */
 const HOW = (own) => h('ol', { class: 'how' },
-  h('li', null, h('strong', null, own ? 'Make one' : 'Find one'), h('span', null, own ? 'Use New... on the left. The ones you have are listed there too.' : 'Type its number or name on the left, or make your own with New...')),
+  h('li', null, h('strong', null, own ? 'Make one' : 'Find one'), h('span', null, own ? 'Use New... on the left, or pick one that is listed there.' : 'Pick it on the left, or type its number or name. New... makes one of your own.')),
   h('li', null, h('strong', null, 'Change it'), h('span', null, 'Pick a box on its board to change it. Animate shows it large, to move, turn and paint its pictures live.')),
   h('li', null, h('strong', null, 'Save, then Publish'), h('span', null, 'Save keeps it as your draft. Publish puts it in the game, after a restart.')));
-/** A button that opens a short menu: rows of [label, what it does, disabled, title]. */
-function menuButton(label, rows) {
-  const list = h('div', { class: 'menu-list', hidden: true, role: 'menu' }, rows.map(([name, fn, off, title]) => h('button', { type: 'button', role: 'menuitem', disabled: !!off, title: title || null, onclick: () => { list.hidden = true; fn(); } }, name)));
-  const btn = h('button', { type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: () => { list.hidden = !list.hidden; if (!list.hidden) menuInView(list); btn.setAttribute('aria-expanded', String(!list.hidden)); } }, `${label} ▾`);
-  const wrap = h('div', { class: 'menu' }, btn, list);
-  const away = (e) => { if (!wrap.isConnected) { document.removeEventListener('pointerdown', away); return; } if (!wrap.contains(e.target)) { list.hidden = true; btn.setAttribute('aria-expanded', 'false'); } };
-  document.addEventListener('pointerdown', away);
-  return wrap;
-}
-
 /** `kinds`: the kinds this tab works on ([['item', 'Items'], ['equip', 'Equips']]); `blurb`: a line about them, or a kind's own as its third. */
 const WORN = { 100: 'Hat', 101: 'Face accessory', 102: 'Eye accessory', 103: 'Earrings', 104: 'Top', 105: 'Overall', 106: 'Bottom', 107: 'Shoes', 108: 'Gloves', 109: 'Shield', 110: 'Cape', 111: 'Ring', 112: 'Pendant', 113: 'Belt', 114: 'Medal', 170: 'Weapon cover', 180: 'Pet equip', 181: 'Pet equip', 182: 'Pet equip', 183: 'Pet equip', 190: 'Mount', 191: 'Saddle' };
 /** What an equip is by the first digits of its number: 130 is a one-handed sword. */
@@ -251,8 +249,8 @@ export function thingsTab(host, kinds, blurb) {
   let gameTop = 0, jobSkills = null, gameSounds = null;   // a game skill's levels as the game has it; a game job's skills
   const petThings = { equips: [], foods: [] };   // what pets wear and eat (filled in once it is asked for: a board open already has it too)
   /** What pets wear is stored with the equips, and has a list and a board of its own here. */
-  const real = (k) => (k === 'petequip' ? 'equip' : k), wear = (r = rec) => r?.kind === 'equip' && isPetEquip(r.id), called = (r = rec) => (wear(r) ? 'Pet equip' : NAMES[r.kind]);
-  const wearList = kinds.some((k) => k[0] === 'petequip'), listOf2 = (k, q) => `/c/${real(k)}?q=${encodeURIComponent(q)}${k === 'petequip' ? '&pets=1' : k === 'equip' && wearList ? '&pets=0' : ''}`;
+  const real = (k) => (k === 'petequip' ? 'equip' : k === 'chair' ? 'item' : k), wear = (r = rec) => r?.kind === 'equip' && isPetEquip(r.id), seat = (r = rec) => r?.kind === 'item' && isChair(r.id), called = (r = rec) => (wear(r) ? 'Pet equip' : seat(r) ? 'Chair' : NAMES[r.kind]);
+  const wearList = kinds.some((k) => k[0] === 'petequip'), listOf2 = (k, q) => `/c/${real(k)}?q=${encodeURIComponent(q)}${k === 'petequip' ? '&pets=1' : k === 'equip' && wearList ? '&pets=0' : k === 'chair' ? '&only=chairs' : k === 'item' && wearList ? '&only=others' : ''}`;
   let onPet = null;   // the pet one of them is shown on, read (petfit.js)
   let mine = null;   // your classes and skills, as the boards of either list them
   let kind = kinds[0][0], rec = null, changed = false, view = 'look', picked = null, board = null, spec = null, preview = null, npcQuests = null, npcSalon = null, anim = null, animPose = null, skillUsers = null, alsoRead = null;
@@ -262,51 +260,59 @@ export function thingsTab(host, kinds, blurb) {
 
   // ---------------------------------------------------------------- finding
   // what came in packs (packs.mjs), listed by itself: with its icons, and by what kind of equip it is
-  let packed = null, onlyPacked = false, packType = '';
-  const packRow = (r) => h('button', { type: 'button', class: rec && rec.id === r.id && rec.kind === real(kind) ? 'on' : null, onclick: () => open(real(kind), r.id) },
-    h('span', { class: 'pack-pic' }, r.icon ? h('img', { src: `/assets/${r.icon}`, alt: '', loading: 'lazy' }) : null), h('span', { class: 'pk-name' }, h('strong', null, r.id), ' ', r.name || '(no name)'),
-    r.live ? h('span', { class: 'chip on' }, 'published') : null, r.draft ? h('span', { class: 'chip' }, 'draft') : null);
+  let from4 = 'all', packType = '';   // (whose are listed; the kind of equip)
+  const TWIN = { gjob: 'job', gskill: 'skill' };   // (the game's jobs and skills are listed with yours)
+  const thumbOf = new Map();   // (kind and number -> its little picture's address; '' for none)
+  /** One line of the list: its picture, its name, and under it its number and how it stands. */
+  const listRow = (r, run, k = r.kind || real(kind)) => h('button', { type: 'button', 'data-id': r.id, class: rec && rec.id === r.id && rec.kind === k ? 'on' : null, onclick: run },
+    h('span', { class: 'pack-pic' }, thumbImg(thumbOf.get(`${k}${r.id}`))), h('span', { class: 'pk-name', title: r.name || null }, h('span', { class: 'pk-words' }, r.name || '(no name)'),
+      h('span', { class: 'pk-under' }, h('span', { class: 'pk-id' }, r.id, r.sub && kind !== 'petequip' && kind !== 'chair' ? `  ${r.sub}` : ''), r.live ? h('span', { class: 'chip on' }, 'published') : null, r.draft ? h('span', { class: 'chip' }, 'draft') : null)));
+  const thumbImg = (src) => (src ? h('img', { src: `/assets/${src}`, alt: '', loading: 'lazy', onerror: (e) => e.target.remove() }) : null);
+  /** The little pictures of the rows listed, a part at a time; what is listed anew meanwhile is left to its own. */
+  async function thumbsIn(rows) {
+    const mine = asked;
+    for (const k of new Set(rows.map((r) => r.kind || real(kind)))) {
+      const of = rows.filter((r) => (r.kind || real(kind)) === k);
+      for (let i = 0; i < of.length; i += 60) {
+        let got; try { got = await api(`/thumbs/${k}`, { method: 'POST', body: { ids: of.slice(i, i + 60).map((r) => r.id) } }); } catch { return; }
+        if (mine !== asked) return;
+        for (const [id, src] of Object.entries(got)) { thumbOf.set(`${k}${id}`, src); const at = list.querySelector(`[data-id="${id}"] .pack-pic`), now = at?.firstChild; if (at && (now?.getAttribute('src') || '') !== (src ? `/assets/${src}` : '')) fill(at, thumbImg(src)); }
+      }
+    }
+  }
   const typePick = h('select', { 'aria-label': 'Which kind of equip', hidden: true, onchange: () => { packType = typePick.value; lookup(find.value); } });
-  const whose = h('div', { class: 'segmented', role: 'group', 'aria-label': 'Which to look through', hidden: true }, [[false, 'All'], [true, 'Imported']].map(([v, name]) => h('button', { type: 'button', class: v === onlyPacked ? 'on' : null, 'aria-pressed': v === onlyPacked, onclick: () => { onlyPacked = v; lookup(find.value); } }, name)));
+  const whose = whosePick((v) => { from4 = v; lookup(find.value); });
   let asked = 0;
-  /** Lists what packs brought of the kind picked: a part of it, and the next with a button. */
-  async function listPacked(q, from = 0) {
-    const mine2 = (asked += 1), got = await api(`/packs/${kind}?q=${encodeURIComponent(q)}&type=${kind === 'equip' ? packType : ''}&from=${from}`);
+  /** Lists what there is of the kind picked, a part of it, and the next with a button. */
+  async function browse(q, from = 0) {
+    const mine2 = (asked += 1), k = kind, got = await api(`/browse/${k}?whose=${from4}&q=${encodeURIComponent(q)}&type=${k === 'equip' ? packType : ''}&from=${from}`);
     if (mine2 !== asked) return;
-    const left = got.all - from - got.rows.length, more = left > 0 ? h('button', { type: 'button', class: 'pack-more', onclick: () => { more.disabled = true; listPacked(q, from + got.rows.length).catch((e) => toast(e.message, true)); } }, `Show more (${left.toLocaleString('en')} left)`) : null;
+    const left = got.all - from - got.rows.length, more = left > 0 ? h('button', { type: 'button', class: 'pack-more', onclick: () => { more.disabled = true; browse(q, from + got.rows.length).catch((e) => toast(e.message, true)); } }, `Show more (${left.toLocaleString('en')} left)`) : null;
+    const rows = got.rows.map((r) => listRow(r, () => (r.line ? openOnTab('quest', r.id, 'jobs') : open(r.kind, r.id))));
     if (!from) {
-      const sum = got.types.reduce((n, [, c]) => n + c, 0);
-      typePick.hidden = kind !== 'equip';
+      const sum = got.types.reduce((n, [, c]) => n + c, 0), top = list.scrollTop, same = list.dataset.of === `${k} ${from4} ${packType} ${q}`;
+      typePick.hidden = k !== 'equip';
       fill(typePick, h('option', { value: '' }, `Every kind (${sum.toLocaleString('en')})`), got.types.map(([t, n]) => h('option', { value: t }, `${equipKind(Number(t))} (${n.toLocaleString('en')})`)));
       if (packType && !got.types.some(([t]) => t === packType)) typePick.append(h('option', { value: packType }, `${equipKind(Number(packType))} (0)`));
       typePick.value = packType;
-      fill(list, got.rows.length ? [got.rows.map(packRow), more] : h('p', { class: 'empty' }, 'Nothing by that number or name.'));
-    } else { list.querySelector('.pack-more')?.remove(); list.append(...got.rows.map(packRow), ...(more ? [more] : [])); }
+      fill(list, rows.length ? [h('p', { class: 'list-count' }, `${got.all.toLocaleString('en')} ${got.all === 1 ? 'thing' : 'things'}`), rows, more] : h('p', { class: 'empty' }, noneWords(from4, q) || 'You have none yet. Make one with New..., or change one of the game’s.'));
+      list.dataset.of = `${k} ${from4} ${packType} ${q}`; list.scrollTop = same ? top : 0;
+    } else { list.querySelector('.pack-more')?.remove(); list.append(...rows, ...(more ? [more] : [])); }
+    thumbsIn(got.rows);
   }
   const lookup = settled(async (q) => {
-    if (wearList) {
-      try { packed ??= await api('/packs'); } catch { packed = {}; }
-      const has = !!packed[kind];
-      whose.hidden = !has; if (!has || !onlyPacked) typePick.hidden = true;
-      for (const [i, b] of [...whose.children].entries()) { const on = !!i === onlyPacked; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (i) b.textContent = `Imported (${(packed[kind] || 0).toLocaleString('en')})`; }
-      if (has && onlyPacked) { try { await listPacked(q); } catch (e) { toast(e.message, true); } return; }
-      asked += 1;
-    }
-    let rows = [];
-    try { rows = await api(listOf2(kind, q)); } catch (e) { toast(e.message, true); }
-    fill(list, rows.length ? rows.map((r) => h('button', { type: 'button', class: rec && rec.id === r.id && rec.kind === real(kind) ? 'on' : null, onclick: () => (r.line ? openOnTab('quest', r.id, 'jobs') : open(real(kind), r.id)) },
-      h('span', null, h('strong', null, r.id), ' ', r.name || '(no name)', r.sub && kind !== 'petequip' ? h('span', { class: 'muted' }, `  ${r.sub}`) : null),
-      r.live ? h('span', { class: 'chip on' }, 'published') : null, r.draft ? h('span', { class: 'chip' }, 'draft') : null))
-       : h('p', { class: 'empty' }, q ? 'Nothing by that number or name.' : kind === 'gskill' ? 'You have changed none yet. Find one by its name, its number or its job (Hero).' : own ? 'You have none yet. Make one with New...' : `You have none of your own yet. Find one of the game’s by number or name.`));
+    if (kind !== 'equip') typePick.hidden = true;
+    whose.set(from4);
+    try { await browse(q); } catch (e) { toast(e.message, true); }
   });
   const find = h('input', { type: 'search', placeholder: 'Number or name', oninput: (e) => lookup(e.target.value) });
-  const pickKind = kinds.length > 1 ? h('div', { class: 'segmented', role: 'group', 'aria-label': 'Which kind' }, kinds.map(([k, name]) => h('button', {
+  const pickKind = kinds.length > 1 && !own ? h('div', { class: 'segmented kind-pick', role: 'group', 'aria-label': 'Which kind' }, kinds.map(([k, name]) => h('button', {
     type: 'button', class: k === kind ? 'on' : null, 'aria-pressed': k === kind,
     onclick: (e) => { kind = k; for (const b of pickKind.children) { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', b === e.currentTarget); } if (!rec) draw(); lookup(find.value); },
   }, name))) : null;
 
   /** Lists the kind `k`, when it is one of this tab's. */
-  function toKind(k, id = 0) { if (k === 'equip' && wearList && isPetEquip(id)) k = 'petequip'; if (!kinds.some((x) => x[0] === k)) return; kind = k; if (pickKind) for (const b of pickKind.children) { const on = b.textContent === kinds.find((x) => x[0] === k)[1]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
+  function toKind(k, id = 0) { k = TWIN[k] || k; if (k === 'equip' && wearList && isPetEquip(id)) k = 'petequip'; if (k === 'item' && wearList && isChair(id)) k = 'chair'; if (!kinds.some((x) => x[0] === k)) return; kind = k; if (pickKind) for (const b of pickKind.children) { const on = b.textContent === kinds.find((x) => x[0] === k)[1]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
   const leave = () => !changed || confirm('It has changes that aren’t saved. Leave them?');
   async function open(k, id) {
     if (!leave()) return;
@@ -320,7 +326,7 @@ export function thingsTab(host, kinds, blurb) {
   /** Puts a record in the editor: a new board for it. */
   function show(next) {
     preview?.stop?.(); anim?.stop(); anim = null; animPose = null; edits.clear();
-    rec = next; picked = null; view = 'look'; board = null; spec = null;
+    rec = next; picked = null; view = seat(next) ? 'chair' : 'look'; board = null; spec = null;
     rec.layout = isObj(rec.layout) ? rec.layout : {};
     if (rec.kind === 'npc') rec.dialogue = isObj(rec.dialogue) && Array.isArray(rec.dialogue.nodes) ? rec.dialogue : { nodes: [{ id: 'start', type: 'start', x: 0, y: 0, data: {} }], wires: [] };
     if (rec.kind === 'mob') rec.drops = Array.isArray(rec.drops) ? rec.drops : null;
@@ -394,6 +400,9 @@ export function thingsTab(host, kinds, blurb) {
   const touch = () => { if (!changed) { changed = true; drawHead(); } soon(); };
   const body = () => ({ tree: rec.tree, words: rec.words, folder: rec.folder, layout: rec.layout, dialogue: rec.dialogue, drops: rec.kind === 'mob' ? rec.drops : undefined, shop: rec.kind === 'npc' ? rec.shop : undefined, pet: rec.pet, sounds: rec.sounds, does: rec.does });
 
+  /** Whether it is an imported one with nothing of yours in it: publishing it puts it in the game as it came. */
+  const asCame = () => !!rec.state.pack && !changed && !rec.state.draft && !rec.state.live;
+
   // ---------------------------------------------------------------- saving, publishing, zips
   async function save() { if (!(await flush())) return false; try { rec.state = await api(`/c/${rec.kind}/${rec.id}`, { method: 'PUT', body: body() }); changed = false; drawHead(); lookup(find.value); toast('Saved as a draft.'); return true; } catch (e) { toast(e.message, true); return false; } }
   async function publish() {
@@ -402,7 +411,7 @@ export function thingsTab(host, kinds, blurb) {
       if (made.problems.length && made.script && !confirm(`Its dialogue has problems:\n\n${made.problems.join('\n')}\n\nPublish anyway?`)) return;
     }
     if (rec.kind === 'job' || rec.kind === 'gjob') await reloadMade();
-    const wrong = MADE.has(rec.kind) ? makeSpec().problems() : rec.kind === 'pet' ? petProblems(rec).stop : wear() ? wearProblems(rec).stop : rec.kind === 'mobskill' ? mobSkillProblems(rec).stop : rec.kind === 'reactor' ? reactorProblems(rec).stop : [];
+    const wrong = MADE.has(rec.kind) ? makeSpec().problems() : rec.kind === 'pet' ? petProblems(rec).stop : wear() ? wearProblems(rec).stop : seat() ? chairProblems(rec) : rec.kind === 'mobskill' ? mobSkillProblems(rec).stop : rec.kind === 'reactor' ? reactorProblems(rec).stop : [];
     if (wrong.length && !confirm(`Not all of it is ready:\n\n${wrong.join('\n')}\n\nPublish anyway?`)) return;
     if (!(await flush())) return;
     if (rec.kind === 'job' || rec.kind === 'skill') { await publishMade(); return; }
@@ -411,7 +420,7 @@ export function thingsTab(host, kinds, blurb) {
       // (skills of yours it uses that aren't in the game yet: it could do nothing with them)
       const skills = rec.kind === 'mob' || rec.kind === 'mobskill' ? await skillsToPublish(rec) : [];
       if (skills.length && confirm(`It uses ${skills.length === 1 ? 'a skill of yours that isn’t' : `${skills.length} skills of yours that aren’t`} published as ${skills.length === 1 ? 'it is' : 'they are'} now:\n\n${skills.map((s) => s.name || s.id).join('\n')}\n\nPublish ${skills.length === 1 ? 'it' : 'them'} too?`)) for (const s of skills) await api(`/c/mobskill/${s.id}/publish`, { method: 'POST', body: {} });
-      rec.state = await api(`/c/${rec.kind}/${rec.id}/publish`, { method: 'POST', body: body() }); changed = false; drawHead(); lookup(find.value);
+      rec.state = await api(`/c/${rec.kind}/${rec.id}/publish`, { method: 'POST', body: asCame() ? {} : body() }); changed = false; drawHead(); lookup(find.value);
       if (rec.kind === 'gjob') { await reloadMade(); if (board) { showBoard(); side(); } }
       restartNotice(`${NAMES[rec.kind]} ${rec.id} is published to the customs folder${rec.kind === 'gjob' && Object.keys(rec.tree.quests || {}).length ? ', with its questline' : ''}${rec.kind === 'npc' && compileDialogue(rec.dialogue, rec.id).script ? ', with its dialogue as its script (customs/scripts/npc)' : ''}${rec.kind === 'npc' && rec.shop ? '. Its shop is read by the game server at once, without a restart' : ''}.`);
     } catch (e) { toast(e.message, true); }
@@ -442,10 +451,11 @@ export function thingsTab(host, kinds, blurb) {
     } catch (e) { toast(e.message, true); }
   }
   async function unpublish() {
-    if (!rec.state.live) return;
-    if (!confirm(rec.state.pack ? 'Unpublish it? Players get it as it was imported again.' : rec.state.assets ? 'Unpublish it? Players get the game’s own again.' : 'Unpublish it? Players will no longer have it.')) return;
+    if (!inGame()) return;
+    if (!confirm(rec.state.pack ? 'Unpublish it? Players will no longer have it. It stays here, under Imported, to publish again.' : rec.state.assets ? 'Unpublish it? Players get the game’s own again.' : 'Unpublish it? Players will no longer have it.')) return;
     try {
       rec.state = await api(`/c/${rec.kind}/${rec.id}/live`, { method: 'DELETE' });
+      if (rec.state.pack) { drawHead(); lookup(find.value); restartNotice(`${NAMES[rec.kind]} ${rec.id} is unpublished: players no longer have it. Publish puts it back.`); return; }
       // with no draft and nothing unsaved, what players now get is opened: the game's own, or nothing
       if (!rec.state.draft && !changed) {
         const { kind: k, id } = rec, there = rec.state.assets;
@@ -454,6 +464,18 @@ export function thingsTab(host, kinds, blurb) {
         return;
       }
       drawHead(); lookup(find.value); restartNotice(`${NAMES[rec.kind]} ${rec.id} is unpublished. Your draft is still open here: throw it away to see the game’s own.`);
+    } catch (e) { toast(e.message, true); }
+  }
+  /** Whether players have it: published, or imported and not taken out. */
+  const inGame = () => !!rec.state.live || (!!rec.state.pack && !rec.state.off);
+  /** An imported one as it came: without your changes, and in the game. */
+  async function asImported() {
+    if (!confirm('Put it back as it was imported? Your changes to it are thrown away.')) return;
+    try {
+      const { kind: k, id } = rec;
+      await api(`/c/${k}/${id}/imported`, { method: 'POST' });
+      changed = false; preview?.stop?.();
+      await open(k, id); lookup(find.value); if (rec.state.off) toast('It is as it was imported again.'); else restartNotice(`${NAMES[k]} ${id} is as it was imported again.`);
     } catch (e) { toast(e.message, true); }
   }
   async function exportZip() {
@@ -557,12 +579,14 @@ export function thingsTab(host, kinds, blurb) {
   const copySkill = (like) => newMobSkillRecord(like).then((made) => { if (made) { toKind('mobskill'); show(made); changed = true; draw(); toast('A new one. Save it to keep it.'); } });
   /** The same for something pets wear: from pictures, a copy of `like`, or empty. */
   const makeWear = (like) => newWear(like).then((made) => { if (made) { show(made); changed = true; draw(); toast('A new one. Save it to keep it.'); } });
+  const makeChair = (like) => newChair(like).then((made) => { if (made) { toKind('chair'); show(made); changed = true; draw(); toast('A new one. Save it to keep it.'); } });
   const copyPet = (like) => newPet(like).then((made) => { if (made) { show(made); changed = true; draw(); toast('A new one. Save it to keep it.'); } });
   function newOne() {
     if (!leave()) return;
     if (own) { (tab === 'jobs' ? newClass() : newSkillRecord()).then((made) => { if (made) { toKind(made.kind); show(made); changed = true; draw(); toast('A new one. Save it to keep it.'); } }); return; }
     if (kind === 'pet') { copyPet(null); return; }
     if (kind === 'petequip') { makeWear(null); return; }
+    if (kind === 'chair') { makeChair(null); return; }
     if (kind === 'mobskill') { copySkill(null); return; }
     const k = kind, id = h('input', { type: 'number', required: true, min: 1 }), note = h('p', { class: 'error', role: 'alert' });
     let source = null, picture = null, empty = false;
@@ -600,30 +624,29 @@ export function thingsTab(host, kinds, blurb) {
   // ---------------------------------------------------------------- the head
   const head = h('div', { class: 'thing-head' });
   /** What the one open can be shown as: a tool or a ring of a pet's has nothing but a board. */
-  const views = () => (wear() ? isClothes(rec.id) && wearersOf(rec.tree).length ? VIEWS.wear : null : VIEWS[rec.kind]);
-  const picturesButton = (k) => h('button', { type: 'button', onclick: () => openPictures(k()), title: 'Bring in pictures of your own, and sort them into folders' }, 'Pictures...');
-  /** Beside New... while nothing is open; then it is beside Export zip. */
-  const sidePictures = kinds[0][0] === 'quest' ? null : picturesButton(() => real(kind));
+  const views = () => (wear() ? isClothes(rec.id) && wearersOf(rec.tree).length ? VIEWS.wear : null : seat() ? VIEWS.chair : VIEWS[rec.kind]);
+  /** What saves the one open as a GIF, when it moves: the button of the stage it is on, or a window that asks which animation. */
+  const gifOf = () => anim?.gif || (POSED.has(rec.kind) ? petPoses(rec.tree).some((p) => hasFrames(rec.tree, p)) && (() => petGif({ rec, picSrc }, posePicked() || undefined)) : preview?.gif) || null;
   function drawHead() {
     filesMoved();
-    if (sidePictures) sidePictures.hidden = !!rec;
-    if (!rec) { fill(head); return; }
+    const pictures = kinds[0][0] === 'quest' ? null : () => openPictures(rec ? rec.kind : real(kind)), noPictures = 'Quests have no pictures of their own';
+    if (!rec) { topBar(head, { open: false, pictures, why: { pictures: noPictures } }); return; }
     const line = rec.kind === 'quest' && tab === 'jobs' ? rec.line : null;
-    fill(head, line ? h('button', { type: 'button', onclick: () => open(line.kind || 'job', line.job), title: line.kind === 'gjob' ? 'Back to its job' : 'Back to its class' }, `← ${line.className}`) : null, h('h2', null, `${called()} ${rec.id}${rec.kind === 'quest' && rec.tree?.QuestInfo?.name ? `: ${rec.tree.QuestInfo.name}` : rec.words?.name ? `: ${rec.words.name}` : ''}`),
-      h('span', { class: `chip${changed ? ' warn' : ''}`, title: changed ? 'Save keeps them as your draft' : rec.state.draft ? 'Your draft is saved; players don’t have it until you publish' : 'Nothing changed since it was opened' }, changed ? 'Unsaved changes' : rec.state.draft ? 'Draft saved' : 'No changes'),
-      h('span', { class: `chip${rec.state.live ? ' on' : ''}`, title: rec.state.live ? 'Players get yours (after a restart)' : rec.state.pack ? `It came with ${rec.state.pack}, and players have it as it came until you publish` : rec.state.assets ? 'Players get the game’s own until you publish' : 'Players don’t have it until you publish' }, rec.state.live ? 'Published' : rec.state.pack ? 'Imported, in the game' : rec.state.assets ? 'Game’s own in play' : 'Not in the game yet'),
-      line ? h('span', { class: 'chip', title: `From level ${line.level}, as a ${line.from}` }, `${line.name}, quest ${line.at} of ${line.of}`) : null,
-      views() ? h('div', { class: 'segmented', role: 'group', 'aria-label': 'What to show' }, views().map(([v, name, title]) => h('button', {
+    topBar(head, {
+      back: line ? h('button', { type: 'button', onclick: () => open(line.kind || 'job', line.job), title: line.kind === 'gjob' ? 'Back to its job' : 'Back to its class' }, `← ${line.className}`) : null,
+      name: `${called()} ${rec.id}${rec.kind === 'quest' && rec.tree?.QuestInfo?.name ? `: ${rec.tree.QuestInfo.name}` : rec.words?.name ? `: ${rec.words.name}` : ''}`,
+      about: [views() ? h('div', { class: 'segmented', role: 'group', 'aria-label': 'What to show' }, views().map(([v, name, title]) => h('button', {
         type: 'button', class: v === view ? 'on' : null, 'aria-pressed': v === view, title, onclick: () => { if (view !== v) { view = v; picked = null; board = null; draw(); } } }, name))) : null,
-      h('span', { class: 'spacer' }),
-      h('button', { type: 'button', class: 'primary', onclick: save, title: 'Keep it as your draft (Ctrl+S)' }, 'Save'), h('button', { type: 'button', onclick: publish, title: 'Put it in the game (the customs folder): players get it after a restart' }, 'Publish'),
-      h('button', { type: 'button', onclick: openJson, title: 'Change it by hand, as JSON' }, 'JSON...'),
-      rec.kind === 'quest' ? null : picturesButton(() => rec.kind),
-      h('button', { type: 'button', onclick: exportZip, title: 'Save it, with everything of yours it needs, as a zip to keep or pass on' }, 'Export zip'),
-      menuButton('More', [
-        ['Unpublish', unpublish, !rec.state.live, rec.state.live ? 'Take it out of the game again' : 'It isn’t published'],
+      h('span', { class: `chip${changed ? ' warn' : ''}`, title: changed ? 'Save keeps them as your draft' : rec.state.draft ? 'Your draft is saved; players don’t have it until you publish' : 'Nothing changed since it was opened' }, changed ? 'Unsaved changes' : rec.state.draft ? 'Draft saved' : 'No changes'),
+      h('span', { class: `chip${inGame() && (rec.state.live || rec.state.pack) ? ' on' : ''}`, title: rec.state.live ? 'Players get yours (after a restart)' : rec.state.pack ? (rec.state.off ? `It was imported with ${rec.state.pack}. Players don’t have it until you publish it` : 'Players get it as it was imported (after a restart)') : rec.state.assets ? 'Players get the game’s own until you publish' : 'Players don’t have it until you publish' }, inGame() && (rec.state.live || rec.state.pack) ? 'Published' : rec.state.pack ? 'Imported, not in the game yet' : rec.state.assets ? 'Game’s own in play' : 'Not in the game yet'),
+      line ? h('span', { class: 'chip', title: `From level ${line.level}, as a ${line.from}` }, `${line.name}, quest ${line.at} of ${line.of}`) : null],
+      pictures: rec.kind === 'quest' ? null : pictures, exportZip, gif: gifOf(), json: openJson, save, publish, why: { pictures: noPictures, gif: 'Nothing of it moves' },
+      more: [
+        ['Unpublish', unpublish, !inGame(), inGame() ? 'Take it out of the game again' : 'It isn’t published'],
+        rec.state.pack ? ['Put it back as imported', asImported, asCame(), 'Without your changes'] : null,
         [rec.state.draft ? 'Throw my draft away' : 'Undo my changes', discard, !rec.state.draft && !changed, 'Back to what is published, or the game’s own'],
-      ]));
+      ],
+    });
   }
 
   // ---------------------------------------------------------------- what a node holds (beside the board)
@@ -1707,11 +1730,11 @@ export function thingsTab(host, kinds, blurb) {
     });
   }
 
-  function draw() {
-    drawHead();
+  function draw() { drawIt(); drawHead(); }
+  function drawIt() {
     anim?.stop(); anim = null;
     const about = kinds.find((k) => k[0] === kind && k[2]);
-    if (!rec) { board = null; fill(editor, h('div', { class: 'thing-empty' }, h('div', { class: 'welcome' }, h('h2', null, about ? about[1] : kinds.filter((k) => !k[2]).map((k) => k[1]).join(' and ')), h('p', null, about ? about[2] : blurb), HOW(own)))); return; }
+    if (!rec) { board = null; fill(editor, h('div', { class: 'thing-empty' }, h('div', { class: 'welcome' }, h('h2', null, about ? about[1] : kinds.filter((k) => !k[2] && k[1]).map((k) => k[1]).join(' and ')), h('p', null, about ? about[2] : blurb), HOW(own)))); return; }
     if (wear() && view !== 'look') {
       if (!wearersOf(rec.tree).length) view = 'look';
       else if (!onPet || onPet.id !== petNow()) { fill(editor, h('p', { class: 'empty' }, 'Reading the pet...')); showOn(petNow(), view); return; }
@@ -1722,6 +1745,7 @@ export function thingsTab(host, kinds, blurb) {
         fill(editor, anim.el); return;
       }
     }
+    if (view === 'chair') { board = null; anim = chairEditor(forMade()); fill(editor, anim.el); return; }
     if (view === 'studio') { board = null; anim = makeAnim(); fill(editor, anim.el); return; }
     if (view === 'try' && rec.kind === 'reactor') { board = null; anim = tryReactor(forMade()); fill(editor, anim.el); return; }
     if (view === 'try') { board = null; anim = tryPet({ rec, picSrc, things: petThings }); fill(editor, anim.el); return; }
@@ -1733,7 +1757,7 @@ export function thingsTab(host, kinds, blurb) {
   }
 
   fill(host, h('div', { class: 'things' },
-    h('aside', { class: 'thing-side' }, pickKind, h('div', { class: 'thing-find' }, whose, find, typePick), h('div', { class: 'side-buttons' }, h('button', { type: 'button', onclick: newOne }, 'New...'), sidePictures), list),
+    h('aside', { class: 'thing-side' }, h('div', { class: 'side-buttons' }, h('button', { type: 'button', onclick: newOne }, 'New...')), pickKind || h('span', { hidden: true }), h('div', { class: 'thing-find' }, whose.el, find, typePick), list),
     h('div', { class: 'thing-main' }, head, editor)));
   draw();
   /** A record another tab asked to open (see openOnTab), when it is of a kind this tab works on. */
@@ -1753,5 +1777,5 @@ export function thingsTab(host, kinds, blurb) {
     try { show(await api(`/c/${k}/${id}`)); draw(); lookup(find.value); } catch (err) { toast(err.message, true); }
   });
   take();
-  return { unsaved: () => changed, files: () => rec && { name: `${called()} ${rec.id}`, files: rec.state?.pack ? filesOfRecord(rec).map((f) => (f.what === 'Pictures' ? { ...f, game: f.game?.replace(/^voyage-assets\/(?!customs\/)/, 'voyage-assets/customs/') } : f.game?.startsWith('voyage-assets/') ? { ...f, from: 'Imported', game: f.game.replace(/^voyage-assets\/(?!customs\/)/, 'voyage-assets/customs/') } : f)) : filesOfRecord(rec) }, show() { lookup(find.value); take(); if (rec?.kind === 'npc' && board) { loadNpcQuests(); loadNpcSalon(); } if (own && rec && board) reloadMade().then(() => { if (rec && board) { showBoard(); side(); } }); } };
+  return { unsaved: () => changed, files: () => rec && { name: `${called()} ${rec.id}`, files: rec.state?.pack ? filesOfRecord(rec).map((f) => (f.what === 'Pictures' ? { ...f, game: f.game?.replace(/^voyage-assets\/(?:customs\/)?/, 'Voyage-Editor/data/packs/files/') } : f.game?.startsWith('voyage-assets/') ? { ...f, from: 'Imported', game: f.game.replace(/^voyage-assets\/(?:customs\/)?/, 'Voyage-Editor/data/packs/files/') } : f)) : filesOfRecord(rec) }, show() { lookup(find.value); take(); if (rec?.kind === 'npc' && board) { loadNpcQuests(); loadNpcSalon(); } if (own && rec && board) reloadMade().then(() => { if (rec && board) { showBoard(); side(); } }); } };
 }

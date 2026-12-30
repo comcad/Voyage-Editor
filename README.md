@@ -228,6 +228,10 @@ map-990000001-My_Island.zip
 
 **Packs.** On the **Import/Export** tab, **Make a pack** saves any mix of your things as one zip: pick a kind, tick what goes in, go on with the next kind, give it a name, and **Export pack...**. It can have up to 1,000 things and 300 MB. What you ticked stays ticked in your browser until you take it out. A pack is imported as any zip is.
 
+**The lists.** Every tab lists what there is with a small picture, and lets you pick **All**, **Game's**, **Mine** or **Imported**. The buttons over the editor are the same on every tab, in the same places: Pictures, Export zip, Download GIF, JSON, Save, Publish and More; one that has nothing to do there is greyed.
+
+**Chairs.** On the **Items** tab, **Chairs**: someone sits on the chair as in the game. Drag the chair, or use the arrow keys, until it is right; each of its parts can hang from the head or stand at the feet, and be in front of the character or behind.
+
 **Import** opens a pack or a zip and shows what is in it before anything is brought in:
 
 - **Numbers.** Each thing keeps its number if it is free. If you or the game have a different one there, you are asked at once what to do with each: give the new one another number (the next free one is filled in, or type your own), replace yours, or leave it out. Everything that names it, texts included, follows.
@@ -422,7 +426,7 @@ After **Publish** or **Unpublish**, restart Voyage-Server and Voyage-Client for 
 
 The editor only ever takes out files it wrote itself (`data/customs-written.json` lists them). A file you put in `customs` by hand stays, and the editor builds on it: a String file of yours gets the names put into it. The assets folder itself is never written to.
 
-**Brought in all at once.** `customs/_packs/<name>.json` says what came from another game's files in one go: the equips and pets whose files are in `customs` beside it, and the items and names it adds to files the game's share. The Items tab lists them under **Imported** (hairs and faces: the Player tab), and they can be changed, sold and put in zips as the game's own can; **Unpublish** gives one back as it came. Voyage-Client lists such a file to players only once it changed after that, so a pack of thousands costs nothing at every map change.
+**Brought in all at once.** What comes from another game's files in one go is kept in the editor, in `data/packs/`: `<name>.json` says what came, `files/` has it, laid out as the assets are. Players and the game server have none of it until you publish it. The lists show it under **Imported**, and each thing opens, changes, sells and goes in a zip like one of yours: **Publish** puts it in `customs` as it came or as you changed it, with its pictures, **Unpublish** takes it out again, and **More**, **Put it back as imported** throws your changes away. Hair and faces open under their own number, with every colour that came.
 
 > [!CAUTION]
 > The sign-in is a password over plain HTTP. Keep the port off the internet (or behind HTTPS), and without a password reach it through an SSH tunnel: `ssh -L 3011:127.0.0.1:3011 you@server`, then open `http://localhost:3011`.
@@ -506,7 +510,7 @@ Voyage-Editor/
 ├── server.js             # Express server: sign-in, the page, the assets to draw with, the editor's routes
 ├── store.mjs             # drafts and what is published (data/), and writing the customs folder from them
 ├── shop.mjs              # the Cash Shop's part of it
-├── packs.mjs             # a great many things brought in at once from another game's files (customs/_packs)
+├── packs.mjs             # a great many things brought in at once from another game's files (data/packs)
 ├── build.mjs             # bundles src/editor → public/Editor.js (esbuild)
 ├── configmgr.mjs         # reads conf/*.conf (TOML)
 ├── editorconfigs.mjs     # server.js's settings

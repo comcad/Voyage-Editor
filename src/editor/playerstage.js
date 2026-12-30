@@ -10,11 +10,11 @@ import { CharacterLook, drawParts, setCharSprites, lookCanvases } from '../chara
 import { shared, putLive } from './preview.js';
 import { gifWriter } from './gif.js';
 import { withChanged } from './emotes.js';
-import { EMOTES, EYE_COLOURS, FACE_FIRST, GAME_SKINS, HAIR_COLOURS, cleanStyle, eachPicture, isOwn, makeStyle, numbered, paintPixels, sourcesOf, styleOf } from './player.js';
+import { EMOTES, EYE_COLOURS, FACE_FIRST, GAME_SKINS, HAIR_COLOURS, cleanStyle, eachPicture, isOwn, makeStyle, numbered, paintPixels, sourcesOf, styleFile, styleOf } from './player.js';
 
 const raw = new Map(), pixels = new Map(), cut = new Map();   // (cut: pictures coloured here, by what they are of and the recipe)
 /** A file of Character as the server has it, not made ready for drawing. */
-const rawFile = (rel) => { if (!raw.has(rel)) raw.set(rel, fetch(`/assets/${rel}.json`).then((r) => (r.ok ? r.json() : null), () => { raw.delete(rel); return null; })); return raw.get(rel); };
+const rawFile = (rel) => { if (!raw.has(rel)) raw.set(rel, fetch(`/assets/${rel}.json?base=1`).then((r) => (r.ok ? r.json() : null), () => { raw.delete(rel); return null; })); return raw.get(rel); };
 const canvasOf = (w, hh) => Object.assign(document.createElement('canvas'), { width: Math.max(1, w), height: Math.max(1, hh) });
 const wzOf = (canvas) => (canvas.startsWith('_custom/items/') || canvas.startsWith('Cash/') ? 'Item' : 'Character');
 /** A picture of Character (or of an item) in a canvas of its own (null when it isn't there): not to be painted on, it is shared. */
@@ -89,18 +89,20 @@ export async function gameShades(k) {
   const l = await shades, first = k === 'expr' ? 'face' : k;
   return [...l.filter((s) => s.of === first), ...l.filter((s) => s.of !== first)];
 }
-const known = new Map();
+const known = new Map(), put = new Set();   // (put: imported ones there is something of yours of, which are drawn as those)
+/** Imported ones you changed: they are drawn as they are in the editor. */
+export const changedStyles = (k, ids) => { for (const id of ids) put.add(`${k}${id}`); };
 /** Makes sure one of yours can be drawn: from its draft, or what is published. (The game's need nothing.) */
 export async function readyStyle(k, n) {
   const { id } = styleOf(k, n);
-  if (!isOwn(k, id)) return true;
+  if (!isOwn(k, id) && !put.has(`${k}${id}`)) return true;
   if (!known.has(`${k}${id}`)) known.set(`${k}${id}`, api(`/c/${k}/${id}`).then((r) => putStyle(k, id, r.tree)).then(() => true, () => { known.delete(`${k}${id}`); return false; }));
   return known.get(`${k}${id}`);
 }
 /** One of yours was saved, or thrown away: it is asked for again. */
 export const forgetStyle = (k, id) => known.delete(`${k}${id}`);
 /** One of yours is put from the editor from now on. */
-export const keepStyle = (k, id) => known.set(`${k}${id}`, Promise.resolve(true));
+export const keepStyle = (k, id) => { put.add(`${k}${id}`); known.set(`${k}${id}`, Promise.resolve(true)); };
 
 export const HATS = [[0, 'No hat'], [1002001, 'A cap'], [1002019, 'A headband'], [1002005, 'A helmet']];
 /** What the character wears and is, kept while the page is open. */
@@ -126,20 +128,38 @@ export async function lookOf(who) {
 /** The pictures of a frame of a face, or of all its frames. */
 const facePics = (n) => (!n || typeof n !== 'object' || Array.isArray(n) ? [] : typeof n._canvas === 'string' ? [n] : Object.values(n).flatMap(facePics));
 /** Draws a head (or all of a character, `whole`) in a small canvas; `who`: what differs from a plain one. */
-export async function drawHead(canvas, who, { whole = false, expr = null, action = 'stand1' } = {}) {
-  const look = await lookOf({ skin: 0, face: 20000, hair: 30030, gender: 0, hat: 0, clothes: model.clothes, ...who }).catch(() => null), { assets } = shared();
-  if (!look) return;
-  if (expr) await assets.preload(facePics((look.face?.[expr.name] || expr.node)?.[expr.frame]));   // (without them it is drawn with the plain face)
-  const parts = look.compose(action, 0, expr);
-  await assets.preload(parts.map((p) => p.node));
-  const now = look.compose(action, 0, expr), g = canvas.getContext('2d'), k = canvas.width / (whole ? 90 : 58);
-  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); g.imageSmoothingEnabled = false; g.scale(k, k);
-  drawParts(g, assets, now, whole ? 45 : 29, whole ? 82 : (now.brow ? 32 - now.brow[1] : 70), false, 1, false);
+export async function drawHead(canvas, who, { whole = false, expr = null, action = 'stand1', pri = 0 } = {}) {
+  const full = { skin: 0, face: 20000, hair: 30030, gender: 0, hat: 0, clothes: model.clothes, ...who }, { assets } = shared(), files = ['hair', 'face'].map((k) => [k, styleFile(k, full[k]).replace(/\.json$/, '')]);
+  // (what didn't come in, the server restarting or the line dropped, is asked for again: nobody is drawn without their hair)
+  for (let tries = 0; tries < 5; tries++) {
+    if (tries) await new Promise((r) => { setTimeout(r, 600 * tries); });
+    const look = await lookOf(full).catch(() => null), lacks = files.filter(([k]) => !look?.[k]);
+    if (!look || lacks.length) { for (const [, f] of lacks) assets.forget(f); if (tries < 4) continue; if (!look) return; }
+    if (expr) await assets.preload(facePics((look.face?.[expr.name] || expr.node)?.[expr.frame]), null, pri);   // (without them it is drawn with the plain face)
+    await assets.preload(look.compose(action, 0, expr).map((p) => p.node), null, pri);
+    const now = look.compose(action, 0, expr);
+    const left = now.filter((p) => !assets.ready(p.node));
+    if (tries < 4 && left.length) { for (const { node } of left) for (const n of [node, node._sheet]) if (n && assets.imgCache.get(n._canvas)?.err) assets.imgCache.delete(n._canvas); continue; }
+    const g = canvas.getContext('2d'), k = canvas.width / (whole ? 90 : 58);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); g.imageSmoothingEnabled = false; g.scale(k, k);
+    drawParts(g, assets, now, whole ? 45 : 29, whole ? 82 : (now.brow ? 32 - now.brow[1] : 70), false, 1, false);
+    return;
+  }
+}
+/** The small pictures waiting to be drawn, a few at a time: one that has left the screen again waits for its next turn on it. */
+const waiting = new Set();
+let drawing = 0;
+function nextThumb() {
+  while (drawing < 6 && waiting.size) {
+    const run = [...waiting].pop(); waiting.delete(run);   // (the last to come into view first)
+    drawing++; run().finally(() => { drawing--; nextThumb(); });
+  }
 }
 /** A small picture of a style, drawn when it comes into view. */
 export function styleThumb(k, n, size = 58, gender = -1) {
   const c = h('canvas', { class: 'pl-thumb', width: size, height: size, 'aria-hidden': 'true' });
-  const seen = new IntersectionObserver((l) => { if (l.some((e) => e.isIntersecting)) { seen.disconnect(); drawHead(c, { ...(gender === 1 ? { gender: 1, face: 21000, hair: 31000 } : {}), [k]: n, ...(k === 'skin' ? { hair: 30080 } : {}) }); } });
+  const run = () => { seen.disconnect(); return drawHead(c, { ...(gender === 1 ? { gender: 1, face: 21000, hair: 31000 } : {}), [k]: n, ...(k === 'skin' ? { hair: 30080 } : {}) }, { pri: 1 }).catch(() => {}); };
+  const seen = new IntersectionObserver((l) => { if (l[l.length - 1].isIntersecting) { waiting.add(run); nextThumb(); } else waiting.delete(run); });
   seen.observe(c);
   return c;
 }
@@ -156,6 +176,7 @@ export function playerStage(o) {
   const { assets } = shared();
   setCharSprites(false);
   let look = null, ghost = null, who = { ...model }, seq = 0, action = 'stand1', frame = 0, back = false, t = 0, last = 0, right = false, running = true, sheet = false, zoom = o.zoom || 4, alive = true;
+  let drawnAt = '';   // (the size of the stage when it was last drawn)
   let expr = '', ef = 0, et = 0, sel = null, hover = null, drag = null, onion = null, single = null;
   const cv = h('canvas', { class: 'studio-canvas', tabindex: 0, 'aria-label': 'The character: click a part to pick it, drag it to move it, the arrow keys to nudge it' }), ctx = cv.getContext('2d');
   const probe = canvasOf(1, 1).getContext('2d', { willReadFrequently: true }), holder = h('div', { class: 'studio-holder pl-holder' }, cv), hint = h('div', { class: 'studio-hint' });
@@ -164,7 +185,7 @@ export function playerStage(o) {
   const play = btn('Pause', 'Stop or go on', () => { running = !running; play.textContent = running ? 'Pause' : 'Play'; }), turn = btn('Turn', 'Face the other way', () => { right = !right; }), step = btn('Next frame', 'The next frame', () => { if (!look) return; running = false; play.textContent = 'Play'; advance(); if (expr) advanceFace(); });
   const all = btn('All poses', 'Every pose at once', () => { sheet = !sheet; all.classList.toggle('on', sheet); all.setAttribute('aria-pressed', sheet); ready(); }), gif = btn('Download GIF', 'Save it as a GIF, as it is shown here', saveGif), zoomSays = h('span', { class: 'muted' });
   const hat = h('select', { 'aria-label': 'Hat', onchange: () => { model.hat = Number(hat.value); o.changed(); } });
-  const bar = h('div', { class: 'studio-bar' }, pose, face, hat, play, step, turn, all, h('span', { class: 'spacer' }), btn('−', 'Smaller', () => size(-1)), zoomSays, btn('+', 'Larger', () => size(1)), gif);
+  const bar = h('div', { class: 'studio-bar' }, pose, face, hat, play, step, turn, all, h('span', { class: 'spacer' }), btn('−', 'Smaller', () => size(-1)), zoomSays, btn('+', 'Larger', () => size(1)));
   const el = h('div', { class: 'studio-stage' }, bar, holder, hint);
   new ResizeObserver(() => { cv.width = Math.max(50, holder.clientWidth); cv.height = Math.max(50, holder.clientHeight); }).observe(holder);
   function size(by) { zoom = ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(zoom) + by))]; zoomSays.textContent = `${zoom}×`; }
@@ -195,6 +216,9 @@ export function playerStage(o) {
   const whole = (parts) => { let ok = true; for (const p of parts) if (!assets.ready(p.node) && !assets.imgCache.get(p.node._canvas)?.err) ok = false; return ok; };
   function draw(g = ctx, w = cv.width, hh = cv.height, plain = false) {
     if (g === ctx && look?.loaded && !faceIn()) return;
+    // (until all of the next one is in, the one before stays: cleared first, it would flash)
+    if (g === ctx && !sheet && (!look?.loaded || !whole(partsNow())) && drawnAt === `${w} ${hh}`) return;
+    if (g === ctx) drawnAt = `${w} ${hh}`;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, hh); g.imageSmoothingEnabled = false;
     if (!look?.loaded) return;
     if (sheet) {
@@ -304,7 +328,7 @@ export function playerStage(o) {
     gif.disabled = false; gif.textContent = 'Download GIF';
   }
   return {
-    el, setPose, setExpr,
+    el, setPose, setExpr, gif,
     /** Shows this one: { skin, face, hair }, in the clothes of the model. */
     async show(next) {
       const mine = ++seq;

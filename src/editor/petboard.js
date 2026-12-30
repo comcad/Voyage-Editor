@@ -12,7 +12,7 @@ import { shared } from './preview.js';
 import { standing } from './skillview.js';
 import { FIRST_MOVES, MOVES, boxed, iconsOf, movesOf } from './petmake.js';
 import { petArt } from './pettry.js';
-import { clothesPanel, petGif, sellPanel } from './petextras.js';
+import { clothesPanel, sellPanel } from './petextras.js';
 import { artDialog } from './petartdialog.js';
 import { PET_MIN,
   PET_POSES, PET_FROM, PET_EVENTS, PET_MONOLOG, PET_OWN, PET_MAX, EVOLVE_LEVEL, EVOLVE_MOST, evolving, setEvolving, addCommand, commandWords, fillIn, giveManners, hasFrames, numbered,
@@ -290,7 +290,7 @@ export function petSpec(c) {
   // ---------------------------------------------------------------- the pet itself
   function petPanel() {
     const { stop, note } = petProblems(rec), lacks = petLacks(t, true);
-    return [h('h3', null, 'Pet'), c.preview?.el, h('div', { class: 'side-buttons' }, h('button', { type: 'button', class: 'primary', onclick: c.tryIt }, 'Try it...'), c.animateButton(null, 'Animate it'), h('button', { type: 'button', onclick: () => petGif(c) }, 'Download GIF')),
+    return [h('h3', null, 'Pet'), c.preview?.el, h('div', { class: 'side-buttons' }, h('button', { type: 'button', class: 'primary', onclick: c.tryIt }, 'Try it...'), c.animateButton(null, 'Animate it')),
       c.wordsPanel(), rec.state?.assets ? null : h('div', null, h('button', { type: 'button', class: 'link', onclick: c.changeNumber }, 'Change number...')),
       rec.state?.assets ? h('div', { class: 'side-buttons' }, h('button', { type: 'button', onclick: c.copyIt }, 'Copy into a pet of my own...')) : sellPanel(c),
       h('h4', null, 'What is still missing'),

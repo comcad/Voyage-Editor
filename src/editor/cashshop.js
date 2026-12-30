@@ -6,6 +6,8 @@
  * shows first what will change. What an entry is, and what publishing writes, is in shop.js; the shop as the game shows
  * it is drawn by shopview.js; the windows it opens are in shopdialogs.js.
  */
+import { topBar } from './topbar.js';
+import { noneWords, whosePick } from './whose.js';
 import { draftsDialog } from './shopdrafts.js';
 import { h, fill, toast, settled, openOnTab, askedToOpen } from './ui.js';
 import { api } from './api.js';
@@ -22,7 +24,7 @@ import {
 
 const SHOW = 240;   // (cards shown at once, before "Show more")
 const DAYS = [[1, '1 day'], [7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days'], [180, '180 days'], [365, '1 year'], [-1, 'Never runs out']];
-const VIEWS = [['on', 'On sale'], ['off', 'Not on sale'], ['all', 'Everything'], ['mine', 'Changed'], ['look', 'To look at']];
+const VIEWS = [['on', 'On sale'], ['off', 'Not on sale'], ['all', 'Everything'], ['look', 'To look at']];
 export const FIELD = { ItemId: 'Item', Count: 'How many', Price: 'Price', Period: 'Lasts', Priority: 'Priority', Gender: 'For', OnSale: 'On sale', Class: 'Mark', Category: 'Tab', Order: 'Place', Name: 'Name', Package: 'Contents', Removed: 'In the list' };
 const num = (n) => Number(n).toLocaleString('en-US');
 export const priceWords = (sn, t) => `${num(t.Price)} ${isMeso(sn) ? 'mesos' : 'NX'}`;
@@ -43,7 +45,7 @@ export function shopModel() {
   m.load = async () => {
     const d = await api('/shop');
     m.tabs = d.tabs.filter((t) => t.cat !== MESO); m.names = d.names; m.own = d.own; m.file = d.file;
-    m.items = new Map(d.items.map(([sn, game, draft, live]) => [sn, { sn, game, draft, live, now: draft || live || game }]));
+    m.items = new Map(d.items.map(([sn, game, draft, live, came]) => [sn, { sn, game, draft, live, came: !!came, now: draft || live || game }]));
     m.ready = true; m.count();
   };
   /** Which are twice on a tab, counted again after each change. */
@@ -154,17 +156,17 @@ export function differences(m, sn, a, b) {
 
 export function cashShopTab(host) {
   const m = shopModel();
-  let view = 'on', tab = { cat: 1, sub: 0 }, q = '', most = SHOW, shown = [], last = null, game = null, shownGame = false;
+  let view = 'on', from4 = 'all', tab = { cat: 1, sub: 0 }, q = '', most = SHOW, shown = [], last = null, game = null, shownGame = false;
   const picked = new Set();
-  const side = h('aside', { class: 'thing-side cs-side' }), head = h('div', { class: 'cs-head' }), grid = h('div', { class: 'cs-grid', role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': 'What is for sale' }), stage = h('div', { class: 'cs-main' }, head, grid), inspect = h('aside', { class: 'cs-inspect' });
-  fill(host, h('div', { class: 'things' }, side, stage, inspect));
+  const side = h('aside', { class: 'thing-side cs-side' }), head = h('div', { class: 'cs-head' }), grid = h('div', { class: 'cs-grid', role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': 'What is for sale' }), inspect = h('aside', { class: 'cs-inspect' }), stage = h('div', { class: 'cs-main' }, head, h('div', { class: 'cs-body' }, grid, inspect));
+  fill(host, h('div', { class: 'things' }, side, stage));
 
   // ---------------------------------------------------------------- what is listed
   const inView = (e) => {
-    if (e.now.Removed && view !== 'mine') return false;
+    const own = !!(e.draft || e.live);
+    if (from4 === 'mine' ? !own || e.came : from4 === 'pack' ? !e.came : e.now.Removed || (from4 === 'game' && own)) return false;
     if (view === 'on') return !!e.now.OnSale;
     if (view === 'off') return !e.now.OnSale;
-    if (view === 'mine') return !!(e.draft || e.live);
     if (view === 'look') return (e.now.OnSale || e.draft || e.live) && m.problems(e.sn).length > 0;
     return true;
   };
@@ -180,12 +182,13 @@ export function cashShopTab(host) {
 
   // ---------------------------------------------------------------- the side: finding, and the shop's tabs
   const find = h('input', { type: 'search', placeholder: 'Search the whole shop: name or number', 'aria-label': 'Search the shop', oninput: settled((e) => { q = e.target.value; most = SHOW; draw(); }, 160) });
-  const pickView = h('select', { 'aria-label': 'Which to show', onchange: (e) => { view = e.target.value; most = SHOW; if (view === 'mine' || view === 'look') tab = null; else tab ??= { cat: 1, sub: 0 }; draw(); } });
+  const pickView = h('select', { 'aria-label': 'Which to show', onchange: (e) => { view = e.target.value; most = SHOW; if (view === 'look') tab = null; else tab ??= { cat: 1, sub: 0 }; draw(); } });
+  const pickWhose = whosePick((v) => { from4 = v; most = SHOW; if (v === 'mine' || v === 'pack') { view = 'all'; tab = null; } draw(); });
   const tree = h('div', { class: 'cs-tabs' });
-  fill(side, find, pickView, h('div', { class: 'cs-adds' }, h('button', { type: 'button', class: 'primary', onclick: () => add() }, 'Add an item...'), h('button', { type: 'button', onclick: () => addPackage() }, 'New package...'), h('button', { type: 'button', title: 'Whole shops kept side by side: imported ones and your own. Publish the one you want', onclick: () => openDrafts() }, 'Drafts of the shop...')), tree);
+  fill(side, h('div', { class: 'cs-adds' }, h('button', { type: 'button', class: 'primary', onclick: () => add() }, 'Add an item...'), h('button', { type: 'button', onclick: () => addPackage() }, 'New package...'), h('button', { type: 'button', title: 'Whole shops kept side by side: imported ones and your own. Publish the one you want', onclick: () => openDrafts() }, 'Drafts of the shop...')), pickWhose.el, find, pickView, tree);
 
   function drawSide() {
-    const counts = new Map(), n = { on: 0, off: 0, all: 0, mine: 0, look: 0 }, was = view;
+    const counts = new Map(), n = { on: 0, off: 0, all: 0, look: 0 }, was = view;
     for (const e of m.items.values()) for (const [v] of VIEWS) { view = v; if (inView(e)) n[v]++; }
     view = was;
     for (const e of m.items.values()) if (inView(e)) { const [c, s] = placeOf(e.sn, e.now); for (const k of [`${c}`, `${c}:${s}`]) counts.set(k, (counts.get(k) || 0) + 1); }
@@ -209,30 +212,15 @@ export function cashShopTab(host) {
   function drawHead() {
     const changes = m.changed(), step = m.done[m.done.length - 1], back = m.undone[m.undone.length - 1];
     const title = q ? `“${q}”` : !tab ? VIEWS.find(([v]) => v === view)[1] : tab.cat === MESO ? 'For mesos' : tab.sub === null ? TABS[tab.cat] : m.tabName(tab.cat, tab.sub);
-    fill(head,
-      h('h2', null, title), h('span', { class: 'muted' }, `${num(shown.length)} ${shown.length === 1 ? 'entry' : 'entries'}`), h('span', { class: 'spacer' }),
-      h('button', { type: 'button', disabled: !step, title: step ? `Undo: ${step.words}` : 'Nothing to undo', onclick: m.undo }, 'Undo'),
-      h('button', { type: 'button', disabled: !back, title: back ? `Redo: ${back.words}` : 'Nothing to redo', onclick: m.redo }, 'Redo'),
-      h('button', { type: 'button', 'aria-pressed': shownGame, class: shownGame ? 'on' : null, disabled: !tab || tab.cat === MESO, title: 'The shop as players will see it, with your changes in it', onclick: () => { shownGame = !shownGame; draw(); } }, shownGame ? 'Back to the list' : 'As in the game'),
-      menu(),
-      h('button', { type: 'button', class: 'primary', disabled: !changes.length, onclick: () => publish() }, changes.length ? `Publish ${num(changes.length)} change${changes.length === 1 ? '' : 's'}...` : 'Everything is published'));
-  }
-  function menu() {
-    const drop = h('div', { class: 'menu-list cs-menu', hidden: true }), away = (e) => { if (!wrap.contains(e.target)) shut(); }, shut = () => { drop.hidden = true; removeEventListener('pointerdown', away, true); };
-    const item = (name, fn, off = false) => h('button', { type: 'button', disabled: off, onclick: () => { shut(); fn(); } }, name);
-    const wrap = h('div', { class: 'menu', onkeydown: (e) => { if (e.key === 'Escape') shut(); } }, h('button', { type: 'button', 'aria-haspopup': 'true', onclick: () => {
-      if (!drop.hidden) { shut(); return; }
-      const all = [...m.items.values()], mine = all.filter((e) => e.draft || e.live), drafts = m.changed();
-      fill(drop, item('Select everything listed', () => { for (const e of shown) picked.add(e.sn); drawPicked(); }, !shown.length),
-        item(`Export my changes (${num(mine.length)})...`, () => exportThem(mine.map((e) => e.sn)), !mine.length),
-        item('Drafts of the shop...', () => openDrafts()),
-        item('Import a zip...', () => { location.hash = '#import'; }),
-        item('JSON of my changes...', () => jsonOfAll()),
-        item(`Throw away the changes not published (${num(drafts.length)})`, () => discard(drafts), !drafts.length),
-        item('Back to the game’s own shop...', () => backToGame(mine), !mine.length));
-      drop.hidden = false; addEventListener('pointerdown', away, true);
-    } }, 'More'), drop);
-    return wrap;
+    const all = [...m.items.values()], mine = all.filter((e) => e.draft || e.live), some = [...picked].filter((sn) => m.items.has(sn));
+    topBar(head, { name: title, undo: { can: !!step, run: m.undo, title: step ? `Undo: ${step.words}` : 'Nothing to undo' }, redo: { can: !!back, run: m.redo, title: back ? `Redo: ${back.words}` : 'Nothing to redo' },
+      about: [h('div', { class: 'segmented', role: 'group', 'aria-label': 'What to show' }, [[false, 'List', 'What is for sale, to change it'], [true, 'As in the game', 'The shop as players will see it, with your changes in it']].map(([v, n, t]) => h('button', { type: 'button', title: t, class: v === shownGame ? 'on' : null, 'aria-pressed': v === shownGame, disabled: v && (!tab || tab.cat === MESO), onclick: () => { if (v !== shownGame) { shownGame = v; draw(); } } }, n))),
+        h('span', { class: `chip${changes.length ? ' warn' : ''}` }, changes.length ? `${num(changes.length)} change${changes.length === 1 ? '' : 's'} to publish` : 'Everything is published'), h('span', { class: 'muted' }, `${num(shown.length)} ${shown.length === 1 ? 'entry' : 'entries'}`)],
+      exportZip: some.length || mine.length ? () => exportThem(some.length ? some : mine.map((e) => e.sn)) : null, json: () => jsonOfAll(), publish: changes.length ? () => publish() : null,
+      titles: { exportZip: some.length ? 'Save what is selected as a zip to keep or pass on' : 'Save all your changes to the shop as a zip to keep or pass on', json: 'Your changes to the shop, as JSON' },
+      why: { pictures: 'What is sold has its pictures on its own tab', gif: 'Nothing here moves', save: 'Every change here is saved by itself', publish: 'Everything is published', exportZip: 'You have changed nothing yet' },
+      more: () => { const drafts = m.changed(); return [['Select everything listed', () => { for (const e of shown) picked.add(e.sn); drawPicked(); }, !shown.length], [`Export my changes (${num(mine.length)})...`, () => exportThem(mine.map((e) => e.sn)), !mine.length], ['Drafts of the shop...', () => openDrafts()], ['Import a zip...', () => { location.hash = '#import'; }],
+        [`Throw away the changes not published (${num(drafts.length)})`, () => discard(drafts), !drafts.length], ['Back to the game’s own shop...', () => backToGame(mine), !mine.length]]; } });
   }
 
   // ---------------------------------------------------------------- the list
@@ -298,7 +286,7 @@ export function cashShopTab(host) {
     }
     grid.className = 'cs-grid';
     if (!shown.length) {
-      fill(grid, h('div', { class: 'thing-empty' }, h('p', null, q ? 'Nothing in the shop by that name or number.' : view === 'mine' ? 'You have changed nothing yet.' : view === 'look' ? 'There is nothing to look at: all is well.' : 'There is nothing here.'),
+      fill(grid, h('div', { class: 'thing-empty' }, h('p', null, q ? 'Nothing in the shop by that name or number.' : from4 !== 'all' ? noneWords(from4) || 'You have changed nothing here yet.' : view === 'look' ? 'There is nothing to look at: all is well.' : 'There is nothing here.'),
         q || view === 'on' ? h('p', null, h('button', { type: 'button', onclick: () => add(q) }, q ? 'Look for it among all items...' : 'Put something here...')) : null,
         q && view === 'on' ? h('p', null, h('button', { type: 'button', class: 'link', onclick: () => { view = 'all'; draw(); } }, 'Search what isn’t on sale too')) : null));
       return;
@@ -371,7 +359,7 @@ export function cashShopTab(host) {
     const e = m.items.get(sn);
     if (!e) return;
     const [cat, sub] = placeOf(sn, e.now);
-    if (!keep) { q = find.value = ''; tab = { cat, sub: cat === MESO ? null : sub }; if (!e.now.OnSale && view === 'on') view = 'all'; if (view === 'off' && e.now.OnSale) view = 'on'; if (view === 'look') view = 'all'; if (view === 'mine' && !e.draft && !e.live) view = 'all'; shownGame = false; }
+    if (!keep) { q = find.value = ''; tab = { cat, sub: cat === MESO ? null : sub }; if (!e.now.OnSale && view === 'on') view = 'all'; if (view === 'off' && e.now.OnSale) view = 'on'; if (view === 'look') view = 'all'; if (from4 !== 'all' && from4 !== (e.came ? 'pack' : e.draft || e.live ? 'mine' : 'game')) from4 = pickWhose.set('all'); shownGame = false; }
     picked.clear(); picked.add(sn); last = sn; draw();
     const el = grid.querySelector(`[data-sn="${sn}"]`);
     if (el) el.scrollIntoView({ block: 'center' }); else if (shown.findIndex((x) => x.sn === sn) >= most) { most = shown.length; drawGrid(); grid.querySelector(`[data-sn="${sn}"]`)?.scrollIntoView({ block: 'center' }); }
@@ -500,7 +488,7 @@ export function cashShopTab(host) {
       const map = new Map(got);
       for (const e of m.items.values()) if ((e.draft || e.live) && !map.has(e.sn)) map.set(e.sn, e.game || { ...e.now, Removed: 1 });
       if (!m.change(map, `the draft ${name} put on the page`)) { toast('The shop on the page is just like it already.'); return false; }
-      view = 'mine'; tab = null; q = find.value = ''; picked.clear(); draw();
+      from4 = pickWhose.set('mine'); view = 'all'; tab = null; q = find.value = ''; picked.clear(); draw();
       toast(`${name} is on the page now. Undo takes it back.`);
       return true;
     };

@@ -69,7 +69,7 @@ export function skillPreview(picOf) {
   const play = h('button', { type: 'button', onclick: () => { running = !running; play.textContent = running ? 'Pause' : 'Play'; } }, 'Pause');
   const slow = h('input', { type: 'checkbox' }), box = h('input', { type: 'checkbox', onchange: (e) => { reach = e.target.checked; } });
   const gif = h('button', { type: 'button', title: 'Save it as a GIF, as it is shown here: slowly and with its reach when those are ticked', onclick: () => saveGif() }, 'Download GIF');
-  const el = h('div', { class: 'worn' }, cv, h('div', { class: 'worn-controls' }, play, h('label', { class: 'check' }, slow, 'Slowly'), h('label', { class: 'check' }, box, 'Show its reach'), gif));
+  const el = h('div', { class: 'worn' }, cv, h('div', { class: 'worn-controls' }, play, h('label', { class: 'check' }, slow, 'Slowly'), h('label', { class: 'check' }, box, 'Show its reach')));
   const images = new Map();
   const img = (node) => {
     const url = picOf(node);
@@ -156,7 +156,7 @@ export function skillPreview(picOf) {
   };
   requestAnimationFrame(loop);
   return {
-    el, stop() { alive = false; },
+    el, gif, stop() { alive = false; },
     show(next) {
       rec = next;
       const own = rec.tree.own || {}, kind = Number(String(own.weapon || '').split(',')[0]) || (own.type === 'magic' ? 38 : own.type === 'shot' && !own.noAmmo && !own.uses ? 45 : own.type === 'attack' ? 30 : 0), id = HELD[kind] || 0;

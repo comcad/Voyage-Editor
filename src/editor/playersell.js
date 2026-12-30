@@ -3,6 +3,7 @@
  * yours, each beside what it does already), coupons (items that give one, sold in the Cash Shop), and new expressions
  * (items every face can use). playertab.js has the page; this is what it shows for these three.
  */
+import { isWhose, noneWords } from './whose.js';
 import { h, fill, toast, dialog, settled, restartNotice, openOnTab, savedElsewhere } from './ui.js';
 import { api, sendPicture } from './api.js';
 import { pngOf, shrink } from './picedit.js';
@@ -70,24 +71,27 @@ export function playerSell(x) {
 
   // ---------------------------------------------------------------- the list
   function rows(k, q) {
-    const own = x.own(), hit = (r) => !q || String(r.id).startsWith(q) || String(r.name || '').toLowerCase().includes(q.toLowerCase()), now = rec();
+    const own = x.own(), whose = x.showGame(), hit = (r) => !q || String(r.id).startsWith(q) || String(r.name || '').toLowerCase().includes(q.toLowerCase()), now = rec();
     const chip = (r) => (r.live ? h('span', { class: `chip${r.waits ? ' warn' : ' on'}` }, r.waits ? 'changed' : 'published') : r.draft ? h('span', { class: 'chip' }, 'draft') : null);
     const line = (r, pic, sub) => btn([pic, h('span', null, h('strong', null, r.name || r.id), h('small', { class: 'muted' }, sub)), chip(r)], () => x.open(k === 'salon' ? 'salon' : 'item', r.id), { class: now && now.id === r.id && sectionOf(now) === k ? 'on' : null });
     if (k === 'salon') {
-      const mine = own.salons.filter(hit), l = mine.map((r) => line(r, h('span', { class: 'pl-face' }, '✂'), `${r.id} · ${r.closed ? 'closed' : `${r.styles} offered`}`));
-      return [btn('Pick an NPC...', async () => { const r = await pickNpc('Which NPC offers your styles?'); if (r) openSalon(r); }, { class: 'pl-wide' }), l.length ? l : h('p', { class: 'empty' }, q ? 'Nothing by that number or name.' : 'No NPC offers your styles yet. Pick one: it goes on doing what it did, and offers yours beside it.')];
+      const mine = own.salons.filter((r) => isWhose(r, whose) && hit(r)), l = mine.map((r) => line(r, h('span', { class: 'pl-face' }, '✂'), `${r.id} · ${r.closed ? 'closed' : `${r.styles} offered`}`));
+      return [btn('Pick an NPC...', async () => { const r = await pickNpc('Which NPC offers your styles?'); if (r) openSalon(r); }, { class: 'pl-wide' }), l.length ? l : h('p', { class: 'empty' }, noneWords(whose, q) || 'No NPC offers your styles yet. Pick one: it goes on doing what it did, and offers yours beside it.')];
     }
     if (k === 'expr') {
       const face = (e) => { const c = h('canvas', { class: 'pl-thumb', width: 58, height: 58, 'aria-hidden': 'true' }); drawHead(c, { face: gameFace(), hair: model.hair }, { expr: { name: e.key, frame: e.key === 'blink' ? 1 : 0 } }); return c; };
       const row = (e, c) => btn([face(e), h('span', null, h('strong', null, c?.name || e.name), h('small', { class: 'muted' }, `${e.how}${c?.who ? ` · ${WHO_SHOWS[c.who][1]}` : ''}`)), c ? chip(c) : null], () => x.openExpression(e), { class: x.gameEmote() === e.key ? 'on' : null });
       const all = GAME_EMOTES.map((e) => [e, own.changed.find((c) => c.key === e.key)]).filter(([e, c]) => hit({ id: e.id, name: `${c?.name || ''} ${e.name}` }));
-      if (x.showGame()) return all.map(([e, c]) => row(e, c));
-      const mine = own.expressions.filter(hit).map((r) => line(r, icon(r.icon), String(r.id))), changed = all.filter(([, c]) => c).map(([e, c]) => row(e, c));
-      return mine.length || changed.length ? [mine, changed.length ? h('p', { class: 'muted pl-sub' }, 'The game’s, changed') : null, changed] : h('p', { class: 'empty' }, q ? 'Nothing by that number or name.' : 'An expression is an item: whoever has it can put it on a key and make that face. Make one with New..., or change one of the game’s: they are under The game’s.');
+      if (whose === 'game') return all.map(([e, c]) => row(e, c));
+      const mine = own.expressions.filter((r) => isWhose(r, whose) && hit(r)).map((r) => line(r, icon(r.icon), String(r.id)));
+      if (whose === 'pack') return mine.length ? mine : h('p', { class: 'empty' }, noneWords(whose, q));
+      if (whose !== 'mine') return [mine, all.map(([e, c]) => row(e, c))];
+      const changed = all.filter(([, c]) => c).map(([e, c]) => row(e, c));
+      return mine.length || changed.length ? [mine, changed.length ? h('p', { class: 'muted pl-sub' }, 'The game’s, changed') : null, changed] : h('p', { class: 'empty' }, q ? 'Nothing by that number or name.' : 'An expression is an item: whoever has it can put it on a key and make that face. Make one with New..., or change one of the game’s: they are under Game’s.');
     }
-    if (k === 'hits') return hits.rows(q, x.showGame(), line, chip);
-    const l = own[k === 'coupon' ? 'coupons' : 'expressions'].filter(hit).map((r) => line(r, icon(r.icon), String(r.id)));
-    return l.length ? l : h('p', { class: 'empty' }, q ? 'Nothing by that number or name.' : k === 'coupon' ? 'A coupon is an item that gives a style. Sell it in the Cash Shop. Make one with New...' : 'An expression is an item: whoever has it can put it on a key and make that face. Make one with New...');
+    if (k === 'hits') return hits.rows(q, whose, line, chip);
+    const l = own.coupons.filter((r) => isWhose(r, whose) && hit(r)).map((r) => line(r, icon(r.icon), String(r.id)));
+    return l.length ? l : h('p', { class: 'empty' }, noneWords(whose, q) || 'A coupon is an item that gives a style. Sell it in the Cash Shop. Make one with New...');
   }
   /** An NPC's salon, asked for from another tab: begun when it has none. */
   async function openFor(id) {

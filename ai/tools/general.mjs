@@ -393,9 +393,10 @@ export default [
     input: obj({ kind: one(THINGS), id: str('Its number, or its name'), how: one(['unpublish', 'discard', 'delete']) }, ['kind', 'id', 'how']),
     async run({ kind, id, how }, a) {
       const n = await idOf(kind, id, a), s = await stateOf(kind, n), rec = await open(kind, n), name = called(kind, n, nameOf(kind, rec));
-      if (!s.draft && !s.live) wrong(`${name} is the game’s own, with nothing changed.`);
+      if (s.pack && !s.off) s.live = true;   // (imported, and published as it came)
+      if (!s.draft && !s.live) wrong(s.pack ? `${name} was imported and isn’t in the game: there is nothing to take out.` : `${name} is the game’s own, with nothing changed.`);
       if (!s.assets && (how === 'delete' || (how === 'unpublish' && s.live) || !s.live)) { const by = await namedBy(kind, n); if (by.length) a.note(`${by.slice(0, 12).map((r) => called(r.kind, r.id, r.name)).join(', ')}${by.length > 12 ? ` and ${by.length - 12} more` : ''} still name${by.length === 1 ? 's' : ''} it: change ${by.length === 1 ? 'that' : 'those'} too, or undo this.`); }
-      if (how !== 'discard') { if (s.live) { if (how === 'unpublish' && !s.draft) await save(rec); await api(`/c/${kind}/${n}/live`, { method: 'DELETE' }); } else if (how === 'unpublish') wrong(`${name} isn’t published.`); }
+      if (how !== 'discard') { if (s.live) { if (how === 'unpublish' && !s.draft && !s.pack) await save(rec); await api(`/c/${kind}/${n}/live`, { method: 'DELETE' }); } else if (how === 'unpublish') wrong(`${name} isn’t published.`); }
       if (how !== 'unpublish') { const now = await stateOf(kind, n); if (now.draft) await api(`/c/${kind}/${n}/draft`, { method: 'DELETE' }); else if (how === 'discard') wrong(`${name} has no draft.`); }
       a.did(`${{ unpublish: 'unpublished', discard: 'threw away the draft of', delete: 'deleted' }[how]} ${name}`).line(`${{ unpublish: 'Unpublished', discard: 'Threw away the draft of', delete: 'Deleted' }[how]} ${name}.${how !== 'discard' && s.live ? ` ${whenLive(kind).replace('get it', 'see that')}` : ''}`);
     },

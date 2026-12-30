@@ -7,6 +7,8 @@
  */
 import { h, fill, toast, dialog, settled, restartNotice, askedToOpen, download } from './ui.js';
 import { filesMoved } from './filebar.js';
+import { topBar } from './topbar.js';
+import { isWhose, noneWords, whosePick } from './whose.js';
 import { filesOfRecord, filesOfPiece } from './files.js';
 import { api, sendPicture, sendLookPictures } from './api.js';
 import { loadCanvas } from './picedit.js';
@@ -48,12 +50,14 @@ export function looksTab(host, kind = 'ui') {
   const stage = h('canvas', { class: 'look-canvas', tabindex: 0, 'aria-label': 'The window as the game draws it: click a piece to change it' }), bar = h('div', { class: 'look-bar' }), under = h('div', { class: 'look-stage' }), side = h('aside', { class: 'thing-inspect look-side' });
 
   // ---------------------------------------------------------------- opening, saving
+  let from4 = 'all';
+  const pickWhose = whosePick((v) => { from4 = v; lookup(); });
   const lookup = async () => {
     let rows = [];
     try { rows = await api(`/c/${kind}`); } catch (e) { toast(e.message, true); }
     // the first time, what players see now: the look that is published, else the game's own
     if (!opened) { opened = true; const live = rows.find((r) => r.live); if (!rec) { if (live) open(live.id); else plain(); } }
-    fill(list, h('button', { type: 'button', class: rec && !rec.id ? 'on' : null, onclick: () => plain() }, h('span', null, 'The game’s own'), rows.some((r) => r.live) ? null : h('span', { class: 'chip on', title: 'What players see (after a restart)' }, 'in use')), rows.map((r) => h('button', { type: 'button', class: rec?.id === r.id ? 'on' : null, onclick: () => open(r.id) }, h('span', null, r.name || `Look ${r.id}`), r.live ? h('span', { class: 'chip on', title: 'What players see (after a restart)' }, 'in use') : h('span', { class: 'chip' }, 'draft'))));
+    fill(list, from4 === 'mine' || from4 === 'pack' ? null : h('button', { type: 'button', class: rec && !rec.id ? 'on' : null, onclick: () => plain() }, h('span', null, 'The game’s own'), rows.some((r) => r.live) ? null : h('span', { class: 'chip on', title: 'What players see (after a restart)' }, 'in use')), rows.filter((r) => isWhose(r, from4)).map((r) => h('button', { type: 'button', class: rec?.id === r.id ? 'on' : null, onclick: () => open(r.id) }, h('span', null, r.name || `Look ${r.id}`), r.live ? h('span', { class: 'chip on', title: 'What players see (after a restart)' }, 'in use') : h('span', { class: 'chip' }, 'draft'))), /^(mine|pack)$/.test(from4) && !rows.some((r) => isWhose(r, from4)) ? h('p', { class: 'empty' }, noneWords(from4) || 'You have none yet. Make one with New...') : null);
   };
   const leave = () => !changed || confirm('It has changes that aren’t saved. Leave them?');
   /** The game's own UI, to look through. A change made to it begins a look of your own. */
@@ -261,20 +265,12 @@ export function looksTab(host, kind = 'ui') {
   // ---------------------------------------------------------------- the head and the lists
   function drawHead() {
     filesMoved();
-    if (!rec) { fill(head); return; }
-    if (!rec.id && !changed) {
-      fill(head, h('h2', null, title()), h('span', { class: 'muted' }, LOG ? 'Click any piece to look at it. Give it a background or change something, and it becomes one of your own.' : 'Click any piece to look at it. Change something, and it becomes a look of your own.'), h('span', { class: 'spacer' }), h('button', { type: 'button', onclick: pictures, title: 'Bring in pictures of your own, and sort them into folders' }, 'Pictures...'));
-      return;
-    }
-    fill(head, h('h2', null, title()),
-      h('span', { class: `chip${changed ? ' warn' : ''}` }, changed ? 'not saved' : rec.state.draft ? 'draft saved' : 'no changes'),
-      h('span', { class: `chip${rec.state.live ? ' on' : ''}`, title: rec.state.live ? 'Players get this one (after a restart)' : `Players get ${THEIRS}, or the one that is published` }, rec.state.live ? 'in the game' : 'not in the game'),
-      h('span', { class: 'spacer' }),
-      h('button', { type: 'button', class: 'primary', onclick: () => save(), title: 'Keep it as your draft (Ctrl+S)' }, 'Save'), h('button', { type: 'button', onclick: publish, title: 'Put it in the game (the customs folder), in place of any other' }, 'Publish'),
-      h('button', { type: 'button', onclick: openJson, title: 'Change it by hand, as JSON' }, 'JSON...'), h('button', { type: 'button', onclick: pictures, title: 'Bring in pictures of your own, and sort them into folders' }, 'Pictures...'),
-      h('button', { type: 'button', onclick: exportZip, title: 'Save it, with all its pictures, as a zip to keep or pass on' }, 'Export zip'),
-      h('button', { type: 'button', disabled: !rec.state.live, onclick: unpublish, title: rec.state.live ? 'Players get the game’s own again' : 'It isn’t published' }, 'Unpublish'),
-      h('button', { type: 'button', onclick: discard }, rec.state.live ? 'Throw draft away' : 'Delete'));
+    if (!rec) { topBar(head, { open: false, pictures }); return; }
+    const undos = { undo: { can: undo.length, run: () => step(undo, redo) }, redo: { can: redo.length, run: () => step(redo, undo) } }, gif = 'Nothing here to make one of';
+    if (!rec.id && !changed) { topBar(head, { name: title(), ...undos, pictures, open: false, about: h('span', { class: 'muted' }, LOG ? 'Click any piece to look at it. Give it a background or change something, and it becomes one of your own.' : 'Click any piece to look at it. Change something, and it becomes a look of your own.'), why: Object.fromEntries(['exportZip', 'json', 'save', 'publish', 'more'].map((k) => [k, 'It is the game’s own: change something first'])) }); return; }
+    topBar(head, { name: title(), ...undos, pictures, exportZip, json: openJson, save: () => save(), publish, why: { gif },
+      about: [h('span', { class: `chip${changed ? ' warn' : ''}` }, changed ? 'Unsaved changes' : rec.state.draft ? 'Draft saved' : 'No changes'), h('span', { class: `chip${rec.state.live ? ' on' : ''}`, title: rec.state.live ? 'Players get this one (after a restart)' : `Players get ${THEIRS}, or the one that is published` }, rec.state.live ? 'Published' : 'Not in the game yet')],
+      more: [['Unpublish', unpublish, !rec.state.live, rec.state.live ? 'Players get the game’s own again' : 'It isn’t published'], [rec.state.live ? 'Throw my draft away' : 'Delete', discard, false, '', rec.state.live ? null : 'danger']] });
   }
   async function pictures() { await picturesWindow('ui'); for (const url of [...art.images.keys()]) if (url.startsWith('/assets/UI/_custom/')) art.images.delete(url); redraw(); }
   const find = h('input', { type: 'search', placeholder: LOG ? 'Find a screen or a piece' : 'Find a window or a piece', oninput: settled(() => drawPlaces()) });
@@ -355,7 +351,7 @@ export function looksTab(host, kind = 'ui') {
       h('div', { class: 'segmented', role: 'group', 'aria-label': 'Which look to show' }, [[false, 'Yours'], [true, 'The game’s']].map(([v, name]) => h('button', { type: 'button', class: v === theirs ? 'on' : null, 'aria-pressed': v === theirs, onclick: () => { theirs = v; drawBar(); redraw(); if (onPhone) phone.dress(); else if (gallery) drawGallery(); } }, name))),
       screened ? h('div', { class: 'segmented', role: 'group', 'aria-label': 'Size' }, (LOG ? [0, 1, 2] : [0, 1, 2, 3]).map((z) => h('button', { type: 'button', class: z === zoom ? 'on' : null, 'aria-pressed': z === zoom, onclick: () => { zoom = z; drawBar(); if (onPhone) phone.size(); else { fit(); redraw(); } } }, z ? `${z}×` : 'Fit'))) : null,
       h('span', { class: 'spacer' }),
-      h('button', { type: 'button', disabled: !undo.length, onclick: () => step(undo, redo), title: 'Undo (Ctrl+Z)' }, 'Undo'), h('button', { type: 'button', disabled: !redo.length, onclick: () => step(redo, undo), title: 'Redo (Ctrl+Y)' }, 'Redo'));
+      null);
   }
   let box = { x: 0, y: 0, w: 1, h: 1 }, big = 1, skyArt = null;   // big: how many of the page's pixels one of the screen's is
   new ResizeObserver(() => { if (screen && !zoom && stage.isConnected) { fit(); redraw(); } }).observe(under);
@@ -771,7 +767,7 @@ export function looksTab(host, kind = 'ui') {
     }, { wide: true });
   }
 
-  fill(host, h('div', { class: 'things looks' }, h('aside', { class: 'thing-side' }, h('div', { class: 'side-buttons' }, btn('New...', newOne)), list, LOG ? h('span') : kinds, find, places), h('div', { class: 'thing-main' }, head, main)));
+  fill(host, h('div', { class: 'things looks' }, h('aside', { class: 'thing-side' }, h('div', { class: 'side-buttons' }, btn('New...', newOne)), pickWhose.el, list, LOG ? h('span') : kinds, find, places), h('div', { class: 'thing-main' }, head, main)));
   draw();
   const take = () => { const asked = askedToOpen([kind]); if (asked) { opened = true; open(asked.id); } };
   window.addEventListener('voyage-open', take);

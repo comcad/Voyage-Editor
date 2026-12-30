@@ -35,6 +35,7 @@ export function addShop(CustomStore, { readJson, writeFile, removeFile }) {
       if (id >= 9000000) return this.special(id) ? 'game' : null;
       if (id >= 6000000) return null;
       const k = itemKind(id);
+      if (this.packOff(k, id)) return 'draft';   // (imported, and not published)
       if (this.inAssets(k, id)) return 'game';
       return fs.existsSync(this.liveFile(k, id)) ? 'live' : fs.existsSync(this.draftFile(k, id)) ? 'draft' : null;
     },
@@ -55,7 +56,7 @@ export function addShop(CustomStore, { readJson, writeFile, removeFile }) {
       const k = itemKind(id), own = isMakeable(id) ? mine[k].get(id) : null, facts = (this.shopFacts ??= new Map());
       if (!own && facts.has(id)) return facts.get(id);
       if (!isMakeable(id)) { const f = { is: this.itemIs(id), name: this.itemName(id) }; facts.set(id, f); return f; }
-      const game = this.inAssets(k, id), is = game ? 'game' : own?.live ? 'live' : own?.draft ? 'draft' : null, f = { is, name: is ? this.nameOf(k, id, { draft: !!own?.draft, live: !!own?.live }) : '' };
+      const off = this.packOff(k, id), game = !off && this.inAssets(k, id), is = off ? 'draft' : game ? 'game' : own?.live ? 'live' : own?.draft ? 'draft' : null, f = { is, name: is ? this.nameOf(k, id, { draft: !!own?.draft, live: !!own?.live }) : '' };
       if (!own) facts.set(id, f);
       return f;
     },
@@ -127,10 +128,12 @@ export function addShop(CustomStore, { readJson, writeFile, removeFile }) {
       const { items, tabs } = this.gameShop(), all = new Map([...items].map(([sn, t]) => [sn, [sn, t, null, null]])), names = {}, own = {};
       for (const [sn, o] of this.own('cash')) {
         const row = all.get(sn) || [sn, null, null, null];
+        const from = this.originKept('cash', sn); if (from && from !== this.originOf('cash', sn)) row[4] = true;   // (a zip brought it)
         for (const [at, has, file] of [[2, o.draft, this.draftFile('cash', sn)], [3, o.live, this.liveFile('cash', sn)]]) { const t = has ? readJson(file)?.tree : null; if (t) row[at] = cleanEntry(t); }
         if (row[1] || row[2] || row[3]) all.set(sn, row);
       }
-      for (const [, ...trees] of all.values()) {
+      for (const row of all.values()) {
+        const trees = row.slice(1, 4);
         for (const t of trees) {
           if (!t || t.ItemId in names) continue;
           const { is, name } = this.itemFacts(t.ItemId, mine);

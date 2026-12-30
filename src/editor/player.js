@@ -260,7 +260,8 @@ export function copyOfGame(k, n, tree, has) {
   if (k === 'skin') return { own: { like: n, paint: null, pics: {} } };
   if (k === 'hair') foldPoses(out);
   const colours = {};
-  coloursFor(k).forEach(([name], c) => { if (has(styleFile(k, inColourNo(k, id, c)))) colours[c] = { name, game: inColourNo(k, id, c), paint: null, pics: {} }; });
+  // (imported ones have up to ten; the game's own names stop at eight)
+  for (let c = 0; c < 10; c++) if (has(styleFile(k, inColourNo(k, id, c)))) colours[c] = { name: coloursFor(k)[c]?.[0] || `Colour ${c + 1}`, game: inColourNo(k, id, c), paint: null, pics: {} };
   colours[colour] ??= { name: String(colour), game: n, paint: null, pics: {} };
   out.own = { like: n, base: colour, iris: [], colours };
   return out;
@@ -282,10 +283,10 @@ export function cleanStyle(k, tree) {
   const own = isObj(tree.own) ? tree.own : {};
   if (k === 'skin') { tree.own = { ...own, like: skinLike(own), paint: cleanPaint(own.paint), pics: cleanPics(own.pics) }; return tree; }
   const colours = {};
-  for (const c of numbered(own.colours)) if (Number(c) < 10 && isObj(own.colours[c])) { const s = own.colours[c]; colours[c] = { name: String(s.name || '').slice(0, 40), game: int(s.game, 0, 34999, 0), paint: cleanPaint(s.paint), pics: cleanPics(s.pics) }; }
+  for (const c of numbered(own.colours)) if (Number(c) < 10 && isObj(own.colours[c])) { const s = own.colours[c]; colours[c] = { name: String(s.name || '').slice(0, 40), game: int(s.game, 0, 49999, 0), paint: cleanPaint(s.paint), pics: cleanPics(s.pics) }; }
   const base = int(own.base, 0, 9, 0);
   colours[base] ??= { name: coloursFor(k)[base]?.[0] || String(base), game: 0, paint: null, pics: {} };
-  tree.own = { ...own, like: int(own.like, 0, 34999, 0), base, iris: (Array.isArray(own.iris) ? own.iris : []).filter((h) => HEX.test(h)).map((h) => h.toLowerCase()).slice(0, 64), colours };
+  tree.own = { ...own, like: int(own.like, 0, 49999, 0), base, iris: (Array.isArray(own.iris) ? own.iris : []).filter((h) => HEX.test(h)).map((h) => h.toLowerCase()).slice(0, 64), colours };
   if (int(own.gender, -1, 1, -1) < 0) delete tree.own.gender; else tree.own.gender = Number(own.gender);
   if (k === 'hair') foldPoses(tree);
   return tree;
@@ -311,7 +312,7 @@ export function styleProblems(k, rec) {
 
 // ---------------------------------------------------------------- salons and coupons
 /** One thing a salon offers, or a coupon gives, made safe: { style, colours ('all', or [digits]), gender (-1 both, 0 male, 1 female) } and, in a salon, coupon (an item, 0: none) and meso. */
-const cleanOffer = (e, sold) => ({ style: int(e.style, 0, 39999, 0), colours: Array.isArray(e.colours) ? [...new Set(e.colours.map((c) => int(c, 0, 9, 0)))].sort() : 'all', gender: int(e.gender, -1, 1, -1), ...(sold ? { coupon: int(e.coupon, 0, 5999999, 0), meso: int(e.meso, 0, 2147483647, 0) } : {}) });
+const cleanOffer = (e, sold) => ({ style: int(e.style, 0, 49999, 0), colours: Array.isArray(e.colours) ? [...new Set(e.colours.map((c) => int(c, 0, 9, 0)))].sort() : 'all', gender: int(e.gender, -1, 1, -1), ...(sold ? { coupon: int(e.coupon, 0, 5999999, 0), meso: int(e.meso, 0, 2147483647, 0) } : {}) });
 const offers = (list, sold) => Object.fromEntries((isObj(list) ? numbered(list).map((k) => list[k]) : []).filter((e) => isObj(e) && Number.isFinite(Number(e.style)) && e.style !== null).slice(0, 200).map((e, i) => [i, cleanOffer(e, sold)]));
 export const cleanSalon = (tree) => ({ says: String(tree?.says ?? '').slice(0, 400), closed: tree?.closed ? 1 : 0, styles: offers(tree?.styles, true) });
 /** What a salon offers with what another does beside it: `mine` as it is, then what of `more` it hasn't. */

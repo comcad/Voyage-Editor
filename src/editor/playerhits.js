@@ -3,6 +3,7 @@
  * what makes its pictures: drawn on the board, brought in one by one, cut from one picture with all ten on it, or the
  * same digits in other colours. The game's own are changed here in the same way.
  */
+import { isWhose, noneWords } from './whose.js';
 import { h, fill, toast, dialog, ask, restartNotice, download } from './ui.js';
 import { api, sendLookPictures, sendPicture } from './api.js';
 import { pngOf, sized } from './picedit.js';
@@ -135,11 +136,11 @@ function hitStage(o) {
   function drawBar() {
     const plays = [...PLAYS, ...(o.groups().includes('hurt') ? [['hurt', 'You are hit'], ['heal', 'Healing']] : [])];
     if (!plays.some(([k]) => k === play)) play = 'all';
-    fill(bar, seg(plays, play, 'What plays', (v) => { play = v; restart(); drawBar(); }), h('label', null, 'Only ', number), seg([['day', 'Day'], ['dark', 'Dark'], ['light', 'Light']], back, 'What is behind it', (v) => { back = v; drawBar(); }), seg([[1, '1×'], [2, '2×'], [3, '3×']], zoom, 'How large', (v) => { zoom = v; drawBar(); }), gif);
+    fill(bar, seg(plays, play, 'What plays', (v) => { play = v; restart(); drawBar(); }), h('label', null, 'Only ', number), seg([['day', 'Day'], ['dark', 'Dark'], ['light', 'Light']], back, 'What is behind it', (v) => { back = v; drawBar(); }), seg([[1, '1×'], [2, '2×'], [3, '3×']], zoom, 'How large', (v) => { zoom = v; drawBar(); }));
   }
   drawBar();
   return {
-    el: holder, bar, drawBar, /** New pictures, all of them read already: hits on their way keep the ones they began with. */
+    el: holder, bar, drawBar, gif, /** New pictures, all of them read already: hits on their way keep the ones they began with. */
     put(next2) { pics = next2; }, play(v) { if (play !== v) { play = v; restart(); drawBar(); } },
   };
 }
@@ -383,12 +384,15 @@ export function playerHits(x) {
   function rows(q, showGame, line, chip) {
     const own = x.own(), g = own.gameHits, hit = (r) => !q || String(r.id).startsWith(q) || String(r.name || '').toLowerCase().includes(q.toLowerCase());
     const game = btn([thumb(), h('span', null, h('strong', null, GAME_HITS.name), h('small', { class: 'muted' }, g ? 'changed by you' : 'as they are')), g ? chip(g) : null], openGame, { class: isGame() || (!rec() && x.looking()) ? 'on' : null });
-    if (showGame) return [game];
-    const l = own.hits.filter(hit).map((r) => line(r, x.icon(r.icon), String(r.id)));
-    return l.length || g ? [l, g ? h('p', { class: 'muted pl-sub' }, 'The game’s, changed') : null, g ? game : null] : h('p', { class: 'empty' }, q ? 'Nothing by that number or name.' : 'Hit numbers are an item: whoever has used it shows its digits over what they hit. Make a set with New..., or change the game’s own: they are under The game’s.');
+    if (showGame === 'game') return [game];
+    const l = own.hits.filter((r) => isWhose(r, showGame) && hit(r)).map((r) => line(r, x.icon(r.icon), String(r.id)));
+    if (showGame === 'pack') return l.length ? l : h('p', { class: 'empty' }, noneWords(showGame, q));
+    if (showGame !== 'mine') return [l, game];
+    return l.length || g ? [l, g ? h('p', { class: 'muted pl-sub' }, 'The game’s, changed') : null, g ? game : null] : h('p', { class: 'empty' }, q ? 'Nothing by that number or name.' : 'Hit numbers are an item: whoever has used it shows its digits over what they hit. Make a set with New..., or change the game’s own: they are under Game’s.');
   }
   return {
     el, panel, newOne, rows, change, refresh, isHits: (r) => !!r && (r.kind === 'hits' || (r.kind === 'item' && isHits(r.id))),
+    gif: stage.gif,
     opened() { at = null; group = 'hit'; pics = null; seq++; stage.put(null); stage.play('all'); stage.drawBar(); },
     gamePanel: () => { if (!groups().includes(group)) group = 'hit'; const p = [h('p', null, 'These are the game’s own numbers, for everyone who shows no set of their own.'), x.group('Its pictures', digits()), btn('Change them', change, { class: 'primary' }), h('p', { class: 'muted' }, 'What you change is kept in the customs folder. Unpublish it, and the game’s are back.')]; requestAnimationFrame(drawCells); return p; },
     problems() {

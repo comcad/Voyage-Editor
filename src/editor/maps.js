@@ -7,6 +7,8 @@
 import { WAYS } from './reactordata.js';
 import { h, fill, toast, dialog, settled, restartNotice, askedToOpen, savedElsewhere } from './ui.js';
 import { filesMoved } from './filebar.js';
+import { topActions } from './topbar.js';
+import { noneWords, whosePick } from './whose.js';
 import { filesOfRecord } from './files.js';
 import { api } from './api.js';
 import { MapDoc, blankMap, KINDS, FIELDS, HINTS, LABELS, FLAGS, PORTAL_TYPES, PORTAL_NOTES, NO_MAP, isWord } from './mapdoc.js';
@@ -31,32 +33,45 @@ export function mapsTab(host) {
   const mine = h('div', { class: 'map-mine' });
   const empty = h('div', { class: 'map-empty' }, h('div', { class: 'welcome' }, h('h2', null, 'Map editor'), h('p', null, 'Change any of the game’s maps, or make one of your own.'),
     h('ol', { class: 'how' },
-      h('li', null, h('strong', null, 'Open one'), h('span', null, 'Type a map’s number or name in the box at the top left, or start one with New...')),
+      h('li', null, h('strong', null, 'Open one'), h('span', null, 'Pick one below, or type its number or name in the box at the top left. New... starts one.')),
       h('li', null, h('strong', null, 'Change it'), h('span', null, 'Click things to pick and drag them; Add puts in NPCs, monsters, portals, ground and scenery.')),
       h('li', null, h('strong', null, 'Save, then Publish'), h('span', null, 'Save keeps it as your draft. Publish puts it in the game, after a restart.'))),
     mine));
-  /** The maps of yours (drafts and published ones), on the start page. */
-  async function listMine() {
-    try {
-      const rows = await api('/c/map?q=');
-      fill(mine, rows.length ? [h('h3', null, 'Your maps'), h('div', { class: 'map-mine-list' }, rows.map((r) => h('button', { type: 'button', onclick: () => openMap(r.id) },
-        h('span', null, h('strong', null, String(r.id)), ` ${[r.sub, r.name].filter(Boolean).join(' : ') || '(no name)'}`), r.live ? h('span', { class: 'chip on' }, 'published') : null, r.draft ? h('span', { class: 'chip' }, 'draft') : null)))] : null);
-    } catch { fill(mine); }
+  /** A list of maps with whose to list over it: on the start page, and under the box they are found with. */
+  let from4 = 'all';
+  function mapList(run) {
+    const rows = h('div', { class: 'thing-list' }), pick = whosePick((v) => { from4 = v; show(now); }), el = h('div', { class: 'map-browse' }, pick.el, rows);
+    let seq = 0, now = '';
+    async function show(q, from = 0) {
+      const mine = ++seq; now = q; pick.set(from4);
+      let got; try { got = await api(`/browse/map?whose=${from4}&q=${encodeURIComponent(q)}&from=${from}`); } catch (e) { toast(e.message, true); return; }
+      if (mine !== seq) return;
+      const left = got.all - from - got.rows.length, list = got.rows.map((r) => h('button', { type: 'button', 'data-id': r.id, onclick: () => run(r.id) }, h('span', { class: 'pack-pic' }), h('span', { class: 'pk-name' }, h('span', { class: 'pk-words' }, [r.sub, r.name].filter(Boolean).join(' : ') || '(no name)'),
+        h('span', { class: 'pk-under' }, h('span', { class: 'pk-id' }, r.id), r.live ? h('span', { class: 'chip on' }, 'published') : null, r.draft ? h('span', { class: 'chip' }, 'draft') : null))));
+      const more = left > 0 ? h('button', { type: 'button', class: 'pack-more', onclick: () => { more.disabled = true; show(q, from + got.rows.length); } }, `Show more (${left.toLocaleString('en')} left)`) : null;
+      if (from) { rows.querySelector('.pack-more')?.remove(); rows.append(...list, ...(more ? [more] : [])); }
+      else { fill(rows, list.length ? [h('p', { class: 'list-count' }, `${got.all.toLocaleString('en')} ${got.all === 1 ? 'map' : 'maps'}`), list, more] : h('p', { class: 'empty' }, q ? 'No map has that number or name.' : noneWords(from4) || 'You have no maps of your own yet.')); rows.scrollTop = 0; }
+      for (let i = 0; i < got.rows.length && mine === seq; i += 20) {
+        let pics; try { pics = await api('/thumbs/map', { method: 'POST', body: { ids: got.rows.slice(i, i + 20).map((r) => r.id) } }); } catch { return; }
+        for (const [id, src] of Object.entries(pics)) { const at = rows.querySelector(`[data-id="${id}"] .pack-pic`); if (src && at) fill(at, h('img', { src: `/assets/${src}`, alt: '', loading: 'lazy', onerror: (e) => e.target.remove() })); }
+      }
+    }
+    return { el, show };
   }
+  const start = mapList((id) => openMap(id));
+  mine.append(start.el);
+  const listMine = () => start.show('');
   listMine();
 
   // ---------------------------------------------------------------- finding and opening
   const results = h('div', { class: 'map-results', hidden: true });
   let asking = 0;
+  const found = mapList((id) => { asking++; results.hidden = true; find.value = ''; openMap(id); });
+  results.append(found.el);
   const lookup = settled(async (q) => {
     const mine = ++asking;
-    let list = [];
-    try { list = await api(`/c/map?q=${encodeURIComponent(q)}`); } catch (e) { toast(e.message, true); }
-    if (mine !== asking || document.activeElement !== find) return;
-    fill(results, list.length ? list.map((m) => h('button', { type: 'button', onclick: () => { asking++; results.hidden = true; find.value = ''; openMap(m.id); } },
-      h('span', null, mapLabel(m)), m.live ? h('span', { class: 'chip on' }, 'published') : null, m.draft ? h('span', { class: 'chip' }, 'draft') : null))
-      : h('p', { class: 'empty' }, q ? 'No map has that number or name.' : 'You have no maps of your own yet.'));
-    results.hidden = false;
+    await found.show(q);
+    if (mine === asking && document.activeElement === find) results.hidden = false;
   });
   const find = h('input', { type: 'search', placeholder: 'Find a map: number or name', class: 'map-find', oninput: (e) => lookup(e.target.value), onfocus: (e) => lookup(e.target.value),
     onkeydown: (e) => { if (e.key === 'Escape') results.hidden = true; if (e.key === 'Enter' && /^\d{1,9}$/.test(e.target.value.trim())) { asking++; results.hidden = true; openMap(Number(e.target.value.trim())); e.target.value = ''; e.target.blur(); } } });
@@ -533,11 +548,6 @@ export function mapsTab(host) {
   const SHOW = [['backs', 'Backgrounds'], ['scenery', 'Tiles and objects'], ['life', 'NPCs and monsters'], ['footholds', 'Footholds'], ['ropes', 'Ropes and ladders'], ['portals', 'Portals'], ['seats', 'Seats'], ['reactors', 'Reactors']];
   const parts = {};
   function buildBar() {
-    parts.save = button('Save', save, 'primary', 'Keep it as a draft (Ctrl+S)');
-    parts.publish = button('Publish', publish, null, 'Give it to players in place of the assets’ own');
-    parts.export = button('Export zip', exportZip, null, 'Save the map as it is here, with everything of yours it needs, as a zip');
-    parts.json = button('JSON...', openJson, null, 'Change the map by hand, as JSON');
-    parts.undo = button('Undo', () => undo(false), null, 'Ctrl+Z'); parts.redo = button('Redo', () => undo(true), null, 'Ctrl+Shift+Z');
     parts.mode = h('div', { class: 'segmented', role: 'group', 'aria-label': 'What the mouse picks' }, [['data', 'Game data'], ['scenery', 'Scenery']].map(([m, name]) => h('button', { type: 'button', 'data-mode': m, onclick: () => { view.selecting(); view.mode = m; view.pick(null); refreshView(); } }, name)));
     parts.layer = h('select', { 'aria-label': 'Layer', onchange: (e) => { view.layer = Number(e.target.value); view.redraw(); } }, h('option', { value: -1 }, 'All layers'), [0, 1, 2, 3, 4, 5, 6, 7].map((l) => h('option', { value: l }, `Layer ${l}`)));
     parts.show = h('div', { class: 'menu' });
@@ -546,12 +556,18 @@ export function mapsTab(host) {
       h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e) => { view.snap = e.target.checked; } }), 'Scenery snaps to 30 pixels'));
     parts.show.append(h('button', { type: 'button', 'aria-haspopup': 'true', onclick: () => { showList.hidden = !showList.hidden; } }, 'Show ▾'), showList);
     document.addEventListener('pointerdown', (e) => { if (!parts.show.contains(e.target)) showList.hidden = true; });
-    parts.more = menu('More', [['Check the map', () => check(null)], ['Throw the draft away', discard], ['Stop publishing', unpublish], ['Close the map', () => { if (leave()) closeMap(); }]]);
     parts.add = menu('Add', ADD);
     parts.select = button('Select', () => { view.selecting(); canvas.focus(); }, 'select-tool', 'Stop adding: click things on the map to pick and move them (V, or Escape)');
-    parts.tools = h('div', { class: 'map-tools' }, parts.save, parts.publish, parts.json, button('Pictures...', openPictures, null, 'Bring in pictures of your own for maps, and sort them into folders'), button('Music...', openMusic, null, 'Bring in music of your own for maps'), parts.export, parts.more, h('span', { class: 'sep' }), parts.undo, parts.redo, h('span', { class: 'sep' }), parts.select, parts.add, parts.mode, parts.layer, parts.show,
+    parts.tools = h('div', { class: 'map-tools' }, parts.select, parts.add, parts.mode, parts.layer, parts.show,
       h('span', { class: 'sep' }), button('−', () => view.zoomAt(view.w / 2, view.h / 2, 1 / 1.25), null, 'Zoom out'), button('+', () => view.zoomAt(view.w / 2, view.h / 2, 1.25), null, 'Zoom in'), button('Fit', () => view.fit(), null, 'The whole map (F)'));
-    fill(bar, h('div', { class: 'map-open' }, find, results), button('New...', newMap), parts.pictures = button('Pictures...', openPictures, null, 'Bring in pictures of your own for maps, and sort them into folders'), parts.music = button('Music...', openMusic, null, 'Bring in music of your own for maps'), parts.tools);
+    parts.top = h('div', { class: 'map-top' });
+    fill(bar, h('div', { class: 'top-bar' }, h('div', { class: 'top-name' }, button('New...', newMap), h('div', { class: 'map-open' }, find, results)), parts.top), parts.tools);
+    drawTop();
+  }
+  /** The buttons every tab has, in the places every tab has them. */
+  function drawTop() {
+    fill(parts.top, topActions({ open: !!doc, pictures: openPictures, music: openMusic, why: { gif: 'Not for a whole map' }, ...(doc ? { undo: { can: doc.past.length, run: () => undo(false) }, redo: { can: doc.future.length, run: () => undo(true), title: 'Redo (Ctrl+Shift+Z)' }, exportZip, json: openJson, save, publish,
+      more: [['Check the map', () => check(null)], ['Unpublish', unpublish, !state.live, state.live ? 'Take it out of the game again' : 'It isn’t published'], ['Throw my draft away', discard], ['Close the map', () => { if (leave()) closeMap(); }]] } : {}) }));
   }
   function refreshView() {
     if (!view || !parts.mode) return;
@@ -562,9 +578,8 @@ export function mapsTab(host) {
   function refresh() {
     filesMoved();
     refreshView();
-    parts.tools.hidden = !doc; parts.pictures.hidden = parts.music.hidden = !!doc; // they are beside Export zip while a map is open
+    parts.tools.hidden = !doc; drawTop();
     if (!doc) { fill(status.state, ''); status.hint.textContent = ''; status.at.textContent = ''; return; }
-    parts.undo.disabled = !doc.past.length; parts.redo.disabled = !doc.future.length;
     fill(status.state, h('strong', null, `${doc.id} ${[doc.name.streetName, doc.name.mapName].filter(Boolean).join(' : ')}`),
       h('span', { class: `chip${doc.changed ? ' warn' : ''}` }, doc.changed ? 'Unsaved changes' : state.draft ? 'Draft saved' : 'No changes'),
       h('span', { class: `chip${state.live ? ' on' : ''}` }, state.live ? 'Published' : state.assets ? 'Game’s own in play' : 'Not in the game yet'));

@@ -30,7 +30,7 @@ import { cleanDoes } from './reactordata.js';
 import { cleanEntry, entryProblem } from './shop.js';
 import { emoteOf } from './emotes.js';
 import { GAME_HITS, HITS, isHits } from './hits.js';
-import { COUPONS, EXPRESSIONS, FACE_OWN, HAIR_OWN, SKIN_OWN, isCoupon, isExpression, isOwn, isStyle, joinedSalon, ownNumbers } from './player.js';
+import { COUPONS, EXPRESSIONS, FACE_OWN, HAIR_OWN, SKIN_OWN, isCoupon, isExpression, isOwn, isStyle, joinedSalon, ownNumbers, coloursOf, eachPicture, styleFile, styleOf } from './player.js';
 import { canBeTool, clothesNumbers, isClothes, isTool, toolNumbers } from './petwear.js';
 import { cleanPet, PET_MIN, PET_MAX, PET_OWN } from './pets.js';
 import { MADE_PIC } from './uilook.js';
@@ -84,6 +84,25 @@ export function asker() {
  * tab gives, which only go in when their keys are in `want`), missing ([{ key, by }]) }. `trees`: entries of the Cash Shop as a draft of it has them, by SN,
  * rather than as they are now.
  */
+/**
+ * A hair or a face as another editor can have it: a colour that is an imported one's as it came is only a number here, and
+ * that editor hasn't what was imported. It gets its pictures instead (t.tree is changed in place).
+ */
+async function wholeStyle(t) {
+  if (t.kind !== 'hair' && t.kind !== 'face') return;
+  const came = new Map(), own = t.tree?.own, base = Number(own?.base) || 0;
+  for (const [c, set] of coloursOf(t.tree)) {
+    const n = Number(set.game), { id } = styleOf(t.kind, n || 0);
+    if (!n || c === base || set.paint) continue;
+    if (!came.has(id)) came.set(id, await api(`/c/${t.kind}/${id}/state`).then((s) => !!s.pack, () => false));
+    if (!came.get(id)) continue;
+    const its = await fetch(`/assets/${styleFile(t.kind, n)}.json?base=1`).then((r) => (r.ok ? r.json() : null), () => null);
+    if (!its) continue;
+    set.pics = isObj(set.pics) ? set.pics : {};
+    eachPicture(its, (node, at) => { if (!Object.hasOwn(set.pics, at)) set.pics[at] = structuredClone(node); });
+    set.game = 0;
+  }
+}
 export function gatherer(main, more = [], trees = null) {
   const here = asker(), kept = new Map(), npcQuests = new Map(), read = new Map();
   let pics = null, numbers = null, origin = null, skills = null;
@@ -93,6 +112,7 @@ export function gatherer(main, more = [], trees = null) {
       const mine = id === main.id && kind === main.kind, r = mine ? main : kind === 'cash' && trees?.has(id) ? { tree: trees.get(id), called: trees.called?.(id) } : await api(`/c/${kind}/${id}`);
       if (mine) origin ??= main.origin || (await api(`/c/${kind}/${id}/state`)).origin;
       const t = structuredClone({ kind, id, words: r.words || {}, folder: r.folder, tree: r.tree, layout: r.layout || null, dialogue: r.dialogue || null, drops: Array.isArray(r.drops) ? r.drops : null, shop: isObj(r.shop) ? r.shop : null, pet: isObj(r.pet) ? r.pet : undefined, sounds: isObj(r.sounds) ? r.sounds : undefined, does: isObj(r.does) ? r.does : undefined, called: r.called });
+      await wholeStyle(t);
       t.game = !!h?.game; t.origin = mine ? origin : r.origin;
       for (const b of Object.values(t.tree.back || {})) if (kind === 'map' && b?.bS === 'custom' && numbers.has(Number(b.no))) b._pic = numbers.get(Number(b.no));
       kept.set(key, t);

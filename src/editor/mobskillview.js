@@ -36,7 +36,7 @@ export function mobSkillPreview(picOf) {
   const play = h('button', { type: 'button', onclick: () => { running = !running; play.textContent = running ? 'Pause' : 'Play'; } }, 'Pause');
   const slow = h('input', { type: 'checkbox' }), box = h('input', { type: 'checkbox', onchange: (e) => { reach = e.target.checked; } });
   const gif = h('button', { type: 'button', title: 'Save it as a GIF, as it is shown here: slowly and with its reach when those are ticked', onclick: () => saveGif() }, 'Download GIF');
-  const el = h('div', { class: 'worn' }, cv, h('div', { class: 'worn-controls' }, play, h('label', { class: 'check' }, slow, 'Slowly'), h('label', { class: 'check' }, box, 'Show its reach'), gif));
+  const el = h('div', { class: 'worn' }, cv, h('div', { class: 'worn-controls' }, play, h('label', { class: 'check' }, slow, 'Slowly'), h('label', { class: 'check' }, box, 'Show its reach')));
   const img = (url) => {
     if (!images.has(url)) { if (images.size > 400) images.clear(); const i = new Image(); i.src = url; images.set(url, i); }
     const i = images.get(url);
@@ -135,5 +135,5 @@ export function mobSkillPreview(picOf) {
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
-  return { el, stop() { alive = false; }, show(next) { rec = next; }, with(mob, list) { caster = mob || CASTER; others = list || []; } };
+  return { el, gif, stop() { alive = false; }, show(next) { rec = next; }, with(mob, list) { caster = mob || CASTER; others = list || []; } };
 }

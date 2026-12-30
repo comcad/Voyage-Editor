@@ -9,6 +9,7 @@ import { isLook, isLookFile, COLOURS, LOGIN, OWN_UI } from './uilook.js';
 import { isStyle, makeStyle, styleFile } from './player.js';
 import { HITS_FILE } from './hits.js';
 import { CHANGED_FILE, emoteOf } from './emotes.js';
+import { MOBSKILL_FILE, partsOfSkill } from './mobskills.js';
 
 const pad = (id, n) => String(id).padStart(n, '0');
 /** An item's first digit: the folder of Item its file is in, and the String file its name is in. */
@@ -94,6 +95,7 @@ export function filesOfRecord(rec) {
     if (k === 'job' ? jobs.some((j) => j.quests.length) : gameQuests(tree).length) for (const part of QUEST_PARTS) file(`Quest/${part}.img`, 'The quests of its questline');
     return out;
   }
+  if (k === 'mobskill') { const { type, level } = partsOfSkill(id); file(MOBSKILL_FILE, 'What it does and its looks', [String(type), 'level', String(level)], has); pictures('Skill'); return out; }
   if (k === 'gskill') { file(bookFile(gameBook(id)), 'What it does and its looks', ['skill', pad(id, 7)]); file('String/Skill.img', 'Its name and what it says', [pad(id, 7)]); if (tree?.own?.sound) file('Sound/Skill.img', 'Its sounds', [pad(id, 7)]); pictures('Skill'); return out; }
   if (k === 'skill') {
     for (const job of skillJobs(tree)) file(bookFile(job), `What it does and its looks, in the book of job ${job}`, ['skill', pad(skillAt(id, tree, job), 7)], !isMadeJob(job));

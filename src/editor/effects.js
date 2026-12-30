@@ -61,7 +61,9 @@ export function trimmed(list) {
   return { list: list.map((c) => { const o = canvasOf(r - l + 1, b - t + 1); o.getContext('2d').drawImage(c, -l, -t); return o; }), dx: l, dy: t };
 }
 /** Where a frame's point is when it is new: the middle of a character's body for what plays on one, its own middle else. */
-export const pointFor = (slot, w, hh) => [Math.round(w / 2), Math.round(hh / 2) + (slot === 'ball' || slot === 'hit' ? 0 : 35)];
+export const pointFor = (slot, w, hh) => [Math.round(w / 2), slot === 'mob' ? hh : Math.round(hh / 2) + (AFLOAT.has(slot) ? 0 : 35)];
+/** What has its point in its own middle: a shot, what plays on who is hit, a cloud. (What a monster has on it stands on its point, over its head.) */
+const AFLOAT = new Set(['ball', 'hit', 'tile']);
 
 const WAYS = [['one', 'One picture, moving'], ['many', 'A few pictures'], ['sheet', 'A sheet of frames'], ['gif', 'A GIF']];
 /**
@@ -166,7 +168,7 @@ export function makeAnimation({ slot, id, folder, backdrop, kind = 'skill', aliv
       if (!cv.isConnected && now - start > 1000) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
       const tall = Math.max(120, ...frames.flatMap((f) => [f.origin[1], (f.canvas.height - f.origin[1]) * 2, f.origin[0] * 1.6, (f.canvas.width - f.origin[0]) * 1.6])), k = Math.min(2, 235 / tall);
-      ctx.translate(cv.width / 2, slot === 'ball' || slot === 'hit' ? cv.height / 2 : 260); ctx.scale(k, k); ctx.imageSmoothingEnabled = k < 1;
+      ctx.translate(cv.width / 2, AFLOAT.has(slot) ? cv.height / 2 : slot === 'mob' ? 220 : 260); ctx.scale(k, k); ctx.imageSmoothingEnabled = k < 1;
       backdrop?.(ctx);
       const all = frames.reduce((t, f) => t + f.delay, 0), rest = alive || (MOTIONS[motion].loop && way === 'one') ? 0 : 400;
       let t = all ? (now - start) % (all + rest) : 0;

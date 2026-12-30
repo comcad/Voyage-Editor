@@ -15,9 +15,9 @@ const HELD = { 30: 1302000, 31: 1312000, 32: 1322005, 33: 1332005, 37: 1372005, 
 const isPic = (v) => v !== null && typeof v === 'object' && typeof v._canvas === 'string';
 export const framesOf = (g) => Object.keys(g || {}).filter((k) => /^\d+$/.test(k) && isPic(g[k])).sort((a, b) => a - b).map((k) => g[k]);
 const delayOf = (f) => Math.abs(Number(f.delay) || 100);
-const lengthOf = (list) => list.reduce((t, f) => t + delayOf(f), 0);
+export const lengthOf = (list) => list.reduce((t, f) => t + delayOf(f), 0);
 /** The frame showing `t` ms in: { f, k (how far through it) }; null when it is over (or, looping, never). */
-function frameAt(list, t, loop = false) {
+export function frameAt(list, t, loop = false) {
   const all = lengthOf(list);
   if (!list.length || t < 0 || (!loop && t >= all)) return null;
   let at = loop ? t % all : t;
@@ -33,6 +33,30 @@ export function standing() {
   let look = null;
   plain.then((l) => { look = l; }, () => {});
   return (ctx, alpha = 0.55) => { if (look?.loaded) drawParts(ctx, assets, look.compose('stand1', 0), 0, 0, false, alpha, true); };
+}
+
+/**
+ * One time through what a preview shows (`canvas`), saved as a GIF twice its size. `draw(ctx, t)` draws the moment `t` and
+ * says how long it all takes; `waits()`: whether what was just drawn still lacked something on its way.
+ */
+export async function stageGif({ button, canvas, slowly, name, draw, waits }) {
+  if (button.disabled) return;
+  const { width: W, height: H } = canvas, step = slowly ? 15 : 30, shown = slowly ? 60 : 30, own = h('canvas', { width: W, height: H }).getContext('2d', { willReadFrequently: true }), rest = (ms) => new Promise((r) => { setTimeout(r, ms); }), label = button.textContent;
+  const back = (() => { for (let e = canvas; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (c && c !== 'transparent' && !/, 0\)$/.test(c)) return c; } return '#fff'; })();
+  button.disabled = true; button.textContent = 'Making it...';
+  try {
+    const total = draw(own, 0), until = Date.now() + 8000;
+    for (let lacks = true; lacks && Date.now() < until;) { lacks = false; for (let t = 0; t < total; t += step) { draw(own, t); lacks ||= !!waits(); } if (lacks) await rest(80); }
+    const out = gifWriter(W, H, 2);
+    for (let t = 0, n = 0; t < total; t += step, n++) {
+      draw(own, t);
+      own.globalCompositeOperation = 'destination-over'; own.fillStyle = back; own.fillRect(0, 0, W, H); own.globalCompositeOperation = 'source-over';
+      out.add(own.getImageData(0, 0, W, H).data, shown);
+      if (n % 4 === 3) { button.textContent = `Making it... ${Math.round((100 * t) / total)}%`; await rest(0); }
+    }
+    download(out.done(), `${String(name).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'skill'}.gif`);
+  } catch (e) { toast(`The GIF could not be made: ${e.message}`, true); }
+  button.disabled = false; button.textContent = label;
 }
 
 /** `picOf(node)`: a picture's address as it is now. show(rec, slot): shows the skill (only `slot` of its pictures when given). */
@@ -117,27 +141,12 @@ export function skillPreview(picOf) {
     return total;
   }
   /** One time through the skill, as it is shown here, saved as a GIF twice the size. */
-  async function saveGif() {
-    if (!rec?.tree || gif.disabled) return;
-    const mine = rec, scale = 2, slowly = slow.checked, step = slowly ? 15 : 30, shown = slowly ? 60 : 30, own = h('canvas', { width: W, height: H }).getContext('2d', { willReadFrequently: true }), rest = () => new Promise((r) => { setTimeout(r, 0); });
-    const back = (() => { for (let e = cv; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (c && c !== 'transparent' && !/, 0\)$/.test(c)) return c; } return '#fff'; })();
+  function saveGif() {
+    if (!rec?.tree) return;
+    const mine = rec;
     // (drawn apart from what is on the page, which goes on meanwhile)
-    const draw = (t) => { const was = [ctx, rec, at]; ctx = own; rec = mine; at = t; try { return render(); } finally { [ctx, rec, at] = was; } };
-    gif.disabled = true; gif.textContent = 'Making it...';
-    try {
-      const total = draw(0), until = Date.now() + 8000;
-      do { missing = 0; for (let t = 0; t < total; t += step) draw(t); if (missing || !look?.loaded || !foe) await new Promise((r) => { setTimeout(r, 80); }); } while ((missing || !look?.loaded || !foe) && Date.now() < until);
-      const out = gifWriter(W, H, scale);
-      for (let t = 0, n = 0; t < total; t += step, n++) {
-        draw(t);
-        own.globalCompositeOperation = 'destination-over'; own.fillStyle = back; own.fillRect(0, 0, W, H); own.globalCompositeOperation = 'source-over';
-        out.add(own.getImageData(0, 0, W, H).data, shown);
-        if (n % 4 === 3) { gif.textContent = `Making it... ${Math.round((100 * t) / total)}%`; await rest(); }
-      }
-      const name = String(mine.words?.name || '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'skill';
-      download(out.done(), `${name}.gif`);
-    } catch (e) { toast(`The GIF could not be made: ${e.message}`, true); }
-    gif.disabled = false; gif.textContent = 'Download GIF';
+    stageGif({ button: gif, canvas: cv, slowly: slow.checked, name: mine.words?.name || 'skill', waits: () => missing || !look?.loaded || !foe,
+      draw: (own, t) => { const was = [ctx, rec, at]; ctx = own; rec = mine; at = t; missing = 0; try { return render(); } finally { [ctx, rec, at] = was; } } });
   }
   const loop = (now) => {
     if (!alive) return;

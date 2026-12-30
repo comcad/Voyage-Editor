@@ -15,10 +15,11 @@ import { isMakeable, itemKind } from './shop.js';
 export { itemKind };
 import { LOGIN } from './uilook.js';
 import { kindOfStyle, styleOf } from './player.js';
+import { OWN_LEVELS, alsoOf, calledBy, isSkillId, setAlso, setCalled, skillId } from './mobskills.js';
 export const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-export const DIR_OF = { map: 'maps', npc: 'npcs', equip: 'equips', item: 'items', pet: 'pets', mob: 'mobs', job: 'jobs', skill: 'skills', ui: 'ui', login: 'ui', hair: 'hairs', face: 'faces', skin: 'skins' };
+export const DIR_OF = { map: 'maps', npc: 'npcs', equip: 'equips', item: 'items', pet: 'pets', mob: 'mobs', mobskill: 'mobskills', job: 'jobs', skill: 'skills', ui: 'ui', login: 'ui', hair: 'hairs', face: 'faces', skin: 'skins' };
 const LAYERS = ['0', '1', '2', '3', '4', '5', '6', '7'], NOWHERE = 999999999;
-const PIC = /^_custom\/(maps|npcs|equips|items|pets|mobs|jobs|skills|ui|hairs|faces|skins)\/([A-Za-z0-9][A-Za-z0-9_-]{0,39})\.png$/;
+const PIC = /^_custom\/(maps|npcs|equips|items|pets|mobs|mobskills|jobs|skills|ui|hairs|faces|skins)\/([A-Za-z0-9][A-Za-z0-9_-]{0,39})\.png$/;
 /** An id written the way it was: a string padded as it was, or a number. */
 const sameForm = (was, id) => (typeof was === 'string' ? String(id).padStart(was.length, '0') : id);
 const numOf = (v) => ((typeof v === 'number' && Number.isInteger(v)) || (typeof v === 'string' && /^\d{1,10}$/.test(v)) ? Number(v) : null);
@@ -83,6 +84,14 @@ export function refs(kind, rec) {
   };
   const skillsIn = (list, at, fix) => { for (const [key, v] of entries(list)) { const gone = () => { delete list[key]; holes.add(list); }; if (at === null) madeSkill(list, key, fix, gone); else if (isObj(v)) madeSkill(v, at, fix, gone); } };
 
+  /** A monster's skill, by what it does (`type`) and its level: only one of yours can be missing. */
+  const mobSkill = (o, type, fix, remove) => {
+    const id = isObj(o) ? skillId(numOf(o[type]) || 0, numOf(o.level) || 0) : 0;
+    if (!isSkillId(id)) return;
+    const set = (n) => { o[type] = sameForm(o[type], Math.floor(n / 1000)); o.level = sameForm(o.level, n % 1000); };
+    if (id % 1000 >= OWN_LEVELS[0]) add('mobskill', id, set, fix, remove); else out.push({ key: `mobskill:${id}`, kind: 'mobskill', id, soft: true, set });
+  };
+
   if (kind === 'map') {
     for (const [key, l] of entries(tree.life)) if (isObj(l) && (l.type === 'n' || l.type === 'm')) val(l, 'id', l.type === 'n' ? 'npc' : 'mob', 'Delete it from the map', () => { delete tree.life[key]; });
     for (const [key, r] of entries(tree.reactor)) if (isObj(r)) val(r, 'id', 'reactor', 'Delete it from the map', () => { delete tree.reactor[key]; });
@@ -131,6 +140,8 @@ export function refs(kind, rec) {
   if (kind === 'mob') {
     val(info, 'link', 'mob', null, null);
     listOf(info.revive, null, 'mob', 'Don’t turn into it');
+    for (const [key, s] of entries(info.skill)) mobSkill(s, 'skill', 'Take it off the monster', () => { delete info.skill[key]; holes.add(info.skill); });
+    for (const [pose, p] of Object.entries(tree)) if (/^attack/.test(pose) && isObj(p?.info)) mobSkill(p.info, 'disease', 'Have its attack do nothing more', () => { delete p.info.disease; delete p.info.level; });
     val(info, 'buff', 'item', 'Give no effect when it dies');
     listOf(info.loseItem, 'id', 'item', 'Take it off the monster');
     listOf(info.damagedBySelectedMob, null, 'mob', 'Take it off the monster'); skillsIn(info.damagedBySelectedSkill, null, 'Take it off the monster');
@@ -141,6 +152,11 @@ export function refs(kind, rec) {
       val(d, 'item', 'item', 'Take it out of its drops', () => { rec.drops = rec.drops.filter((x) => x !== d); });
       val(d, 'quest', 'quest', 'Take what drops for it out of its drops', () => { rec.drops = rec.drops.filter((x) => x !== d); });
     }
+  }
+  if (kind === 'mobskill') {
+    // (the monsters it calls are numbered among its other settings)
+    for (const n of new Set(calledBy(tree))) add('mob', n, (to) => setCalled(tree, calledBy(tree).map((x) => (x === n ? to : x))), 'Don’t call it', () => setCalled(tree, calledBy(tree).filter((x) => x !== n)));
+    for (const [, a] of entries(tree.also)) mobSkill(a, 'skill', 'Don’t do it as well', () => setAlso(tree, alsoOf(tree).filter((x) => x !== a)));
   }
   if (kind === 'npc') {
     val(info, 'link', 'npc', null, null);

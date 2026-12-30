@@ -6,6 +6,7 @@
  *
  * Nothing typed is dropped quietly: Apply says what is wrong, and where, instead of leaving a part out.
  */
+import { mobSkillShape } from './mobskills.js';
 import { isStyle } from './player.js';
 import { entryProblem } from './shop.js';
 import { cleanPet } from './pets.js';
@@ -102,6 +103,7 @@ function treeProblem(kind, tree, rec = {}) {
   } else if (kind === 'gskill') {
     if (!isObj(tree.level) || !isObj(tree.level[1])) return 'It needs its level, as { 1: { ... }, 2: { ... }, ... }.';
     if (tree.own !== undefined && (!isObj(tree.own) || Object.keys(tree.own).some((k) => k !== 'sound'))) return 'own can only hold its sound here: what a skill of the game’s does is part of the game.';
+  } else if (kind === 'mobskill') { const why = mobSkillShape(tree); if (why) return why;
   } else if (isLook(kind)) { const why = lookProblem(tree, kind); if (why) return why; } else if (!isObj(tree.info)) return 'It needs its info, as { ... }.';
   if (kind === 'job') {
     if (!isObj(tree.jobs)) return 'It needs its jobs, as { ... }.';
@@ -142,7 +144,7 @@ function dialogueProblem(g) {
 function partsOf(rec) {
   const { kind } = rec, files = rec.files?.map((f) => `customs/${f}.json`).join(', ');
   const kept = (clean, at) => (v) => lost(v, clean(v), [at]);
-  const out = [{ id: 'tree', name: kind === 'cash' ? 'The entry' : isLook(kind) ? 'What it changes' : kind === 'job' || kind === 'skill' || kind === 'gjob' ? 'What it is' : kind === 'quest' || kind === 'item' || kind === 'gskill' ? 'Its part of the file' : 'Its file', value: rec.tree, problem: (v) => treeProblem(kind, v, rec),
+  const out = [{ id: 'tree', name: kind === 'cash' ? 'The entry' : isLook(kind) ? 'What it changes' : kind === 'job' || kind === 'skill' || kind === 'gjob' || kind === 'mobskill' ? 'What it is' : kind === 'quest' || kind === 'item' || kind === 'gskill' ? 'Its part of the file' : 'Its file', value: rec.tree, problem: (v) => treeProblem(kind, v, rec),
     note: kind === 'cash' ? `${rec.all ? 'Every entry you changed or added, by its SN. One you take out of here goes back to the game’s own, or out of the shop when it is yours. ' : ''}Period is in days (-1: it never runs out), Gender 0 male, 1 female, 2 either, Class its mark (0 New, 1 Sale, 2 Hot, 3 Event, -1 none). docs/JSON.md says more. Publishing writes only what differs from the game’s.` : isLook(kind) ? 'Only what differs from the game’s UI, by file and by place in it; publishing puts it into those files. A value goes in place of the game’s, and null takes one away. docs/JSON.md says more.' : kind === 'job' || kind === 'skill' || kind === 'gjob' ? `What publishing makes its part of these from: ${files || 'the files of the jobs that have it'}. docs/JSON.md says what each value is.` : isStyle(kind) ? 'own is how it is made: its colours (or its shade, for a skin), each with its recipe and what you painted by hand. The rest is laid out as the game’s own file; publishing makes one such file for each colour. docs/JSON.md says more.' : kind === 'salon' ? '{ says, closed, styles: { 0: { style, colours, gender, coupon, meso } } }. style is the number of a hair, a face or a skin of yours, colours "all" or a list, gender -1 (everyone), 0 (men) or 1 (women). docs/JSON.md says more.' : `What publishing writes ${kind === 'quest' ? 'for it, each part into its file' : kind === 'item' ? 'for it into its file' : 'as its file'}${files ? `: ${files}` : ''}.` }];
   if (WORDS[kind].length) out.push({ id: 'words', name: 'Name', value: cleanWords(kind, rec.words), note: 'Goes into the String file its name belongs to.', problem: (v) => (isObj(v) ? kept((x) => cleanWords(kind, x), 'words')(v) : 'It has to be { ... }.') });
   if (kind === 'mob') out.push({ id: 'drops', name: 'Drops', value: rec.drops ?? null, note: 'A list of { item, chance (out of 1000000), min, max, quest }; null: it keeps the game server’s own drops.', problem: kept(cleanDrops, 'drops') });

@@ -37,6 +37,9 @@ import { petToDress } from './petfit.js';
 import { TOOL_NUMBERS, canBeTool, isForPet, isClothes, isPetEquip, isTool, ownPose, petFrameAt, wearProblems, wearersOf, wornAt } from './petwear.js';
 import { numbered, petFrame, petPoint, petPoses, petProblems } from './pets.js';
 import { gameSkillSpec, gameJobSpec } from './gameboards.js';
+import { mobSkillSpec, newMobSkillRecord, giveSkill, mobSkillsBody, mobSkillsPanel, cursePanel, skillsToPublish } from './mobskillboard.js';
+import { mobSkillPreview } from './mobskillview.js';
+import { alsoOf, isOwnSkill, mobSkillLooks, mobSkillProblems, partsOfSkill, retypeMobSkill, skillId } from './mobskills.js';
 import { gameLooks, atPath } from './made.js';
 import { TYPES, LOOKS } from './made.js';
 import { startEdit, remake, turns, pngOf } from './picedit.js';
@@ -44,8 +47,8 @@ import { boardWith, pixelEditor } from './drawboard.js';
 import { compileDialogue, CHECKS, ACTS, outsOf } from './dialogue-script.js';
 import { editJson } from './jsonedit.js';
 
-const FAMILY = { equip: 'Character', item: 'Item', pet: 'Item', npc: 'Npc', quest: 'Quest', mob: 'Mob', job: 'Skill', skill: 'Skill', gjob: 'Skill', gskill: 'Skill' };
-const NAMES = { equip: 'Equip', item: 'Item', pet: 'Pet', npc: 'NPC', quest: 'Quest', mob: 'Monster', job: 'Class', skill: 'Skill', gjob: 'Job', gskill: 'Skill' };
+const FAMILY = { equip: 'Character', item: 'Item', pet: 'Item', npc: 'Npc', quest: 'Quest', mob: 'Mob', job: 'Skill', skill: 'Skill', gjob: 'Skill', gskill: 'Skill', mobskill: 'Skill' };
+const NAMES = { equip: 'Equip', item: 'Item', pet: 'Pet', npc: 'NPC', quest: 'Quest', mob: 'Monster', job: 'Class', skill: 'Skill', gjob: 'Job', gskill: 'Skill', mobskill: 'Monster skill' };
 /** Whose pictures a kind uses: the game's skills and jobs, those of yours. */
 const PICS = { gjob: 'job', gskill: 'skill' }, picsOf = (k) => PICS[k] || k;
 const MADE = new Set(['job', 'skill', 'gjob', 'gskill']);   // (their boards know of each other)
@@ -213,6 +216,7 @@ const VIEWS = {
   mob: [['look', 'Looks', 'How it is made: its stats, drops and poses'], ['studio', 'Animate', 'Large and live: move, turn and paint its frames']],
   skill: [['look', 'Board', 'How it is made: what it does, its levels, looks and sounds'], ['studio', 'Animate', 'Large and live: move, turn and paint each frame']],
   gskill: [['look', 'Board', 'How it is made: its levels, looks and sounds'], ['studio', 'Animate', 'Large and live: move, turn and paint each frame']],
+  mobskill: [['look', 'Board', 'How it is made: what it does, when, how far it reaches and its looks'], ['studio', 'Animate', 'Large and live: move, turn and paint each frame']],
   npc: [['look', 'Looks', 'How it is made: its settings, quests and poses'], ['studio', 'Animate', 'Large and live: move, turn and paint its frames'], ['dialogue', 'Dialogue', 'What it says and does when talked to']],
 };
 /** What a quest's start or end most often gives. */
@@ -242,7 +246,7 @@ export function thingsTab(host, kinds, blurb) {
   const wearList = kinds.some((k) => k[0] === 'petequip'), listOf2 = (k, q) => `/c/${real(k)}?q=${encodeURIComponent(q)}${k === 'petequip' ? '&pets=1' : k === 'equip' && wearList ? '&pets=0' : ''}`;
   let onPet = null;   // the pet one of them is shown on, read (petfit.js)
   let mine = null;   // your classes and skills, as the boards of either list them
-  let kind = kinds[0][0], rec = null, changed = false, view = 'look', picked = null, board = null, spec = null, preview = null, npcQuests = null, npcSalon = null, anim = null, animPose = null;
+  let kind = kinds[0][0], rec = null, changed = false, view = 'look', picked = null, board = null, spec = null, preview = null, npcQuests = null, npcSalon = null, anim = null, animPose = null, skillUsers = null, alsoRead = null;
   const edits = new Map();   // pictures being changed (picedit.js) by their node, until Save makes them pictures of yours
   const list = h('div', { class: 'thing-list' }), editor = h('div', { class: 'thing-editor nodes-editor' });
   const inspect = h('aside', { class: 'thing-inspect' });
@@ -283,7 +287,9 @@ export function thingsTab(host, kinds, blurb) {
     if (rec.kind === 'mob') rec.drops = Array.isArray(rec.drops) ? rec.drops : null;
     if (rec.kind === 'npc') { const s = rec.shop; rec.shop = isObj(s) ? { sells: Array.isArray(s.sells) ? s.sells : [], buys: Array.isArray(s.buys) ? s.buys : [], wish: !!s.wish, closed: !!s.closed } : null; }
     onPet = null;
-    preview = wear() ? null : rec.kind === 'equip' ? wornPreview() : rec.kind === 'npc' || rec.kind === 'mob' || rec.kind === 'pet' ? npcPreview(FAMILY[rec.kind]) : rec.kind === 'skill' ? skillPreview(picSrc) : null;
+    preview = wear() ? null : rec.kind === 'equip' ? wornPreview() : rec.kind === 'npc' || rec.kind === 'mob' || rec.kind === 'pet' ? npcPreview(FAMILY[rec.kind]) : rec.kind === 'skill' ? skillPreview(picSrc) : rec.kind === 'mobskill' ? mobSkillPreview(picSrc) : null;
+    skillUsers = null;
+    if (rec.kind === 'mobskill') loadSkillUsers();
     gameTop = 0; jobSkills = null;
     if (rec.kind === 'gjob') { const r = rec; api(`/game-jobs/${r.id}/skills`).then((l) => { if (rec === r) { jobSkills = l; if (board) { showBoard(); side(); } } }, (e) => toast(e.message, true)); }
     if (rec.kind === 'gskill') { const r = rec; api(`/game-jobs/${Math.floor(r.id / 10000)}/skills`).then((l) => { if (rec === r) { jobSkills = l; gameTop = l.find((x) => x.id === r.id)?.game || 0; if (board) side(); } }, () => {}); }
@@ -293,6 +299,17 @@ export function thingsTab(host, kinds, blurb) {
     npcQuests = null;
     npcSalon = null;
     if (rec.kind === 'npc') { loadNpcQuests(); loadNpcSalon(); }
+  }
+  /** Who uses the monster skill open: they are listed on its board, and the first shows it in the preview. */
+  function loadSkillUsers() {
+    const r = rec;
+    api(`/mob-skills/${r.id}/users`).then((l) => { if (rec !== r) return; skillUsers = l; showWith(); if (board && view === 'look') { showBoard(); side(); } }, () => { /* the board says it is looking */ });
+  }
+  /** Tells the preview of a monster skill who uses it, and the skills it does with it. */
+  async function showWith() {
+    const r = rec, p = preview, also = alsoOf(r.tree).map((a) => skillId(a.skill, a.level)), key = also.join();
+    if (also.length && alsoRead?.key !== key) alsoRead = { key, list: (await Promise.all(also.map((id) => api(`/c/mobskill/${id}`).then((x) => ({ id, tree: x.tree }), () => null)))).filter(Boolean) };
+    if (rec === r && preview === p) p.with(skillUsers?.find((x) => x.kind === 'mob')?.id, also.length ? alsoRead.list : []);
   }
   /** The quests the NPC open gives or takes back, asked for again after one is attached or let go. */
   /** What this NPC offers of your hair, faces and skin colours: kept on the Player tab, told here. */
@@ -311,10 +328,10 @@ export function thingsTab(host, kinds, blurb) {
     const id = rec.id;
     api(`/npc-quests/${id}`).then((list2) => { if (rec?.id === id && rec.kind === 'npc') { npcQuests = list2; if (board && view === 'look') { showBoard(); if (picked === 'quests') side(); } } }, (e) => toast(e.message, true));
   }
-  const soon = settled(() => { if (board && spec) { showBoard(); if (preview && rec) preview.show(shownRec(), posePicked()); } }, 450);
+  const soon = settled(() => { if (board && spec) { showBoard(); if (rec?.kind === 'mobskill') showWith(); if (preview && rec) preview.show(shownRec(), posePicked()); } }, 450);
   /** The record as it looks now, for a preview: a copy whose changed pictures are drawn as they are now (edits). */
   function shownRec() {
-    if (!edits.size || rec.kind === 'skill') return rec;   // (a skill's preview asks for each picture as it is now)
+    if (!edits.size || rec.kind === 'skill' || rec.kind === 'mobskill') return rec;   // (a skill's preview asks for each picture as it is now)
     const tree = structuredClone(rec.tree), wz = FAMILY[rec.kind];
     const walk = (a, b, path) => {
       for (const k of Object.keys(a)) {
@@ -344,12 +361,15 @@ export function thingsTab(host, kinds, blurb) {
       if (made.problems.length && made.script && !confirm(`Its dialogue has problems:\n\n${made.problems.join('\n')}\n\nPublish anyway?`)) return;
     }
     if (rec.kind === 'job' || rec.kind === 'gjob') await reloadMade();
-    const wrong = MADE.has(rec.kind) ? makeSpec().problems() : rec.kind === 'pet' ? petProblems(rec).stop : wear() ? wearProblems(rec).stop : [];
+    const wrong = MADE.has(rec.kind) ? makeSpec().problems() : rec.kind === 'pet' ? petProblems(rec).stop : wear() ? wearProblems(rec).stop : rec.kind === 'mobskill' ? mobSkillProblems(rec).stop : [];
     if (wrong.length && !confirm(`Not all of it is ready:\n\n${wrong.join('\n')}\n\nPublish anyway?`)) return;
     if (!(await flush())) return;
     if (rec.kind === 'job' || rec.kind === 'skill') { await publishMade(); return; }
     if (rec.kind === 'quest' && rec.line && !rec.line.live) { if (await save()) toast(`Saved. It goes in with ${rec.line.kind === 'gjob' ? 'its job' : 'its class'}: publish ${rec.line.className}.`); return; }
     try {
+      // (skills of yours it uses that aren't in the game yet: it could do nothing with them)
+      const skills = rec.kind === 'mob' || rec.kind === 'mobskill' ? await skillsToPublish(rec) : [];
+      if (skills.length && confirm(`It uses ${skills.length === 1 ? 'a skill of yours that isn’t' : `${skills.length} skills of yours that aren’t`} published as ${skills.length === 1 ? 'it is' : 'they are'} now:\n\n${skills.map((s) => s.name || s.id).join('\n')}\n\nPublish ${skills.length === 1 ? 'it' : 'them'} too?`)) for (const s of skills) await api(`/c/mobskill/${s.id}/publish`, { method: 'POST', body: {} });
       rec.state = await api(`/c/${rec.kind}/${rec.id}/publish`, { method: 'POST', body: body() }); changed = false; drawHead(); lookup(find.value);
       if (rec.kind === 'gjob') { await reloadMade(); if (board) { showBoard(); side(); } }
       restartNotice(`${NAMES[rec.kind]} ${rec.id} is published to the customs folder${rec.kind === 'gjob' && Object.keys(rec.tree.quests || {}).length ? ', with its questline' : ''}${rec.kind === 'npc' && compileDialogue(rec.dialogue, rec.id).script ? ', with its dialogue as its script (customs/scripts/npc)' : ''}${rec.kind === 'npc' && rec.shop ? '. Its shop is read by the game server at once, without a restart' : ''}.`);
@@ -427,6 +447,7 @@ export function thingsTab(host, kinds, blurb) {
   /** A pet of your own: from pictures, or a copy of `like`. */
   /** Gives a pet of yours, or something of yours that pets wear, another number; what of yours names it goes along. */
   async function changeNumber() {
+    if (rec.kind === 'mobskill') { changeSkillNumber(); return; }
     const was = rec.id, kept = rec.state.draft || rec.state.live, k = rec.kind, what = called().toLowerCase(), What = called(), to = h('input', { type: 'number', min: isTool(was) ? 1812008 : wear() ? 1802000 : 5000200, max: isTool(was) ? 1812999 : wear() ? 1809099 : 5000999, required: true }), note = h('p', { class: 'error', role: 'alert' }), go = h('button', { class: 'primary', type: 'submit' }, 'Change it');
     api(`/free/${isTool(was) ? 'tool' : wear() ? 'wear' : 'pet'}`).then((r) => { if (!to.value) to.value = r.id; }, () => {});
     if (!(await flush())) return;
@@ -440,12 +461,59 @@ export function thingsTab(host, kinds, blurb) {
       } catch (err) { note.textContent = err.message; } finally { go.disabled = false; }
     } }, h('label', null, 'New number', to), h('p', { class: 'muted' }, isTool(was) ? `${TOOL_NUMBERS}. What of yours gives or sells it names the new one.` : k === 'equip' ? '1802064 to 1802099, or 1803000 to 1809099 with the last three digits below 100. What of yours gives or sells it names the new one.' : '5000200 to 5000999. What of yours gives, sells or wears it names the new one.'),
     rec.state.live ? h('p', { class: 'muted' }, `It is published: ${k === 'equip' ? 'those' : 'pets'} ${was} that players have already will be gone from sight, as they keep the old number.`) : null, note, h('div', { class: 'dialog-foot' }, go)));
+    await numbered2(k, what, done);
+  }
+  /** Shows it by its new number, and says what of yours names that now. */
+  async function numbered2(k, what, done) {
     if (!done) return;
     if (!done.state) { rec.id = done.id; changed = true; board = null; draw(); return; }
     changed = false; await open(k, done.id);
     for (const l of done.links) savedElsewhere(l.kind, l.id);
     toast(`It is ${what} ${done.id} now.${done.links.length ? ` ${done.links.length} other${done.links.length === 1 ? '' : 's'} of yours name${done.links.length === 1 ? 's' : ''} the new number.` : ''}`);
   }
+  /** The same for a monster skill, whose number is what it does and its level: only the level can be another. */
+  async function changeSkillNumber() {
+    const was = rec.id, { type, level } = partsOfSkill(was), to = h('input', { type: 'number', min: 177, max: 255, required: true, value: level }), note = h('p', { class: 'error', role: 'alert' }), go = h('button', { class: 'primary', type: 'submit' }, 'Change it');
+    if (!(await flush())) return;
+    const done = await dialog(`Another number for monster skill ${was}`, (close) => h('form', { class: 'form', onsubmit: async (e) => {
+      e.preventDefault(); note.textContent = ''; go.disabled = true;
+      try { close(await moved(skillId(type, Number(to.value)))); } catch (err) { note.textContent = err.message; } finally { go.disabled = false; }
+    } }, h('label', null, `Its last three digits, after ${type}`, to), h('p', { class: 'muted' }, '177 to 255. The first three say what it does. Your monsters that use it name the new one.'), note, h('div', { class: 'dialog-foot' }, go)));
+    await numbered2('mobskill', 'monster skill', done);
+  }
+  /** The monster skill open, with everything in it as it is now, under the number `n`. */
+  async function moved(n) {
+    const there = await api(`/c/mobskill/${n}/state`);
+    if (n === rec.id || there.assets || there.draft || there.live) throw new Error(`Monster skill ${n} is there already. Pick a free number.`);
+    return rec.state.draft || rec.state.live ? api(`/c/mobskill/${rec.id}/number`, { method: 'POST', body: { to: n, ...(changed ? body() : {}) } }) : { id: n };
+  }
+  /** Has the monster skill open do something else: that is another number too. */
+  async function retype(type) {
+    if (rec.state.live) { toast('It is published, so what it is stays. Unpublish it first, or make a new one.', true); side(); return; }
+    if (!(await flush())) return;
+    const tree = structuredClone(rec.tree);
+    try {
+      const { id } = await api(`/free/mobskill?from=${type}`), start = await api(`/mob-skill-looks/${type}`);
+      retypeMobSkill(rec.tree, type);
+      for (const [k, v] of Object.entries(start)) rec.tree[k] ??= v;
+      changed = true;
+      const done = await moved(id);
+      if (done.state) { changed = false; await open('mobskill', id); for (const l of done.links) savedElsewhere(l.kind, l.id); } else { rec.id = id; board = null; picked = null; draw(); }
+      picked = 'what'; board?.select('what', false); side();
+      toast(`It is monster skill ${id} now: the first three digits say what it does.`);
+    } catch (e) { rec.tree = tree; toast(e.message, true); side(); }
+  }
+  /** Gives the monster skill open to a monster, saved as a draft of yours. */
+  async function giveTo(id) {
+    if (!rec.state.draft && !rec.state.live && !rec.state.assets && !(await save())) return;
+    try {
+      const m = await api(`/c/mob/${id}`), made = giveSkill(m, rec.id, ownFrames);
+      await api(`/c/mob/${id}`, { method: 'PUT', body: { tree: m.tree, words: m.words, folder: m.folder, layout: m.layout, drops: m.drops } });
+      savedElsewhere('mob', id); loadSkillUsers();
+      toast(`${m.words?.name || `Monster ${id}`} has it now, saved as your draft.${made ? ' It had no pose for using a skill, so it got one, a copy of another.' : ''}`);
+    } catch (e) { toast(e.message, true); }
+  }
+  const copySkill = (like) => newMobSkillRecord(like).then((made) => { if (made) { toKind('mobskill'); show(made); changed = true; draw(); toast('A new one. Save it to keep it.'); } });
   /** The same for something pets wear: from pictures, a copy of `like`, or empty. */
   const makeWear = (like) => newWear(like).then((made) => { if (made) { show(made); changed = true; draw(); toast('A new one. Save it to keep it.'); } });
   const copyPet = (like) => newPet(like).then((made) => { if (made) { show(made); changed = true; draw(); toast('A new one. Save it to keep it.'); } });
@@ -454,6 +522,7 @@ export function thingsTab(host, kinds, blurb) {
     if (own) { (tab === 'jobs' ? newClass() : newSkillRecord()).then((made) => { if (made) { toKind(made.kind); show(made); changed = true; draw(); toast('A new one. Save it to keep it.'); } }); return; }
     if (kind === 'pet') { copyPet(null); return; }
     if (kind === 'petequip') { makeWear(null); return; }
+    if (kind === 'mobskill') { copySkill(null); return; }
     const k = kind, id = h('input', { type: 'number', required: true, min: 1 }), note = h('p', { class: 'error', role: 'alert' });
     let source = null, picture = null, empty = false;
     const from = h('button', { type: 'button', onclick: async () => { const r = await pickFromList(`A copy of which ${NAMES[k].toLowerCase()}?`, async (q) => (await api(listOf2(k, q))).map((x) => ({ id: x.id, label: `${x.name || '(no name)'}${x.sub ? `  (${x.sub})` : ''}`, sub: x.sub })));
@@ -721,7 +790,7 @@ export function thingsTab(host, kinds, blurb) {
     t[pose] = Object.fromEntries(Array.from({ length: Math.max(1, n || 1) }, (_, i) => [String(i), first ? structuredClone(first) : {}]));
   }
   /** A record's poses by name: a game skill's are deeper in it ("hit/0"). */
-  const flat = () => (rec.kind === 'gskill' ? Object.fromEntries(gameLooks(rec.tree).map((l) => [l.path, atPath(rec.tree, l.path)])) : rec.tree);
+  const flat = () => (rec.kind === 'gskill' ? Object.fromEntries(gameLooks(rec.tree).map((l) => [l.path, atPath(rec.tree, l.path)])) : rec.kind === 'mobskill' ? Object.fromEntries(mobSkillLooks(rec.tree).map((l) => [l.path, atPath(rec.tree, l.path)])) : rec.tree);
   // ---------------------------------------------------------------- on a pet
   /** The pet it is shown on: the one picked last, or the first that wears it. */
   const petNow = () => { const l = wearersOf(rec.tree); return l.includes(onPet?.id) ? onPet.id : l.find((p) => isForPet(rec.tree, p)) || l[0]; };
@@ -769,10 +838,12 @@ export function thingsTab(host, kinds, blurb) {
       },
     });
   }
+  /** Who stands behind a monster skill's pictures: a player, for what plays on one. */
+  const castBehind = () => { const who = standing(); return (ctx, alpha, pose, frame) => { if (pose === 'affected') { if (Number(rec.tree.affected?.pos) === 1) ctx.translate(0, 65); who(ctx, alpha, pose, frame); } }; };
   function makeAnim() {
-    const t = flat(), equip = rec.kind === 'equip', game = rec.kind === 'gskill', skill = rec.kind === 'skill' || game, named = game ? new Map(gameLooks(rec.tree).map((l) => [l.path, l.name])) : null, slots = game ? [...named.keys()] : skill ? TYPES[t.own?.type]?.looks || [] : [];
+    const t = flat(), equip = rec.kind === 'equip', ofMob = rec.kind === 'mobskill', game = rec.kind === 'gskill' || ofMob, skill = rec.kind === 'skill' || game, named = game ? new Map((ofMob ? mobSkillLooks : gameLooks)(rec.tree).map((l) => [l.path, l.name])) : null, slots = game ? [...named.keys()] : skill ? TYPES[t.own?.type]?.looks || [] : [];
     return studioView({
-      behind: skill ? standing() : null, nameOf: rec.kind === 'pet' ? poseLabel : skill ? (p) => named?.get(p) || LOOKS[p]?.[0] || p : null, whole: skill ? 'this animation' : null,
+      behind: ofMob ? castBehind() : skill ? standing() : null, nameOf: rec.kind === 'pet' ? poseLabel : skill ? (p) => named?.get(p) || LOOKS[p]?.[0] || p : null, whole: skill ? 'this animation' : null,
       kind: equip ? 'equip' : 'npc', rec: game ? { ...rec, tree: t } : rec, pose: animPose, edits, editFor, touch, picSrc,
       /** Every picture of it but its icon: what "all of it" sizes. */
       allPictures: (pose) => {
@@ -790,7 +861,7 @@ export function thingsTab(host, kinds, blurb) {
         const p = await pickPicture(rec.kind);
         if (!p) return false;
         delete node._at;
-        Object.assign(node, canvasOf(rec.kind, p, skill ? pointFor(game ? (/^(ball|hit)/.exec(slots.find((x) => framesOf(t[x]).includes(node)) || '')?.[1] || 'effect') : Object.keys(LOOKS).find((x) => framesOf(t[x]).includes(node)), p.w, p.h) : equip ? [Math.round(p.w / 2), Math.round(p.h / 2)] : rec.kind === 'pet' ? petPoint(petPoses(t).find((x) => Object.values(t[x]).includes(node)), p.w, p.h) : [Math.round(p.w / 2), p.h]));
+        Object.assign(node, canvasOf(rec.kind, p, skill ? pointFor(ofMob ? slots.find((x) => framesOf(t[x]).includes(node))?.split('/')[0] : game ? (/^(ball|hit)/.exec(slots.find((x) => framesOf(t[x]).includes(node)) || '')?.[1] || 'effect') : Object.keys(LOOKS).find((x) => framesOf(t[x]).includes(node)), p.w, p.h) : equip ? [Math.round(p.w / 2), Math.round(p.h / 2)] : rec.kind === 'pet' ? petPoint(petPoses(t).find((x) => Object.values(t[x]).includes(node)), p.w, p.h) : [Math.round(p.w / 2), p.h]));
         touch();
         return true;
       },
@@ -1104,7 +1175,7 @@ export function thingsTab(host, kinds, blurb) {
     t.info ??= {};
     const drops = () => rec.drops;
     const types = {
-      mob: { label: 'Monster', color: '#c2410c', outs: () => [{ name: 'info', label: 'stats', kind: 'info' }, { name: 'drops', label: 'drops', kind: 'drops' }, { name: 'poses', label: 'poses', kind: 'pose' }], body: () => h('span', null, rec.words?.name || '(no name)') },
+      mob: { label: 'Monster', color: '#c2410c', outs: () => [{ name: 'info', label: 'stats', kind: 'info' }, { name: 'drops', label: 'drops', kind: 'drops' }, { name: 'skills', label: 'skills', kind: 'skills' }, { name: 'poses', label: 'poses', kind: 'pose' }], body: () => h('span', null, rec.words?.name || '(no name)') },
       info: { label: 'Stats', color: '#7a5af5', ins: [{ name: 'in', accepts: ['info'] }], body: () => {
         const show2 = ['level', 'maxHP', 'exp', 'PADamage'].filter((k) => t.info[k] !== undefined);
         return show2.length ? h('div', { class: 'nb-facts' }, show2.map((k) => h('span', null, `${LABELS[k] || k} ${t.info[k]}`))) : h('span', { class: 'muted' }, 'none');
@@ -1115,12 +1186,13 @@ export function thingsTab(host, kinds, blurb) {
         if (!d.length) return h('span', { class: 'muted' }, 'nothing');
         return h('div', { class: 'nb-chips' }, d.slice(0, 6).map((x) => h('span', { class: 'nb-chip' }, `${x.item === 0 ? 'mesos' : (names.get(`item:${x.item}`) || x.item)} ${pct(x.chance)}`)), d.length > 6 ? h('span', { class: 'muted' }, `+${d.length - 6}`) : null);
       } },
+      skills: { label: 'Skills', color: '#db2777', ins: [{ name: 'in', accepts: ['skills'] }], body: () => mobSkillsBody(t) },
       pose: { label: 'Pose', color: '#0e7490', deletable: true, ins: [{ name: 'in', accepts: ['pose'] }, { name: 'same', label: 'same as', accepts: ['frames'] }], outs: () => [{ name: 'frames', label: 'its frames', kind: 'frames' }],
         body: (n) => { const to = linkOf(t, n.data.pose); return to ? h('span', { class: 'muted' }, `the same as ${to}`) : thumbs(t, n.data.pose, 'mob', 5); } },
     };
     const build = () => {
-      const nodes = [{ id: 'mob', type: 'mob', title: String(rec.id) }, { id: 'info', type: 'info' }, { id: 'drops', type: 'drops' }],
-        wires = [{ from: ['mob', 'info'], to: ['info', 'in'], fixed: true }, { from: ['mob', 'drops'], to: ['drops', 'in'], fixed: true }];
+      const nodes = [{ id: 'mob', type: 'mob', title: String(rec.id) }, { id: 'info', type: 'info' }, { id: 'drops', type: 'drops' }, { id: 'skills', type: 'skills' }],
+        wires = [{ from: ['mob', 'info'], to: ['info', 'in'], fixed: true }, { from: ['mob', 'drops'], to: ['drops', 'in'], fixed: true }, { from: ['mob', 'skills'], to: ['skills', 'in'], fixed: true }];
       for (const p of posesOf(t)) { nodes.push({ id: `pose:${p}`, type: 'pose', title: `${p}${MOB_POSES[p] ? `  ${MOB_POSES[p]}` : ''}`, data: { pose: p } }); wires.push({ from: ['mob', 'poses'], to: [`pose:${p}`, 'in'], fixed: true }); }
       for (const p of posesOf(t)) { const to = linkOf(t, p); if (to && t[to]) wires.push({ from: [`pose:${to}`, 'frames'], to: [`pose:${p}`, 'same'] }); }
       return { nodes, wires };
@@ -1147,10 +1219,11 @@ export function thingsTab(host, kinds, blurb) {
       },
       inspect(id) {
         if (!id || id === 'mob') return [h('h3', null, 'Monster'), preview?.el, animateButton(null, 'Animate it'), wordsPanel(),
-          h('p', { class: 'muted' }, 'Its stats and its drops are boxes on the board. Put it on a map in the map editor (Add, then Monster...). Published, it is written into the customs folder, which the game server and the client read when they start.')];
+          h('p', { class: 'muted' }, 'Its stats, its drops and its skills are boxes on the board. Put it on a map in the map editor (Add, then Monster...). Published, it is written into the customs folder, which the game server and the client read when they start.')];
         if (id === 'info') return [h('h3', null, 'Stats'), fields(t.info, MORE.mob), h('p', { class: 'muted' }, 'Speed is how much slower (below 0) or faster than usual it walks. Knockback: the damage a hit needs to push it back.')];
         if (id === 'drops') return dropsInspector();
-        return poseFrames(t, id.slice(5), 'mob', 'A monster stands on its point: the middle of the picture’s bottom edge for one you bring in. Its body, what is hit (lt to rb), is kept from the frame it replaces.');
+        if (id === 'skills') return mobSkillsPanel(forMade());
+        return [cursePanel(forMade(), id.slice(5)), poseFrames(t, id.slice(5), 'mob', 'A monster stands on its point: the middle of the picture’s bottom edge for one you bring in. Its body, what is hit (lt to rb), is kept from the frame it replaces.')].flat();
       },
     };
   }
@@ -1510,7 +1583,8 @@ export function thingsTab(host, kinds, blurb) {
   const forMade = () => ({ rec, edits, touch, side, showBoard, save, flush, reloadMade, thumbs, picSrc, paintDialog, wordsPanel, animateButton, preview, made: () => mine, flat, gameTop: () => gameTop, jobSkills: () => jobSkills, skillName: (id) => jobSkills?.find((x) => x.id === id)?.name || `Skill ${id}`, dropEdit: (n) => { if (n) edits.delete(n); },
     pickPicture: () => picturesWindow(picsOf(rec.kind), { pick: true }),   // (where one was last picked: the folder of its own holds what was made for it)
     things: () => petThings, statFields: () => fields(rec.tree.info, MORE.equip), animateOn: (p) => showOn(p, 'studio'), tryOn: (p) => showOn(p, 'try'), petNow, copyWear: () => { if (leave()) makeWear({ id: rec.id, name: rec.words?.name || '' }); }, showing: (r) => rec === r && !!board, changed: () => changed, tryIt: () => { view = 'try'; picked = null; board = null; draw(); }, changeNumber, copyIt: () => { if (leave()) copyPet({ id: rec.id, name: rec.words?.name || '' }); }, poseFrames, pictureRow, ownFrames,
-    openHere: open, select: (id) => { picked = id; board?.select(id, false); side(); } });
+    mobSkillUsers: () => skillUsers, retype, giveTo, copySkill: () => { if (leave()) copySkill({ id: rec.id, name: isOwnSkill(rec.id) ? rec.words?.name || '' : '' }); },
+    openHere: async (k, id) => { await open(k, id); if (rec?.kind === k && rec.id === id) { toKind(k, id); lookup(find.value); } }, select: (id) => { picked = id; board?.select(id, false); side(); } });
   function makeSpec() {
     if (rec.kind === 'quest') return questSpec();
     if (rec.kind === 'npc') return view === 'dialogue' ? dialogueSpec() : npcLookSpec();
@@ -1521,6 +1595,7 @@ export function thingsTab(host, kinds, blurb) {
     if (rec.kind === 'skill') return skillSpec(forMade());
     if (rec.kind === 'gjob') return gameJobSpec(forMade());
     if (rec.kind === 'gskill') return gameSkillSpec(forMade());
+    if (rec.kind === 'mobskill') return mobSkillSpec(forMade());
     return thingSpec();
   }
   /** What the board shows now, laid out (from where nodes were put, or in columns). */

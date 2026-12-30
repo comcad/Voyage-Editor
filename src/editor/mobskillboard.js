@@ -10,12 +10,10 @@ import { makeAnimation } from './effects.js';
 import { framesOf, standing } from './skillview.js';
 import { atPath, LOOKS as SKILL_LOOKS } from './made.js';
 import { pickGameSkill, problemList } from './classes.js';
-import { EFFECTS, GROUPS, LOOKS, MOST_ALSO, MOST_SUMMONS, WHEN, alsoOf, calledBy, canMake, describeMobSkill, isCurse, isOwnSkill, lookPath, mobSkillLooks, mobSkillProblems, newMobSkill, partsOfSkill, setAlso, setCalled, skillId, skillTypes } from './mobskills.js';
+import { ARRIVALS, EFFECTS, GROUPS, LOOKS, MOST_ALSO, MOST_SUMMONS, WHEN, alsoOf, calledBy, canMake, castPoses, close, describeMobSkill, giveSkill, isCurse, isOwnSkill, lookPath, mobSkillLooks, mobSkillProblems, newMobSkill, partsOfSkill, setAlso, setCalled, skillId, skillTypes, skillsOf } from './mobskills.js';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`, isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const numbers = (o) => Object.keys(isObj(o) ? o : {}).filter((k) => /^\d+$/.test(k)).sort((a, b) => a - b);
-/** The ways monsters it calls can appear, as the game's file has them. */
-const ARRIVALS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 23, 24, 25, 26, 27, 28, 29];
 const DEFAULT_MOTION = { effect: 'burst', mob: 'pulse', affected: 'orbit', tile: 'pulse' };
 
 // ---------------------------------------------------------------- names
@@ -168,20 +166,6 @@ export function mobSkillSpec(c) {
 }
 
 // ---------------------------------------------------------------- the skills a monster has
-const skillsOf = (t) => numbers(t.info?.skill).map((k) => ({ key: k, s: t.info.skill[k] })).filter(({ s }) => isObj(s));
-const close = (list) => Object.fromEntries(list.map((s, i) => [String(i), s]));
-/** The poses a monster can take as it uses one: skill1, skill2... */
-const castPoses = (t) => Object.keys(t).filter((k) => /^skill\d+$/.test(k) && numbers(t[k]).length).map((k) => Number(k.slice(5))).sort((a, b) => a - b);
-/** Gives a monster a skill (`rec`: its record, changed), in a pose it has; a pose for it is made from its attack or its standing when it has none. */
-export function giveSkill(rec, id, ownFrames) {
-  const t = rec.tree, info = (t.info ??= {}), { type, level } = partsOfSkill(id), used = new Set(skillsOf(t).map(({ s }) => Number(s.action) || 1));
-  let made = false;
-  if (!castPoses(t).length && info.link === undefined) { const from = t.attack1 && numbers(t.attack1).length ? 'attack1' : numbers(t.stand).length ? 'stand' : numbers(t.fly).length ? 'fly' : null; if (from) { const f = ownFrames ? ownFrames(t, from) : structuredClone(Object.fromEntries(numbers(t[from]).map((k) => [k, t[from][k]]))); t.skill1 = f; made = true; } }
-  const poses = castPoses(t), action = poses.find((p) => !used.has(p)) || poses[0] || 1;
-  info.skill = close([...skillsOf(t).map(({ s }) => s), { skill: type, action, level, effectAfter: 0 }]);
-  if (!(Number(info.maxMP) > 0)) info.maxMP = 100;   // (one without MP uses none)
-  return made;
-}
 export function mobSkillsBody(t) {
   const l = skillsOf(t);
   return l.length ? h('ul', { class: 'nb-list' }, l.slice(0, 6).map(({ s }) => h('li', null, nameOf('mobskill', skillId(s.skill, s.level))))) : h('span', { class: 'muted' }, 'none');

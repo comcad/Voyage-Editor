@@ -1,4 +1,6 @@
 /** The tools for anything at all: finding, reading, seeing, changing, publishing, zips, scripts. */
+import { describeMobSkill, mobSkillProblems, partsOfSkill, skillId } from '../../src/editor/mobskills.js';
+import { showMobSkill } from './mobskills.mjs';
 import { NOTHING, reactorProblems } from '../../src/editor/reactordata.js';
 import { soundsOfCopy } from '../../src/editor/sounddata.js';
 import { isPetEquip, petFrameAt, wearProblems, wearersOf, wornAt } from '../../src/editor/petwear.js';
@@ -81,6 +83,8 @@ function outline(v, depth, most) {
 let mobSkills = null;
 /** Why a monster can't have a skill at a level, in words; null when it can. */
 export async function noSuchSkill(skill, level) {
+  const s = await api(`/c/mobskill/${skillId(skill, level)}/state`).catch(() => null);
+  if (s?.assets || s?.draft || s?.live) return null;
   mobSkills ??= await fetch('/assets/Skill/MobSkill.img.json').then((r) => r.json());
   const l = mobSkills[skill]?.level;
   if (!l) return `There is no monster skill ${skill}. There is ${Object.keys(mobSkills).filter((k) => /^\d+$/.test(k)).join(', ')}.`;
@@ -91,7 +95,7 @@ const NOT_LOADED = 'the server won’t load it';
 async function mobProblems(tree) {
   const out = [], i = tree.info || {};
   if (i.elemAttr !== undefined && i.elemAttr !== '' && !/^([FILSHDP][1-4])+$/i.test(String(i.elemAttr))) out.push(`Its elements are “${i.elemAttr}”: letters F, I, L, S, H, D or P, each with 1 to 4, or ${NOT_LOADED}.`);
-  for (const [k, s] of Object.entries(isObj(i.skill) ? i.skill : {})) if (isObj(s)) { const why = await noSuchSkill(s.skill, s.level); if (why) out.push(`info/skill/${k}: ${why} With that ${NOT_LOADED}.`); if (!i.link && !tree[`skill${s.action}`]) out.push(`info/skill/${k} takes the pose skill${s.action}, which it hasn’t: it won’t use it.`); }
+  for (const [k, s] of Object.entries(isObj(i.skill) ? i.skill : {})) if (isObj(s)) { const why = await noSuchSkill(s.skill, s.level); if (why) out.push(`info/skill/${k}: ${why} It won’t use it.`); if (!i.link && !tree[`skill${s.action}`]) out.push(`info/skill/${k} takes the pose skill${s.action}, which it hasn’t: it won’t use it.`); }
   const n = Object.keys(tree).filter((k) => /^attack\d+$/.test(k)).map((k) => Number(k.slice(6))).sort((p, q) => p - q);
   if (n.some((v, k) => v !== k + 1)) out.push(`Its attacks are ${n.map((v) => `attack${v}`).join(', ')}: they have to go from attack1 without a gap.`);
   for (const v of n) { const at = tree[`attack${v}`]?.info; if (!at) out.push(`attack${v} has no info (its reach, when it hits), so it is never used: attacks in make_monster gives it one.`); else { if (at.disease) { const why = await noSuchSkill(at.disease, at.level); if (why) out.push(`attack${v}: ${why}`); } if (Number(at.type) === 2 && !at.ball) out.push(`attack${v} throws a ball (type 2) and has none.`); } }
@@ -129,6 +133,7 @@ export async function problemsOf(kind, rec) {
   if (kind === 'job') { const m = await api('/made'), known = new Map(m.classes.flatMap((x) => x.jobs.flatMap((j) => j.quests.map((q) => [q.id, q])))); out.push(...classProblems(rec, known)); }
   if (kind === 'skill') out.push(...skillProblems(rec));
   if (kind === 'gskill') out.push(...gameSkillProblems(rec));
+  if (kind === 'mobskill') { const p = mobSkillProblems(rec); out.push(...p.stop, ...p.note); }
   if (kind === 'cash') { const p = entryProblem(rec.tree, rec.id); if (p) out.push(p); }
   if (kind === 'ui' || kind === 'login') { const p = lookProblem(rec.tree, kind); if (p) out.push(p); }
   return [...out, ...(kind === 'ui' ? [] : await missing(kind, rec, kind === 'login' ? 'bgm:' : ''))];
@@ -174,7 +179,7 @@ export async function publish(kind, id, answer, { along = true, seen = new Set()
 
 // ---------------------------------------------------------------- the tools
 /** What change_number takes: the others are named by too much that can’t be followed. */
-const NUMBERED = ['map', 'pet', 'equip', 'hair', 'face', 'skin'];
+const NUMBERED = ['map', 'pet', 'equip', 'hair', 'face', 'skin', 'mobskill'];
 const CHANGE = obj({
   path: str('Where, with slashes, from the record: "tree/info/price", "words/name", "drops/0/chance". What is on the way and missing is made'),
   set: any('The new value (any JSON)'), merge: { type: 'object', description: 'Put these values into the { ... } there' }, add: any('Put this at the end of the list there (an array, or a numbered { "0": ... })'), remove: bool('Take it out'),
@@ -302,7 +307,7 @@ export default [
   {
     name: 'copy', title: 'Copy something', idempotent: false,
     description: 'Makes a new one of the person’s own from a copy of anything there is, under a free number: a map with everything on it, an NPC, a monster with all its poses, an item, an equip, a quest. Then change the copy with the make_ tools (give its id) or edit.',
-    input: obj({ kind: one(['map', 'npc', 'mob', 'reactor', 'item', 'equip', 'pet', 'quest', 'ui', 'login']), from: str('Which one: its number, or its name'), name: str('What the copy is called'), id: int('The number it gets (a free one when left out)') }, ['kind', 'from']),
+    input: obj({ kind: one(['map', 'npc', 'mob', 'mobskill', 'reactor', 'item', 'equip', 'pet', 'quest', 'ui', 'login']), from: str('Which one: its number, or its name'), name: str('What the copy is called'), id: int('The number it gets (a free one when left out)') }, ['kind', 'from']),
     async run({ kind, from, name, id }, a) {
       const n = await idOf(kind, from, a), rec = await open(kind, n), to = await numberFor(kind, id, n);
       if (kind === 'equip' && Math.floor(to / 10000) !== Math.floor(n / 10000)) wrong(`Its number has to start with ${Math.floor(n / 10000)}, as the one it copies does.`);
@@ -550,6 +555,7 @@ async function view(x, a) {
   if (icon) a.show(strip([{ canvas: icon, origin: [0, icon.height] }], { ground: false }), 'Its icon:');
   if (kind === 'equip' && isPetEquip(rec.id)) await wornOnPets(rec, a, x.pose);
   else if (kind === 'equip' && Object.keys(rec.tree).some((k) => k !== 'info')) await wear(rec, a, x.pose);
+  if (kind === 'mobskill') { a.line(`${name}: ${describeMobSkill(rec.id, rec.tree)}.`); await showMobSkill(rec, a); return; }
   if (kind === 'skill' || kind === 'gskill') for (const g of ['effect', 'effect0', 'ball', 'hit', 'affected']) { const list = [], group = rec.tree[g]; for (const f of Object.values(group?.[0]?._canvas ? group : group?.[0] || {})) if (f?._canvas && list.length < 8) { const c = await pictureOf(f, 'Skill'); if (c) list.push({ canvas: c, origin: f.origin || [0, 0], delay: f.delay || 100 }); } if (list.length) a.show(strip(list), `${g}:`); }
 }
 /** The picture of what an entry of the Cash Shop sells. */

@@ -6,6 +6,8 @@ import { ANIMATION, animation, kept } from './art.mjs';
 import { canvasOf, character, pictureOf, poseFrames, posesOf, strip, sheet, trim } from '../draw.mjs';
 import { noSuchSkill, publish, problemsOf, wear } from './general.mjs';
 import { placeLife, PLACE } from './maps.mjs';
+import { mobSkillOf } from './mobskills.mjs';
+import { giveCastPose, partsOfSkill } from '../../src/editor/mobskills.js';
 
 const folderOf = (name) => slug(name, 30).replace(/_/g, ' ');
 const iconNode = (k) => ({ origin: [-Math.round((32 - k.canvas.width) / 2), k.canvas.height], ...k.node });
@@ -148,10 +150,11 @@ const lit = (c) => { const x = canvasOf(c.width, c.height), g = x.getContext('2d
 const AIMS = { close: 'whoever is in reach', shot: 'one, at once', ball: 'one, with something that flies', spots: 'several spots on the ground', high_spots: 'several spots at a set height' };
 const ATTACK = obj({
   kind: one(Object.keys(AIMS), Object.entries(AIMS).map(([k, v]) => `${k}: ${v}`).join('; ')), reach: int('How far it reaches, in pixels', { minimum: 10, maximum: 3000 }), both_sides: bool('For close: behind it too'), spots: int('How many spots at once (4)', { minimum: 1, maximum: 30 }), after_ms: int('How long into the pose it hits', { minimum: 0, maximum: 10000 }), damage: int('Its attack for this one (its own when left out)', { minimum: 1 }), magic: bool('Magic damage'), mp: int('MP it takes (0)', { minimum: 0 }), knocks_back: bool(),
-  gives: obj({ skill: int('Its number: guide tables (Monster skills), 120 seal, 121 darkness, 122 weakness, 123 stun, 124 curse, 125 poison, 126 slow, 127 dispel, 128 seduce'), level: int(undefined, { minimum: 1 }) }, ['skill', 'level'], 'A bad state for whoever it hits'), ball: ANIMATION, hit: ANIMATION, effect: ANIMATION, warning: ANIMATION,
+  gives: obj({ id: ref('A monster skill that curses, the person’s own or the game’s'), skill: int('Or what it does: 120 seal, 121 darkness, 122 weakness, 123 stun, 124 curse, 125 poison, 126 slow, 127 dispel, 128 seduce'), level: int('and its level', { minimum: 1 }) }, [], 'A bad state for whoever it hits'), ball: ANIMATION, hit: ANIMATION, effect: ANIMATION, warning: ANIMATION,
 }, [], 'One attack. ball: what flies; hit: on whoever is hit; effect: on the monster itself; warning: on the ground before spots hit');
-const MOBSKILL = obj({ skill: int('Its number: guide tables (Monster skills), 100 attack up, 114 heal, 120 seal, 121 darkness...'), level: int(undefined, { minimum: 1 }), pose: int('Which pose it takes: 1 is skill1 (1 when left out)', { minimum: 1, maximum: 9 }), after_ms: int('How long into the pose it happens (0)', { minimum: 0 }) }, ['skill', 'level']);
-async function skillLevel(skill, level) { const why = await noSuchSkill(skill, level); if (why) wrong(why); }
+const MOBSKILL = obj({ id: ref('A monster skill, the person’s own (make_monster_skill) or the game’s'), skill: int('Or what it does: guide tables (Monster skills), 100 attack up, 114 heal, 120 seal, 121 darkness...'), level: int('and its level', { minimum: 1 }), pose: int('Which pose it takes: 1 is skill1 (1 when left out)', { minimum: 1, maximum: 9 }), after_ms: int('How long into the pose it happens (0)', { minimum: 0 }) });
+/** Which one is meant, as a monster keeps it: { skill, level }. */
+async function skillLevel(s, a) { const { type: skill, level } = partsOfSkill(await mobSkillOf(s, a)), why = await noSuchSkill(skill, level); if (why) wrong(why); return { skill, level }; }
 
 export default [
   {
@@ -326,7 +329,7 @@ export default [
         if (at.damage !== undefined) n.PADamage = at.damage;
         if (at.magic !== undefined) { if (at.magic) n.magic = 1; else delete n.magic; }
         if (at.knocks_back !== undefined) { if (at.knocks_back) n.knockback = 1; else delete n.knockback; }
-        if (at.gives) { await skillLevel(at.gives.skill, at.gives.level); n.disease = at.gives.skill; n.level = at.gives.level; }
+        if (at.gives) { const g = await skillLevel(at.gives, a); n.disease = g.skill; n.level = g.level; }
         for (const [q, slot] of [['ball', 'ball'], ['hit', 'hit'], ['effect', 'feet'], ['warning', 'feet']]) if (at[q]) n[q === 'warning' ? 'areaWarning' : q] = await kept(await animation(at[q], slot, 'mob', a), 'mob', `${pre}_${k}_${q}`, folder);
         if (n.type === 2 && !n.ball) wrong(`${k} throws a ball: give it one (ball).`);
         if (n.conMP > (Number(inf.maxMP) || 0)) a.note(`${k} uses ${n.conMP} MP and it has ${Number(inf.maxMP) || 0}: it can’t do it. Give it mp.`);
@@ -335,7 +338,9 @@ export default [
       }
       if (x.skills) {
         const l = [];
-        for (const s of x.skills) { await skillLevel(s.skill, s.level); const no = s.pose ?? 1; if (!isObj(tree[`skill${no}`])) wrong(`Using a skill takes a pose: it has no skill${no}. Give it one in poses. It has ${posesOf(tree).join(', ')}.`); l.push({ skill: s.skill, level: s.level, action: no, effectAfter: s.after_ms ?? 0 }); }
+        if (x.skills.length && giveCastPose(tree)) a.line('It had no pose for using a skill, so it got one (skill1), a copy of another: poses gives it one of its own.');
+        if (x.skills.length && x.mp === undefined && !(Number(inf.maxMP) > 0)) { inf.maxMP = 100; a.line('It had no MP, which skills take, so it has 100 now.'); }
+        for (const s of x.skills) { const { skill, level } = await skillLevel(s, a), no = s.pose ?? 1; if (!isObj(tree[`skill${no}`])) wrong(`Using a skill takes a pose: it has no skill${no}. Give it one in poses. It has ${posesOf(tree).join(', ')}.`); l.push({ skill, level, action: no, effectAfter: s.after_ms ?? 0 }); }
         if (l.length) inf.skill = Object.fromEntries(l.map((s, n) => [n, s])); else delete inf.skill;
       }
       if (x.name) rec.words = { ...rec.words, name: x.name };

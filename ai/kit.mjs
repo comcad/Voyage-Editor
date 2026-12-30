@@ -87,11 +87,11 @@ export class Answer {
 }
 
 // ---------------------------------------------------------------- the kinds of things
-export const KIND_WORDS = { emote: 'changed expression of the game', hits: 'changed hit numbers of the game', map: 'map', npc: 'NPC', mob: 'monster', reactor: 'reactor', item: 'item', equip: 'equip', pet: 'pet', quest: 'quest', job: 'class', skill: 'skill', gjob: 'game job', gskill: 'game skill', ui: 'UI look', login: 'login screen', cash: 'Cash Shop entry', hair: 'hair', face: 'face', skin: 'skin colour', salon: 'beauty parlour' };
+export const KIND_WORDS = { emote: 'changed expression of the game', hits: 'changed hit numbers of the game', map: 'map', npc: 'NPC', mob: 'monster', mobskill: 'monster skill', reactor: 'reactor', item: 'item', equip: 'equip', pet: 'pet', quest: 'quest', job: 'class', skill: 'skill', gjob: 'game job', gskill: 'game skill', ui: 'UI look', login: 'login screen', cash: 'Cash Shop entry', hair: 'hair', face: 'face', skin: 'skin colour', salon: 'beauty parlour' };
 export const THINGS = Object.keys(KIND_WORDS);
-export const DIRS = { map: 'maps', npc: 'npcs', equip: 'equips', item: 'items', pet: 'pets', mob: 'mobs', reactor: 'reactors', job: 'jobs', skill: 'skills', ui: 'ui', login: 'ui', gskill: 'skills', gjob: 'jobs', cash: 'cash', hair: 'hairs', face: 'faces', skin: 'skins' };
+export const DIRS = { map: 'maps', npc: 'npcs', equip: 'equips', item: 'items', pet: 'pets', mob: 'mobs', mobskill: 'mobskills', reactor: 'reactors', job: 'jobs', skill: 'skills', ui: 'ui', login: 'ui', gskill: 'skills', gjob: 'jobs', cash: 'cash', hair: 'hairs', face: 'faces', skin: 'skins' };
 /** Which pictures a kind is drawn with. */
-export const PICS = { map: 'map', npc: 'npc', equip: 'equip', item: 'item', pet: 'pet', mob: 'mob', reactor: 'reactor', job: 'job', skill: 'skill', gjob: 'job', gskill: 'skill', ui: 'ui', login: 'ui', hair: 'hair', face: 'face', skin: 'skin' };
+export const PICS = { map: 'map', npc: 'npc', equip: 'equip', item: 'item', pet: 'pet', mob: 'mob', mobskill: 'mobskill', reactor: 'reactor', job: 'job', skill: 'skill', gjob: 'job', gskill: 'skill', ui: 'ui', login: 'ui', hair: 'hair', face: 'face', skin: 'skin' };
 const clean = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const full = (k, r) => (k === 'map' ? [r.sub, r.name].filter(Boolean).join(': ') : r.name);
 
@@ -156,6 +156,7 @@ export async function freeNumber(kind, from, to, step = 1) {
 export const newNumber = (kind, like = 0) => {
   if (kind === 'npc') return freeNumber('npc', 9800000, 9899999);
   if (kind === 'mob') return freeNumber('mob', 9800000, 9899999);
+  if (kind === 'mobskill') return api(`/free/mobskill?from=${Math.floor(like / 1000)}`).then((r) => r.id);
   if (kind === 'reactor') return freeNumber('reactor', 9990000, 9999999);
   if (kind === 'map') return freeNumber('map', 985000000, 989999900, 100);
   if (kind === 'equip' && isTool(like)) return api('/free/tool').then((r) => r.id);

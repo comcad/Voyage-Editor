@@ -69,6 +69,7 @@ Voyage-Bots/
 | 🎬 | **Animate** | An equip worn by a character, or an NPC or a monster, large, in any pose and frame, playing or still: click a part and drag it into place, size it (that picture or all of it, by percent or by its height in pixels), turn it about the point it is held by, flip it, paint its pixels or put it in another layer, and see it on the character as you go. **Save** makes what you changed pictures of yours; the game's own pictures are left as they are |
 | 🖌️ | **Draw** | A drawing board right in the editor, for a picture that is there or a new one: **Draw...** beside a picture, **Draw one...** in every window of pictures. Pencil, eraser, fill, line, box, circle, darker and lighter, select and move, copy and paste (a picture from another program too), flip, mirror, brush sizes, layers, undo and redo; the picture's own colours, shades of any colour and the game's own hair, skin and eye shades. Mouse, pen or finger |
 | 👾 | **Mobs** | A monster's stats (with plain names), its poses and their frames, a preview and Animate, and its **drops**: items and mesos, each with its chance, published into the `customs` folder where Voyage-Server reads them in place of its database's. Make one from a copy or from a picture |
+| 💀 | **What monsters can do** | On the Mobs tab, under **Skills**: a curse, a heal, a guard, a call for others, a cloud that hurts. The game's changed, or your own: how strong, how often, how far, from how little HP, whom it calls, several at once, and its animations, with a preview of a monster using it (saved as a GIF). Give it to a monster there or on the monster's own board, or have an attack give a curse with its blow |
 | 📦 | **Reactors** | On the Mobs tab: the boxes, plants, levers and altars of a map, the game's changed or your own from one picture or a copy. Its states on a board, each wired to the next by what moves it on (a hit, a step, a skill, an item dropped on it, time), and **what it does** when it breaks without writing code: drops, monsters, an NPC, a message, music, a sound, a trip to another map. **Try it** has you hit it before it is in the game |
 | 🔊 | **Sounds** | What a monster sounds like when it is hit, dies, appears and attacks, and what hitting a reactor does: listen to each, bring in an MP3, take another monster's, or silence it |
 | 📜 | **Quests** | A quest as a flow, from the NPC that gives it to what finishing it gives, with the items to bring, monsters to hunt, quests needed and items given wired in; levels, EXP, mesos and fame in boxes of their own |
@@ -195,7 +196,8 @@ Other `conf/*.conf` files are read too (each key in only one file), and `node se
 |---|---|
 | A map | Its NPCs, monsters, reactors, pictures and music, and the maps its portals lead to |
 | An NPC | Its dialogue and shop, the items in them, and the quests it gives or takes back |
-| A monster | Its drops, its sounds, and the monsters it turns into |
+| A monster | Its drops, its sounds, the skills it uses, and the monsters it turns into |
+| A monster skill | The monsters it calls, and the other skills it does with it |
 | A reactor | What it drops and brings out, the skills and items it waits for, and its sounds |
 | An item | What is in it, and the monsters it summons |
 | A quest | Its NPCs, items and monsters, and the quests before and after it |
@@ -457,6 +459,7 @@ Voyage-Editor/
 │   │   ├── uiart.js, uilook.js # a look's pictures; what is in a look (also used by the server)
 │   │   ├── recolour.js, lookworker.js # colours of a picture changed, in the page or beside it
 │   │   ├── skillview.js  # a skill shown as a character uses it
+│   │   ├── mobskills.js, mobskillboard.js, mobskillview.js # what monsters can do (also used by the server); its board; a monster shown using it
 │   │   ├── nodes.js      # the node board: dragging, wiring, panning, zooming
 │   │   ├── studio.js     # the Animate view: an equip on a character, or an NPC, to move, turn and paint live
 │   │   ├── drawboard.js  # the drawing board, wherever a picture is drawn or painted

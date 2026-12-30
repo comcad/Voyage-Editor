@@ -183,3 +183,26 @@ export function withMobSkills(base, skills) {
   }
   return out;
 }
+
+// ---------------------------------------------------------------- on a monster
+/** The skills a monster has: [{ key, s }], s as the monster keeps it: { skill, level, action (the pose), effectAfter }. */
+export const skillsOf = (t) => numbers(t.info?.skill).map((k) => ({ key: k, s: t.info.skill[k] })).filter(({ s }) => isObj(s));
+export const close = (list) => Object.fromEntries(list.map((s, i) => [String(i), s]));
+/** The poses a monster can take as it uses one: skill1, skill2... */
+export const castPoses = (t) => Object.keys(t).filter((k) => /^skill\d+$/.test(k) && numbers(t[k]).length).map((k) => Number(k.slice(5))).sort((a, b) => a - b);
+/** Makes a pose for using a skill when a monster has none: a copy of its attack or its standing. Whether it did. */
+export function giveCastPose(t, ownFrames) {
+  if (castPoses(t).length || t.info?.link !== undefined) return false;
+  const from = ['attack1', 'stand', 'fly'].find((p) => numbers(t[p]).length);
+  if (!from) return false;
+  t.skill1 = ownFrames ? ownFrames(t, from) : structuredClone(Object.fromEntries(numbers(t[from]).map((k) => [k, t[from][k]])));
+  return true;
+}
+/** Gives a monster a skill (`rec`: its record, changed), in a pose it has or gets. Whether it got a pose. */
+export function giveSkill(rec, id, ownFrames) {
+  const t = rec.tree, info = (t.info ??= {}), { type, level } = partsOfSkill(id), used = new Set(skillsOf(t).map(({ s }) => Number(s.action) || 1));
+  const made = giveCastPose(t, ownFrames), poses = castPoses(t), action = poses.find((p) => !used.has(p)) || poses[0] || 1;
+  info.skill = close([...skillsOf(t).map(({ s }) => s), { skill: type, action, level, effectAfter: 0 }]);
+  if (!(Number(info.maxMP) > 0)) info.maxMP = 100;   // (one without MP uses none)
+  return made;
+}

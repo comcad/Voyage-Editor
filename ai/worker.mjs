@@ -14,6 +14,7 @@ import maps from './tools/maps.mjs';
 import art from './tools/art.mjs';
 import gear from './tools/gear.mjs';
 import reactors from './tools/reactors.mjs';
+import mobskills from './tools/mobskills.mjs';
 import skills from './tools/skills.mjs';
 import ui from './tools/ui.mjs';
 import shop from './tools/shop.mjs';
@@ -21,7 +22,7 @@ import pets from './tools/pets.mjs';
 import player from './tools/player.mjs';
 
 config.sheets = false;   // (the editor's server sends every file as it is)
-const ALL = [...general, ...people, ...maps, ...gear, ...reactors, ...pets, ...player, ...skills, ...ui, ...shop, ...art], TOOLS = new Map(ALL.map((t) => [t.name, t]));
+const ALL = [...general, ...people, ...maps, ...gear, ...mobskills, ...reactors, ...pets, ...player, ...skills, ...ui, ...shop, ...art], TOOLS = new Map(ALL.map((t) => [t.name, t]));
 const PRIVATE = new Set(['plain', 'nulls', 'short']);
 /**
  * A schema as it is told: without what only read() looks at, and what many tools take (a picture, an animation, other

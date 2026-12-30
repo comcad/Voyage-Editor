@@ -35,7 +35,7 @@ export const SOURCE = obj({
   svg: str('An SVG drawing you write yourself: "<svg xmlns=... viewBox=...>...</svg>". Good for icons, signs, effects and simple sprites'),
   pixels: obj({ rows: arr(str(), 'One text for each row, one letter for each pixel; a dot or a space is see-through'), colours: { type: 'object', additionalProperties: { type: 'string' }, description: 'Which colour each letter is: { "a": "#e0a040" }' } }, ['rows', 'colours'], 'Pixel art, drawn letter by letter'),
   picture: str('One of the person’s own pictures, by its name'),
-  game: obj({ kind: one(['npc', 'mob', 'reactor', 'item', 'equip', 'pet', 'skill', 'gskill', 'map', 'hair', 'face'], 'What it is of'), id: str('Its number or name'), path: str('Which of its pictures, as "stand/0" or "info/icon" (its icon or first frame when left out)') }, ['kind', 'id'], 'A copy of one of the game’s pictures, to change'),
+  game: obj({ kind: one(['npc', 'mob', 'mobskill', 'reactor', 'item', 'equip', 'pet', 'skill', 'gskill', 'map', 'hair', 'face'], 'What it is of'), id: str('Its number or name'), path: str('Which of its pictures, as "stand/0" or "info/icon" (its icon or first frame when left out)') }, ['kind', 'id'], 'A copy of one of the game’s pictures, to change'),
   cut_out: { type: 'string', enum: ['auto', 'yes', 'no'], description: 'Take the plain background round it away. auto (when left out): only when it has one and nothing see-through' },
   trim: bool('Cut the empty edges off (true when left out)'), crop: arr(num(), 'Only this part of it: [left, top, width, height]', { minItems: 4, maxItems: 4 }),
   width: int('How wide it is made, in pixels; the height follows unless given', { minimum: 1, maximum: MOST_SIDE }), height: int('How tall it is made', { minimum: 1, maximum: MOST_SIDE }),
@@ -175,7 +175,7 @@ async function gamePicture({ kind, id, path: at }, answer) {
   let t = rec.tree;
   if (t.info?.link && (kind === 'npc' || kind === 'mob' || kind === 'reactor')) t = (await open(kind, Number(t.info.link))).tree;
   const first = (o, depth = 0) => { for (const [k, v] of Object.entries(o || {})) { if (!isObj(v) || k === 'info') continue; if (typeof v._canvas === 'string') return v; if (depth < 3) { const f = first(v, depth + 1); if (f) return f; } } return null; };
-  let node = at ? at.split('/').reduce((o, k) => (isObj(o) ? o[k] : undefined), t) : kind === 'item' || kind === 'equip' || kind === 'pet' ? t.info?.icon : kind === 'skill' || kind === 'gskill' ? t.icon : first(t.stand || t.fly || t);
+  let node = at ? at.split('/').reduce((o, k) => (isObj(o) ? o[k] : undefined), t) : kind === 'item' || kind === 'equip' || kind === 'pet' ? t.info?.icon : kind === 'skill' || kind === 'gskill' ? t.icon : first(t.stand || t.fly || (kind === 'mobskill' && t.effect) || t);
   if (isObj(node) && typeof node._canvas !== 'string') node = first(node);
   if (look && typeof node?._canvas !== 'string') { const l = []; eachPicture(t, (_, p) => l.push(p)); wrong(`${kind} ${n} has no picture ${at || ''}. It has: ${l.slice(0, 60).join(', ')}.`); }
   if (typeof node?._canvas !== 'string') wrong(`${kind} ${n} has no picture ${at || ''}. Its parts: ${Object.keys(t).filter((k) => !k.startsWith('_')).join(', ')}.`);
@@ -183,7 +183,7 @@ async function gamePicture({ kind, id, path: at }, answer) {
 }
 /** One of yours by name, of a kind or else of any. */
 export async function mine(name, kind = null) {
-  const kinds = [...new Set([kind, 'npc', 'mob', 'reactor', 'item', 'equip', 'pet', 'map', 'skill', 'job', 'ui'].filter(Boolean))];
+  const kinds = [...new Set([kind, 'npc', 'mob', 'mobskill', 'reactor', 'item', 'equip', 'pet', 'map', 'skill', 'job', 'ui'].filter(Boolean))];
   for (const k of kinds) { const list = await api(`/pictures/${k}`), p = list.find((x) => x.name === name) || list.find((x) => x.label === name); if (p) return { ...p, kind: k, dir: DIRS[k] }; }
   return null;
 }

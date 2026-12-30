@@ -26,7 +26,7 @@ config.sheets = false;
 setCharSprites(false);
 void GlobalFonts;
 export const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
-export const FAMILY = { map: 'Map', npc: 'Npc', mob: 'Mob', reactor: 'Reactor', item: 'Item', pet: 'Item', equip: 'Character', quest: 'Quest', job: 'Skill', skill: 'Skill', gjob: 'Skill', gskill: 'Skill', ui: 'UI', login: 'UI', hair: 'Character', face: 'Character', skin: 'Character' };
+export const FAMILY = { map: 'Map', npc: 'Npc', mob: 'Mob', mobskill: 'Skill', reactor: 'Reactor', item: 'Item', pet: 'Item', equip: 'Character', quest: 'Quest', job: 'Skill', skill: 'Skill', gjob: 'Skill', gskill: 'Skill', ui: 'UI', login: 'UI', hair: 'Character', face: 'Character', skin: 'Character' };
 const MOST = 1400;   // (as large as an AI looks at one)
 /** Behind see-through pictures: light squares, or `dark`. */
 export function board(ctx, w, h, dark = false) { ctx.fillStyle = dark ? '#3a3d44' : '#e9ebef'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = dark ? '#43464e' : '#dfe2e8'; for (let y = 0; y < h; y += 8) for (let x = (y / 8) % 2 ? 8 : 0; x < w; x += 16) ctx.fillRect(x, y, 8, 8); }

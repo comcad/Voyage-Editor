@@ -177,9 +177,26 @@ const REACTORS = `make_reactor does all of this; set_sounds the sounds; edit_map
 - Nobody sees a state without a picture; an end needs none.
 - One of the game's that is changed changes everywhere it stands, and quests or party quests may need it: a copy (like) is safer.
 - What the game's own do is on the game server and can't be read here.`;
+const MOBSKILLS = `# Monster skills
+
+**A monster has skills besides its attacks**: every now and then it takes one of them by chance, among those it can use at that moment, stands in the pose the monster has it in (skill1, skill2...), and it happens. A curse can also come with a blow: an attack's gives, in make_monster.
+
+**Their numbers** are what they do and a level: 120003 is Seal (120), level 3. Levels 1 to 176 are the game's, 177 to 255 the person's own. search (kind mobskill) finds the game's by what they do ("Seal"), with their values; view shows them.
+
+**make_monster_skill**: does says what; values how strong and how long; every, mp, below_hp and chance when; reach whom; looks what is seen. monsters gives it to them at once.
+- A boss that calls for help when it is weak: { "name": "Call the guard", "does": "call_monsters", "calls": ["Orange Mushroom", "Orange Mushroom"], "most": 4, "below_hp": 50, "every": 60, "monsters": ["9800001"] }.
+- Two things at once: make one, then name it in the also of the other.
+- With copies and recolour the game's own pictures go a long way: { "like": "120003", "recolour": { "hue": 200 } }.
+
+**Good to know**
+- time is in seconds here. Keep Stun to 2 to 4, Seduce to 5 or so, the others to 10 to 30.
+- Two monsters with a stun every 5 seconds leave a player nothing to do: every 20 or more, or a small reach.
+- One that says which way (seduce) and one that banishes need more: the answer says what.
+- While a monster has one kind of guard (weapon or magic), the other kind does nothing on it.
+- One of the game's own that is changed changes for every monster that has it: like makes a new one.`;
 const LIMITS = `What can't be made here, with any tool. Say so, and offer what is near it.
 
-- **New monster skills or summons.** A monster can use any the game has, at its levels (guide tables).
+- **A monster skill that does something no monster of the game can do.** make_monster_skill makes new ones from everything they can do: strength, time, reach, chance, who is called, looks, and several at once.
 - **Hearing a sound.** You set them (set_sounds) and can't listen: the person does, on the board.
 - **What the game server keeps to itself:** what the game's own monsters drop, what its own NPCs sell, and its own scripts can't be read. They can be replaced as a whole.
 - **Clothes, shoes, gloves and capes from one picture.** They move with the body: recolour one of the game's, or give a picture for each pose with set_picture.
@@ -197,8 +214,9 @@ export const TOPICS = {
   equips: page('Equips', 'who can wear it, its stats, its poses', '', ['Equips']),
   pets: page('Pets', 'animations, commands, lines, clothes, evolving', 'make_pet writes nearly all of this for you; its lines and clothes are under "pet" in edit. What pets wear is an equip (1802000 to 1809099, the last three digits below 100): make_pet_equip puts it on them, and its for_pets says which pets can use it (the game’s tools and rings too). Its does makes a pet tool (1812008 to 1812999): no look, only what the pet does with it.', ['Pets']),
   looks: page('Hair, faces and skin colours', 'the person’s own looks for players, expressions, beauty parlours, coupons', LOOKS, ['Hair, faces and skin colours', 'Beauty parlours', 'Coupons and expressions']),
-  monsters: page('Monsters', 'stats, attacks, skills, drops, elements', 'make_monster does all of this. A pose named attack1 is only a picture until attacks gives it a reach and a time: { "attack1": { "kind": "ball", "reach": 300, "damage": 90, "after_ms": 500, "ball": {...}, "hit": {...} } }. A skill (heal, seal, summon...) takes a pose skill1. A value the game server can’t read stops the monster from loading: check tells, and publish leaves it out. What the game’s own monsters drop is on the game server and can’t be read here, so drops for one of them are a whole new list. set_sounds says what it sounds like: hit, dying, appearing, attack1, skill1, attack1_on_player.', ['Monsters', 'Elements', 'Monster skills']),
+  monsters: page('Monsters', 'stats, attacks, skills, drops, elements', 'make_monster does all of this. A pose named attack1 is only a picture until attacks gives it a reach and a time: { "attack1": { "kind": "ball", "reach": 300, "damage": 90, "after_ms": 500, "ball": {...}, "hit": {...} } }. A skill (heal, seal, summon...) takes a pose skill1: one is made when it has none. make_monster_skill makes new skills and gives them to monsters; an attack can give a curse with its blow (gives). A value the game server can’t read stops the monster from loading: check tells, and publish leaves it out. What the game’s own monsters drop is on the game server and can’t be read here, so drops for one of them are a whole new list. set_sounds says what it sounds like: hit, dying, appearing, attack1, skill1, attack1_on_player.', ['Monsters', 'Elements', 'Monster skills']),
   reactors: page('Reactors and sounds', 'boxes, plants, levers and altars on maps: states, what moves them on, what they do; and the sounds of monsters and reactors', REACTORS, ['Reactors', 'Sounds of monsters and reactors']),
+  monster_skills: page('Monster skills', 'what monsters can do: cursing, healing, calling others; making new ones', MOBSKILLS, ['Monster skills']),
   npcs: page('NPCs', 'looks, shops, dialogues', 'make_npc, set_dialogue and set_shop write all of this for you. What the game’s own NPCs sell is on the game server and can’t be read here, so a shop given to one of them takes the place of all of it.', ['NPCs', 'Text codes']),
   quests: page('Quests', 'what they need, give and say', 'make_quests writes all of this for you.', ['Quests', 'Quest log areas', 'Text codes']),
   classes: page('Classes', 'jobs, levels and questlines', '', ['Classes', 'Job numbers']),

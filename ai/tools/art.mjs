@@ -7,7 +7,7 @@ import { SOURCE, RECOLOUR, make, framesOf, keep, sizeTo, recoloured, within, byt
 import { canvasOf, sheet, strip, pictureOf, FAMILY, poseFrames } from '../draw.mjs';
 import { publish, problemsOf, wear } from './general.mjs';
 
-const FOR = ['npc', 'mob', 'reactor', 'item', 'equip', 'pet', 'map', 'skill', 'job', 'ui'];
+const FOR = ['npc', 'mob', 'mobskill', 'reactor', 'item', 'equip', 'pet', 'map', 'skill', 'job', 'ui'];
 export const SHEET = obj({ columns: int('Frames across', { minimum: 1, maximum: 40 }), rows: int('Rows of them (1)', { minimum: 1, maximum: 40 }), count: int('How many in all', { minimum: 1, maximum: 100 }) }, ['columns'], 'The picture is a sheet of frames in equal boxes: cut it up');
 export const ANIMATION = obj({
   picture: SOURCE, frames: arr(SOURCE, 'Pictures, one after another', { maxItems: 40 }), sheet: SHEET,
@@ -75,8 +75,8 @@ export default [
   },
   {
     name: 'set_picture', title: 'Put a picture on something', idempotent: true,
-    description: 'Changes how something that is there looks: a pose of an NPC or a monster ("stand", "move", "attack1"), a state of a reactor ("0", or "0/hit" as it is hit), any one picture of anything by its path ("info/icon", "stand1/0/weapon", "default/default"), or an animation of a skill ("effect", "ball", "hit", "affected"). With only recolour, every picture under that path (or all of it) gets other colours. A picture put in another’s place keeps its joint, so a hat stays on the head.',
-    input: obj({ kind: one(['npc', 'mob', 'reactor', 'item', 'equip', 'pet', 'skill', 'gskill', 'job']), id: str('Its number, or its name'), at: str('A pose or a path; left out with recolour: all of it'), animation: ANIMATION, recolour: RECOLOUR, move: arr(num(), 'Then moved by so many pixels, [right, down]', { minItems: 2, maxItems: 2 }), keep_size: bool('A single picture is made as large as the one it takes the place of (true when left out)'), publish: bool('Put it in the game too') }, ['kind', 'id']),
+    description: 'Changes how something that is there looks: a pose of an NPC or a monster ("stand", "move", "attack1"), a state of a reactor ("0", or "0/hit" as it is hit), any one picture of anything by its path ("info/icon", "stand1/0/weapon", "default/default"), or an animation of a skill ("effect", "ball", "hit", "affected"; of a monster skill "effect", "mob", "affected", "tile/0"). With only recolour, every picture under that path (or all of it) gets other colours. A picture put in another’s place keeps its joint, so a hat stays on the head.',
+    input: obj({ kind: one(['npc', 'mob', 'mobskill', 'reactor', 'item', 'equip', 'pet', 'skill', 'gskill', 'job']), id: str('Its number, or its name'), at: str('A pose or a path; left out with recolour: all of it'), animation: ANIMATION, recolour: RECOLOUR, move: arr(num(), 'Then moved by so many pixels, [right, down]', { minItems: 2, maxItems: 2 }), keep_size: bool('A single picture is made as large as the one it takes the place of (true when left out)'), publish: bool('Put it in the game too') }, ['kind', 'id']),
     async run(x, a) {
       const n = await idOf(x.kind, x.id, a), rec = await open(x.kind, n), name = nameOf(x.kind, rec) || `${x.kind}${n}`, folder = slug(name, 30).replace(/_/g, ' '), keys = (x.at || '').split('/').filter(Boolean), fam = FAMILY[x.kind];
       const get = (k) => k.reduce((o, q) => (isObj(o) ? o[q] : undefined), rec.tree), now = get(keys);
@@ -91,7 +91,7 @@ export default [
           const k = await keep(c, x.kind, `${slug(name, 22)}_${slug(last, 12)}`, { folder }); parent[last] = replaced(now || {}, k, icon ? 'icon' : 'share');
           if (last === 'icon' && 'iconRaw' in parent) parent.iconRaw = structuredClone(parent.icon);
         } else {
-          const slot = ['skill', 'gskill'].includes(x.kind) ? keys[0] : /^(bullet|ball|hit)$/.test(last) ? 'ball' : 'feet', list = await animation(x.animation, ['effect', 'effect0', 'ball', 'hit', 'affected'].includes(slot) ? slot : 'feet', x.kind, a), was = isObj(now) ? Object.fromEntries(Object.entries(now).filter(([k]) => !/^\d+$/.test(k) && k !== '_order')) : {};
+          const slot = ['skill', 'gskill', 'mobskill'].includes(x.kind) ? keys[0] : /^(bullet|ball|hit)$/.test(last) ? 'ball' : 'feet', list = await animation(x.animation, ['effect', 'effect0', 'ball', 'hit', 'affected', ...(x.kind === 'mobskill' ? ['mob', 'tile'] : [])].includes(slot) ? slot : 'feet', x.kind, a), was = isObj(now) ? Object.fromEntries(Object.entries(now).filter(([k]) => !/^\d+$/.test(k) && k !== '_order')) : {};
           if (rec.tree.info?.link) wrong(`It looks like ${rec.tree.info.link} (info/link). Give it all its looks with make_${x.kind} first.`);
           parent[last] = { ...was, ...(await kept(list, x.kind, `${slug(name, 20)}_${slug(last, 10)}`, folder, x.kind === 'mob' || x.kind === 'pet' ? (f) => ({ lt: [-f.origin[0], -f.origin[1]], rb: [f.canvas.width - f.origin[0], f.canvas.height - f.origin[1]] }) : undefined)) };
         }

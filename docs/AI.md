@@ -44,11 +44,12 @@ The app has to be able to reach the editor. An app on your computer or your netw
 | Maps: ground, platforms, ropes, portals, objects, who is on them | `make_map`, `edit_map`, `read_map` |
 | To learn from the game's maps, compare with them, or take parts of them | `analyze_map`, `list_pieces`, `edit_map` (`copy_from`) |
 | To find what looks or plays wrong on a map | `lint_map` |
+| What monsters can do: curses, healing, guards, calling others, clouds | `make_monster_skill` |
 | Classes and skills | `make_class`, `make_skill` |
 | The UI, on computers and phones, and the login screen | `edit_look`, `read_look` |
 | What the Cash Shop sells, where and for how much, with a picture of it | `read_shop`, `edit_shop`, `shop_drafts` |
 | Pictures and music of your own | `make_picture`, `set_picture`, `organise_pictures`, `add_music`, `upload_link` |
-| Another number for a map, a pet, what pets wear, a hair, a face or a skin colour | `change_number` |
+| Another number for a map, a pet, what pets wear, a hair, a face, a skin colour or a monster skill | `change_number` |
 | Anything else about anything | `open`, `edit`, `copy` |
 | To see it, check it, put it in the game | `view`, `check`, `publish`, `unpublish` |
 | To see whether players really get it | `check_live` |
@@ -59,7 +60,7 @@ It can also change the game's own things, as you can. The game's files themselve
 
 ## What it can't do
 
-- Give a monster new skills or new summons. It can use the ones the game has.
+- Give a monster a skill that does something no monster of the game can do. It makes new ones from what they can do.
 - Hear a sound. It can set them; you listen on the board, under Sounds.
 - Read what the game's own monsters drop, what its NPCs sell, or its scripts. The editor doesn't have these, but it can replace them.
 - Make clothes, shoes, gloves or capes from one picture.

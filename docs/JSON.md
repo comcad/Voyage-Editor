@@ -17,6 +17,7 @@ A guide to the JSON behind everything Voyage-Editor makes: how to change it, how
 - [Coupons and expressions](#coupons-and-expressions)
 - [Hit numbers](#hit-numbers)
 - [Monsters](#monsters)
+- [What monsters can do](#what-monsters-can-do)
 - [Reactors](#reactors)
 - [Sounds of monsters and reactors](#sounds-of-monsters-and-reactors)
 - [NPCs](#npcs)
@@ -778,7 +779,7 @@ An attack's frames have an `info` beside them. Number attacks from 1 without gap
 { "0": { "skill": 120, "level": 1, "action": 1, "effectAfter": 900 }, "1": { "skill": 114, "level": 3, "action": 2, "effectAfter": 600 } }
 ```
 
-See the [skill numbers](#monster-skills). A skill and level that don't exist stop the monster from loading.
+See the [skill numbers](#monster-skills), and [What monsters can do](#what-monsters-can-do) for skills of your own (levels 177 to 255). One that isn't there is left out: the monster never uses it. An attack gives a curse with its blow by `disease` (the skill) and `level` in its own `info`.
 
 ### Drops page
 
@@ -814,6 +815,37 @@ What it sounds like. A sound that isn't there is the game's own (a new monster h
 ```
 
 See [Sounds of monsters and reactors](#sounds-of-monsters-and-reactors).
+
+## What monsters can do
+
+One skill is one record, on the Mobs tab under **Skills**. Its number is what it does and its level: `120003` is Seal (`120`), level 3. Levels 1 to 176 are the game's, 177 to 255 yours.
+
+```json
+{ "mpCon": 5, "interval": 20, "hp": 60, "prop": 80, "time": 10, "x": 50, "lt": [-300, -150], "rb": [300, 100],
+  "also": { "0": { "skill": 121, "level": 1 } },
+  "effect": { "0": { "_canvas": "_custom/mobskills/chill_0.png", "_w": 90, "_h": 90, "origin": [45, 80], "delay": 90 } },
+  "affected": { "0": { "_canvas": "...", "_w": 40, "_h": 40, "origin": [20, 40], "delay": 90 }, "pos": 1 } }
+```
+
+| Value | What it is |
+|---|---|
+| `interval` | Seconds before the monster can use it again |
+| `mpCon` | MP it takes. A monster without that much doesn't use it |
+| `hp` | Only once the monster has this much of its HP or less, in percent. `100`: always |
+| `prop` | How often it works, in percent |
+| `time` | How many seconds it lasts |
+| `x`, `y`, `count` | How strong it is. What they mean depends on the skill: the board says, and offers those it has |
+| `lt`, `rb` | How far it reaches: `[left, up]` and `[right, down]` from the monster's feet |
+| `0`, `1`... | For 200: the monsters it calls, by number |
+| `limit` | For 200: how many of them there can be at once |
+| `summonEffect` | For 200: how they appear, a number of `Effect/Summon.img`. `0`: at once |
+| `also` | Other skills it does at the same moment, each `{ skill, level }`. An addition of Voyage's |
+| `effect` | Plays once on the monster as it is used, its point at the feet |
+| `mob` | Loops over the head of each monster that has it. `icon: 1`: a small icon, still |
+| `affected` | Loops on a cursed player. `pos: 1`: at the head, else at the feet |
+| `tile` | For 131: the clouds, each a list of frames (`tile/0`, `tile/1`...), mixed over its reach |
+
+For 129, where players are sent is the monster's: `info` / `ban`, `{ "banMsg": "...", "banMap": { "0": { "field": 100000000, "portal": "sp" } } }`.
 
 ## Reactors
 
@@ -1565,7 +1597,7 @@ Any other letter or number stops the monster from loading.
 | 127 | Dispel | 200 | Summon |
 | 128 | Seduce | | |
 
-Each skill's levels are in `Skill/MobSkill.img.json`.
+Each skill's levels are in `Skill/MobSkill.img.json`. 115, 134, 135, 136 and 142 do nothing on the game server, so none can be made that do those.
 
 ### Quest log areas
 
@@ -1602,6 +1634,7 @@ Later jobs follow on: 110 Fighter, 111 Crusader, 112 Hero; 120 Page; 130 Spearma
 | Item | `Item/<Consume, Install, Etc or Cash>/<first 4 of 8 digits>.img.json`, shared with its neighbours |
 | Equip | `Character/<folder>/<8 digits>.img.json` |
 | Monster | `Mob/<7 digits>.img.json` |
+| Monster skill | `Skill/MobSkill.img.json`, shared with every monster skill |
 | NPC | `Npc/<7 digits>.img.json` |
 | Quest | `Quest/QuestInfo`, `Check`, `Act` and `Say` (`.img.json`), shared with every quest |
 | Class | `Etc/CustomJobs.img.json`, and `Skill/<job>.img.json` for each of its jobs |
@@ -1618,7 +1651,7 @@ Later jobs follow on: 110 Fighter, 111 Crusader, 112 Hero; 120 Page; 130 Spearma
 | Shops | `server/admin-shops.json` |
 | Dialogues | `scripts/npc/<number>.js` |
 
-Your work itself is in the editor's `data` folder: drafts in `data/<maps, items, equips, mobs, npcs, quests, pets, hairs, faces, skins, expressions, hitnumbers, salons, jobs, skills, gamejobs, gameskills, ui, logins or cashshop>/<number>.json`, and what is published in the `published` folder beside them. **Back up `data`**: `customs` can be made again from it.
+Your work itself is in the editor's `data` folder: drafts in `data/<maps, items, equips, mobs, mobskills, npcs, quests, pets, hairs, faces, skins, expressions, hitnumbers, salons, jobs, skills, gamejobs, gameskills, ui, logins or cashshop>/<number>.json`, and what is published in the `published` folder beside them. **Back up `data`**: `customs` can be made again from it.
 
 ## Fields that do nothing here
 

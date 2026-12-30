@@ -232,6 +232,8 @@ map-990000001-My_Island.zip
 
 **Chairs.** On the **Items** tab, **Chairs**: someone sits on the chair as in the game. Drag the chair, or use the arrow keys, until it is right; each of its parts can hang from the head or stand at the feet, and be in front of the character or behind.
 
+**Mounts.** On the **Items** tab, **Mounts**: the mounts and the saddles, with someone riding as in the game. Drag the mount, or the rider, in every animation, in one or in a single picture; each picture can have layers in front of the rider and behind. One still picture is enough for a new one: it is made to stand, walk, jump and swim. **It goes** and **Speed added** say how fast it is. Riding takes a saddle worn with it: any will do, and **Have a saddle go on it...** has one drawn on a mount of your own. Mounts of your own are 1903000 to 1909999, saddles 1913000 to 1919999.
+
 **Import** opens a pack or a zip and shows what is in it before anything is brought in:
 
 - **Numbers.** Each thing keeps its number if it is free. If you or the game have a different one there, you are asked at once what to do with each: give the new one another number (the next free one is filled in, or type your own), replace yours, or leave it out. Everything that names it, texts included, follows.

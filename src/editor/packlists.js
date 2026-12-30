@@ -5,7 +5,7 @@
 import { h, fill, toast } from './ui.js';
 import { api } from './api.js';
 
-const KINDS = { equip: ['equip', 'equips'], petequip: ['pet equip', 'pet equips'], pet: ['pet', 'pets'], hair: ['hair', 'hairs'], face: ['face', 'faces'], chair: ['chair', 'chairs'], item: ['item', 'items'] };
+const KINDS = { equip: ['equip', 'equips'], petequip: ['pet equip', 'pet equips'], mount: ['mount or saddle', 'mounts and saddles'], pet: ['pet', 'pets'], hair: ['hair', 'hairs'], face: ['face', 'faces'], chair: ['chair', 'chairs'], item: ['item', 'items'] };
 const wordsOf = (n) => Object.keys(KINDS).filter((k) => n?.[k]).map((k) => `${n[k].toLocaleString('en')} ${KINDS[k][n[k] === 1 ? 0 : 1]}`).join(', ') || 'nothing';
 const size = (b) => (b >= 1e6 ? `${Math.round(b / 1e6).toLocaleString('en')} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Asks how far the server is until it is done; `say(percent)`. */

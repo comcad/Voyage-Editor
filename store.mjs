@@ -73,6 +73,7 @@ import { addPlayer, playerRoutes, PLAYER_FILE } from './playerstore.mjs';
 import { addPacks, packRoutes } from './packs.mjs';
 import { packFileRoutes } from './packfiles.mjs';
 import { CHAIR_OWN, isChair } from './src/editor/chairs.js';
+import { CALLED_BY, isMount, isSaddle, mountNumbers, riddenWith } from './src/editor/mounts.js';
 import { linesOf, gameQuests, gameBook, gameJobName, gameLevel, beforeGame, GAME_JOB_IDS, madeFiles, lineChecks, jobsOf, skillJobs, bookFile, isMadeJob, classNumbers, isPassive, topOf, listed, MOST_SKILLS, TIER } from './src/editor/made.js';
 
 const pad = (id, n) => String(id).padStart(n, '0');
@@ -605,13 +606,13 @@ export class CustomStore {
   ownCounts() { return Object.fromEntries(Object.keys(KINDS).map((k) => [k, this.own(k).size])); }
   /**
    * Things of a kind by number or by a word in their name; with nothing asked for, your own. Rows: { id, name, sub, draft, live }.
-   * `pets`: of the equips, only those pets wear ('1': the game's few are listed unasked) or all but those ('0'). `all`: the game's too, unasked.
+   * `pets`: of the equips, only those pets wear ('1': the game's few are listed unasked), only mounts and saddles ('mounts'), or all but those ('0'). `all`: the game's too, unasked.
    */
   search(k, q, limit = 0, pets = null, all = false) {
     this.kind(k);
-    const few = k === 'pet' || k === 'reactor' || (k === 'equip' && pets === '1') || (k === 'item' && pets === 'chairs'), chairs = k === 'item' && (pets === 'chairs' || pets === 'others') ? pets === 'chairs' : null;
-    const wanted = (id) => (chairs !== null ? isChair(id) === chairs : k !== 'equip' || (pets !== '0' && pets !== '1') || isPetEquip(id) === (pets === '1'));
-    limit ||= all || chairs ? 800 : k === 'reactor' ? 1000 : k === 'gjob' || few ? 200 : 60;
+    const few = k === 'pet' || k === 'reactor' || (k === 'equip' && (pets === '1' || pets === 'mounts')) || (k === 'item' && pets === 'chairs'), chairs = k === 'item' && (pets === 'chairs' || pets === 'others') ? pets === 'chairs' : null;
+    const wanted = (id) => (chairs !== null ? isChair(id) === chairs : k !== 'equip' ? true : pets === 'mounts' ? isMount(id) : pets === '1' ? isPetEquip(id) : pets !== '0' || (!isPetEquip(id) && !isMount(id)));
+    limit ||= all || chairs || pets === 'mounts' ? 800 : k === 'reactor' ? 1000 : k === 'gjob' || few ? 200 : 60;
     const own = this.own(k), lines = k === 'quest' ? this.lines() : null, words = String(q || '').trim().toLowerCase(), out = [], seen = new Set();
     const add = (id, name, sub) => { if (!seen.has(id) && out.length < limit && wanted(id)) { seen.add(id); out.push({ id, name: name || '', sub: sub || '', draft: !!own.get(id)?.draft, live: !!own.get(id)?.live, line: lines?.get(id)?.job }); } };
     const hit = (id, name, sub) => !words || String(id).startsWith(words) || `${sub || ''} ${name || ''}`.toLowerCase().includes(words);
@@ -636,7 +637,7 @@ export class CustomStore {
     }
     if (k === 'map') { for (const region of Object.values(this.string('Map'))) for (const [id, n] of Object.entries(region || {})) if (n && typeof n === 'object' && hit(id, n.mapName, n.streetName)) add(Number(id), n.mapName, n.streetName); }
     else if (k === 'npc') { for (const [id, n] of Object.entries(this.string('Npc'))) if (hit(id, n?.name, n?.func)) add(Number(id), n?.name, n?.func); }
-    else if (k === 'equip') { for (const [folder, list] of Object.entries(this.string('Eqp').Eqp || {})) for (const [id, n] of Object.entries(list || {})) if (hit(id, n?.name, folder)) add(Number(id), n?.name, folder === 'Taming' ? 'TamingMob' : folder); if (few) for (const id of this.petEquips().keys()) if (hit(id, '', 'PetEquip') && this.folderOf(id)) add(id, '', 'PetEquip'); }   // (two of those have no name)
+    else if (k === 'equip') { for (const [folder, list] of Object.entries(this.string('Eqp').Eqp || {})) for (const [id, n] of Object.entries(list || {})) if (hit(id, n?.name, folder)) add(Number(id), n?.name, folder === 'Taming' ? 'TamingMob' : folder); if (pets === 'mounts') { this.folderOf(0); for (const id of this.folders.keys()) if (isMount(id) && hit(id, CALLED_BY[id], 'TamingMob')) add(id, CALLED_BY[id], 'TamingMob'); } else if (few) for (const id of this.petEquips().keys()) if (hit(id, '', 'PetEquip') && this.folderOf(id)) add(id, '', 'PetEquip'); }   // (two of those have no name)
     else if (k === 'mob') { for (const [id, n] of Object.entries(this.string('Mob'))) if (/^\d+$/.test(id) && hit(id, n?.name, '')) add(Number(id), n?.name, ''); }
     else if (k === 'quest') { this.inAssets('quest', 1); for (const [id, name] of this.groups.get('Quest/QuestInfo.img')) if (/^\d+$/.test(id) && hit(id, name, '')) add(Number(id), name, ''); }
     else if (k === 'pet') { for (const [id, n] of Object.entries(this.string('Pet'))) if (/^\d+$/.test(id) && hit(id, n?.name, '') && this.inAssets(k, Number(id))) add(Number(id), n?.name, ''); }
@@ -765,6 +766,18 @@ Object.assign(CustomStore.prototype, {
     }
     for (const id of this.packs()?.ids.equip.keys() || []) if (this.folderOf(id) === 'PetEquip' && !this.petWear.has(id)) this.petWear.set(id, new Set(Object.keys(this.baseJson(`Character/PetEquip/${pad(id, 8)}.img`) || {}).filter((n) => /^\d{7}$/.test(n)).map(Number)));
     return this.petWear;
+  },
+  /** The mounts there are, and the saddles with the mounts each is drawn on: { mounts: [{ id, name }], saddles: [{ id, name, on }] }. */
+  mountGear() {
+    const of = this.packs();
+    if (this.saddlesOn?.of !== of) this.saddlesOn = { of, at: new Map() };
+    const own = this.own('equip'), all = this.search('equip', '', 0, 'mounts', true).filter((r) => { try { return own.has(r.id) || this.inAssets('equip', r.id); } catch { return false; } }).sort((a, b) => a.id - b.id), row = (r) => ({ id: r.id, name: r.name });
+    const on = (id) => {
+      if (own.has(id)) return riddenWith(this.mine('equip', id)?.tree);
+      if (!this.saddlesOn.at.has(id)) this.saddlesOn.at.set(id, riddenWith(this.fromAssets('equip', id)?.tree));
+      return this.saddlesOn.at.get(id);
+    };
+    return { mounts: all.filter((r) => [190, 193].includes(Math.floor(r.id / 10000))).map(row), saddles: all.filter((r) => isSaddle(r.id)).map((r) => ({ ...row(r), on: on(r.id) })) };
   },
   /** The equips there are clothes in for one of the game's pets: the game's, and those of yours that are published. */
   dressedFor(pet) {
@@ -1020,6 +1033,7 @@ Object.assign(CustomStore.prototype, {
     if (k === 'wear' || k === 'tool') { for (const n of k === 'tool' ? toolNumbers() : clothesNumbers()) { const s = this.state('equip', n); if (!s.assets && !s.draft && !s.live) return n; } throw bad('There is no number left for another one.'); }
     if (isStyle(k)) return this.freeStyle(k);
     if (k === 'chair') return this.freeItem(...CHAIR_OWN);
+    if (k === 'mount' || k === 'saddle') { for (const n of mountNumbers(k === 'saddle')) { const s = this.state('equip', n); if (!s.assets && !s.draft && !s.live) return n; } throw bad('There is no number left for another one.'); }
     if (k === 'mobskill') {
       if (!canMake(from)) throw bad('Say what it does first: the number of one of the things a monster can do.');
       const n = ownSkillNumbers(from).find((x) => { const s = this.state(k, x); return !s.assets && !s.draft && !s.live; });
@@ -1391,6 +1405,7 @@ export function customRoutes(api, guard, store) {
   })(req, res, next));
   // classes and skills of your own
   api.get('/pet-things', guard, wrap((req, res) => res.json(store.petThings())));
+  api.get('/mount-gear', guard, wrap((req, res) => res.json(store.mountGear())));
   api.get('/made', guard, wrap((req, res) => res.json(store.made())));
   api.get('/mob-skill-looks/:type', guard, wrap((req, res) => res.json(store.mobSkillStart(Number(req.params.type)))));
   api.get('/mob-skills/:id/users', guard, wrap((req, res) => { const id = Number(req.params.id); store.checkId('mobskill', id); res.json(store.mobSkillUsers(id)); }));

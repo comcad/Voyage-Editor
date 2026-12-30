@@ -9,6 +9,7 @@
  * tile and back. After remove(), list them again before set(): a numbered list closes up (tidy()).
  */
 import { PET_OWN } from './pets.js';
+import { MOUNT_OWN, drawnOn, isSaddle, putOnMount, riddenWith, takeOffMount } from './mounts.js';
 import { isPetEquip, petsFor, sameAsPet, takeOff, wearersOf } from './petwear.js';
 import { classOf, isMadeJob, madeSkillOf } from './made.js';
 import { isMakeable, itemKind } from './shop.js';
@@ -214,6 +215,8 @@ export function refs(kind, rec) {
     }, 'Take it off that pet', () => takeOff(tree, pet));
     if (isPetEquip(rec.id)) for (const pet of petsFor(tree) || []) if (pet >= PET_OWN) add('pet', pet, (n) => { info.forPets[n] = 1; delete info.forPets[pet]; }, 'Leave that pet out of those that can use it', () => { delete info.forPets[pet]; });
   }
+  // a saddle: the mounts of yours it is drawn on
+  if (kind === 'equip' && isSaddle(rec.id)) for (const m of riddenWith(tree)) if (m >= MOUNT_OWN[0] && m <= MOUNT_OWN[1]) add('equip', m, (n) => { const acts = drawnOn(tree, m); takeOffMount(tree, m); putOnMount(tree, n, acts); }, 'Take it off that mount', () => takeOffMount(tree, m));
   if (kind === 'quest') {
     const off = 'Take it out of the quest';
     for (const step of ['0', '1']) {

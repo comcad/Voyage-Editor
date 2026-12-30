@@ -33,8 +33,8 @@ const isFront = (n) => Number(n.z ?? 3) >= 0, onHead = (n) => Number(n.pos) === 
 const canvasOf = (w, hh) => Object.assign(document.createElement('canvas'), { width: w, height: hh });
 
 /** The icon a picture of it makes. */
-async function iconFrom(id, canvas, folder) {
-  const { icon, origin } = iconsOf(canvas), kept = (await keepFrames('item', [{ canvas: icon, origin: [origin[0], icon.height] }], `${id}-icon`, folder))[0];
+export async function iconFrom(id, canvas, folder, kind = 'item') {
+  const { icon, origin } = iconsOf(canvas), kept = (await keepFrames(kind, [{ canvas: icon, origin: [origin[0], icon.height] }], `${id}-icon`, folder))[0];
   delete kept.delay;
   return { icon: kept, iconRaw: structuredClone(kept) };
 }
@@ -78,6 +78,8 @@ function chairStage(c, on) {
     const i = pics.get(url);
     return i.complete && i.naturalWidth ? i : null;
   }
+  /** Whether every picture of it is in (or never will be), and who sits on it: until then what was there stays, so that nothing flashes. */
+  const ready = () => (who.value === '' || !!look) && LAYERS.flatMap(([k]) => framesOf(c.rec.tree, k)).map((n) => !!img(n) || pics.get(c.picSrc(n)).complete).every(Boolean);
   const at = (list, ms) => { let t = ms % (list.reduce((n, f) => n + delayOf(f), 0) || 1); for (const f of list) { if (t < delayOf(f)) return f; t -= delayOf(f); } return list[0]; };
   /** The picture of a layer that shows now, and where: { node, x, y } from the feet, facing left. */
   function shown(k, ms = clock) {
@@ -101,9 +103,10 @@ function chairStage(c, on) {
   function tick(now) {
     if (!alive) return;
     if (el.isConnected && !document.hidden) {
-      if (running && !drag) clock += Math.min(250, now - (last || now));
+      const all = ready();
+      if (running && !drag && all) clock += Math.min(250, now - (last || now));
       last = now;
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); paint(ctx, ...feet(), zoom, clock, false);
+      if (all) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); paint(ctx, ...feet(), zoom, clock, false); }
     }
     requestAnimationFrame(tick);
   }

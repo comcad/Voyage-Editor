@@ -89,7 +89,7 @@ export function packFiles(store, bad) {
   /** How many of each kind there are in it: hair and faces by style, not by colour. */
   const count = (p) => {
     const n = {}, seen = new Set(), add = (k, id) => { if (!seen.has(`${k}${id}`)) { seen.add(`${k}${id}`); n[k] = (n[k] || 0) + 1; } };
-    for (const rel of p.imgs) { const id = numberOf(rel), dir = rel.split('/')[1]; if (dir === 'Hair') add('hair', id - (id % 10)); else if (dir === 'Face') add('face', id - (Math.floor(id / 100) % 10) * 100); else add(dir === 'Pet' ? 'pet' : dir === 'PetEquip' ? 'petequip' : 'equip', id); }
+    for (const rel of p.imgs) { const id = numberOf(rel), dir = rel.split('/')[1]; if (dir === 'Hair') add('hair', id - (id % 10)); else if (dir === 'Face') add('face', id - (Math.floor(id / 100) % 10) * 100); else add(dir === 'Pet' ? 'pet' : dir === 'PetEquip' ? 'petequip' : dir === 'TamingMob' ? 'mount' : 'equip', id); }
     for (const m of Object.values(p.nodes)) for (const id of Object.keys(m)) add(isChair(Number(id)) ? 'chair' : 'item', Number(id));
     return n;
   };

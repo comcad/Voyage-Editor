@@ -75,7 +75,6 @@ export function playerTab(host) {
   function drawSide() {
     const go = (k) => { kind = k; find.value = ''; drawSide(); lookup(''); };
     fill(kinds, segments(SECTIONS, kind, go, 'What'), segments(Object.entries(SELL).map(([k, v]) => [k, v[1]]), kind, go, 'Who gets it'));
-    makeNew.hidden = kind === 'salon';
     pickWhose.set(showGame); fill(whose, pickWhose.el);
   }
 

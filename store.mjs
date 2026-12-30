@@ -1040,6 +1040,7 @@ Object.assign(CustomStore.prototype, {
       if (!n) throw bad(`There are ${OWN_LEVELS[1] - OWN_LEVELS[0] + 1} skills of yours that do that already, which is all there is room for.`);
       return n;
     }
+    if (k === 'npc') { for (let n = 9991000; n < 9999000; n++) { const s = this.state(k, n); if (!s.assets && !s.draft && !s.live) return n; } throw bad('There is no number left for another one.'); }
     const all = k === 'job' ? classNumbers(from) : Array.from({ length: k === 'skill' ? MOST_SKILLS : isLook(k) ? KINDS[k].max : 2767 }, (_, i) => (k === 'quest' ? 30000 : k === 'pet' ? PET_OWN : 1) + i).filter((n) => k !== 'pet' || n <= PET_MAX);
     if (!['pet', 'job', 'skill', 'quest', 'ui', 'login'].includes(k)) throw bad('No such list.', 404);
     const id = all.find((n) => { const s = this.state(k, n); return !s.assets && !s.draft && !s.live; });

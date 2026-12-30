@@ -11,6 +11,7 @@ import { drawHead, model, sourceCanvas, styleThumb } from './playerstage.js';
 import { shared } from './preview.js';
 import { isHits } from './hits.js';
 import { playerHits } from './playerhits.js';
+import { newSalon } from './newsalon.js';
 import { GAME_EMOTES, emoteOf } from './emotes.js';
 import { COUPONS, EMOTES, EXPRESSIONS, cleanCoupon, cleanSalon, coloursFor, inColourNo, isExpression, isOwn, isStyle, kindOfStyle, numbered, ownEmote, styleOf, offeredTo, styleGender } from './player.js';
 
@@ -40,8 +41,9 @@ export function playerSell(x) {
   /** A name put in a page once it is known. */
   const named = (kind, id, or = '') => { const el = h('span', null, or || String(id)); called(kind, id).then((n) => { if (n) el.textContent = n; }); return el; };
   const icon = (node) => h('img', { class: 'pl-icon', alt: '', src: isCanvas(node) ? `/assets/Item/${node._canvas}` : null });
+  const gameSalons = async () => (npcs ??= await Promise.all(SALONS.map(async (id) => ({ id, name: await called('npc', id) }))));
   const pickNpc = async (title) => {
-    const games = (npcs ??= await Promise.all(SALONS.map(async (id) => ({ id, name: await called('npc', id) }))));
+    const games = await gameSalons();
     return dialog(title, (close) => {
       const rows = h('div', { class: 'pick-list' }), box = h('input', { type: 'search', placeholder: 'Any NPC, by number or name' }), run = settled(async (q) => {
         const l = q ? await api(`/c/npc?q=${encodeURIComponent(q)}`).catch(() => []) : games;
@@ -76,7 +78,7 @@ export function playerSell(x) {
     const line = (r, pic, sub) => btn([pic, h('span', null, h('strong', null, r.name || r.id), h('small', { class: 'muted' }, sub)), chip(r)], () => x.open(k === 'salon' ? 'salon' : 'item', r.id), { class: now && now.id === r.id && sectionOf(now) === k ? 'on' : null });
     if (k === 'salon') {
       const mine = own.salons.filter((r) => isWhose(r, whose) && hit(r)), l = mine.map((r) => line(r, h('span', { class: 'pl-face' }, '✂'), `${r.id} · ${r.closed ? 'closed' : `${r.styles} offered`}`));
-      return [btn('Pick an NPC...', async () => { const r = await pickNpc('Which NPC offers your styles?'); if (r) openSalon(r); }, { class: 'pl-wide' }), l.length ? l : h('p', { class: 'empty' }, noneWords(whose, q) || 'No NPC offers your styles yet. Pick one: it goes on doing what it did, and offers yours beside it.')];
+      return l.length ? l : h('p', { class: 'empty' }, noneWords(whose, q) || 'No NPC offers your styles yet. Make a beauty parlour with New...: of a new NPC, or of one that is there, which goes on doing what it did.');
     }
     if (k === 'expr') {
       const face = (e) => { const c = h('canvas', { class: 'pl-thumb', width: 58, height: 58, 'aria-hidden': 'true' }); drawHead(c, { face: gameFace(), hair: model.hair }, { expr: { name: e.key, frame: e.key === 'blink' ? 1 : 0 } }); return c; };
@@ -138,7 +140,10 @@ export function playerSell(x) {
   function newOne(k) {
     if (k === 'hits') { hits.newOne(); return; }
     if (k === 'coupon') { pickStyle('What does the coupon give?').then((r) => { if (r) newCoupon(r).catch(fail); }); return; }
-    if (k === 'salon') { pickNpc('Which NPC offers your styles?').then((r) => { if (r) openSalon(r); }); return; }
+    if (k === 'salon') {
+      gameSalons().then(newSalon).then(async (r) => { if (!r) return; await openSalon(r); if (r.made) toast(`${r.name} is made. Add the styles it offers, then publish.`); }).catch(fail);
+      return;
+    }
     dialog('A new expression', (close) => [h('p', null, 'What does it start from? Every one of its frames can be drawn on afterwards.'), btn('Draw it myself, from the plain face...', () => close('draw'), { class: 'primary' }), h('div', { class: 'pl-emotes' }, [['default', ['The plain face']], ...Object.entries(EMOTES)].map(([key, [name]]) => btn(name, () => close(key))))]).then(async (key) => {
       if (!key) return;
       const drawn = key === 'draw';
@@ -287,7 +292,9 @@ export function playerSell(x) {
   async function publishLooks(sure = false) {
     if (['expr', 'hits'].includes(sectionOf(rec()))) return [];
     await x.loadOwn();
-    const wait = [...new Set(offers().map((o) => rowOf(o.style)).filter((r) => r && (!r.live || r.waits)))];
+    const wait = [...new Set(offers().map((o) => rowOf(o.style)).filter((r) => r && (!r.live || r.waits)))].map((r) => ({ k: r.k, id: r.id, name: r.name }));
+    // (an NPC of yours that isn't in the game yet goes in with its parlour)
+    if (rec().kind === 'salon') { const s = await api(`/c/npc/${rec().id}/state`); if (!s.assets && !s.live && s.draft) wait.unshift({ k: 'npc', id: rec().id, name: `the NPC ${await called('npc', rec().id) || rec().id}` }); }
     if (!wait.length) return [];
     if (!sure && !confirm(`${wait.map((r) => r.name).join(', ')} ${wait.length > 1 ? 'aren’t' : 'isn’t'} published as ${wait.length > 1 ? 'they are' : 'it is'} now. Publish ${wait.length > 1 ? 'them' : 'it'} too?`)) return [];
     for (const r of wait) await api(`/c/${r.k}/${r.id}/publish`, { method: 'POST', body: {} });
@@ -297,7 +304,7 @@ export function playerSell(x) {
     if (sectionOf(rec()) === 'hits') { hits.published(); return; }
     const r = rec(), k = sectionOf(r), e = emoteOf(r.kind, r.id), also = with2.length ? `, with ${with2.join(', ')}` : '';
     if (e) { restartNotice(`${r.words?.name || e.name} is published. ${r.tree.own?.face ? { all: 'Every face shows it.', faces: 'The faces you picked show it; the others stay as they are.', times: 'Every face keeps its pictures, with these times.' }[r.tree.own.who || 'all'] : ''}`, r.kind === 'emote' ? 'Voyage-Client' : undefined); return; }
-    if (k === 'salon') { if (with2.length) restartNotice(`What it offers is published${also}.`); else toast('Published. The game server reads it at once.'); } else restartNotice(`${r.words.name} is published${also}. ${k === 'coupon' ? 'Put it on sale in the Cash Shop, or give it out in another way.' : 'Players need the item to make the face: put it on sale, or give it out in another way.'}`);
+    if (k === 'salon') { if (with2.length) restartNotice(`What it offers is published${also}.${with2[0].startsWith('the NPC ') ? ' Put the NPC on a map (Maps tab) so players can find it.' : ''}`); else toast('Published. The game server reads it at once.'); } else restartNotice(`${r.words.name} is published${also}. ${k === 'coupon' ? 'Put it on sale in the Cash Shop, or give it out in another way.' : 'Players need the item to make the face: put it on sale, or give it out in another way.'}`);
   }
   const hits = playerHits({ ...x, rec, icon, nameParts, iconPart, shopGroup, own: () => x.own() });
   return {

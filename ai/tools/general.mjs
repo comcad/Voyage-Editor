@@ -409,6 +409,7 @@ export default [
       for (const x of also) more.push([x.kind, await idOf(x.kind, x.id, a)]);
       const gather = gatherer(rec, more), all = await gather(), own = new Set([`${kind}:${n}`, ...more.map(([k, i]) => `${k}:${i}`)]), rest = [...all.things.values()].filter((t) => !own.has(`${t.kind}:${t.id}`)), g = alone && rest.length ? await gather(new Set(rest.map((t) => `${t.kind}:${t.id}`))) : all;
       if (rest.length) a.note(alone ? `Left out, though it names them: ${rest.map((t) => called(t.kind, t.id, nameOf(t.kind, t))).join(', ')}.` : `${rest.length} thing${rest.length > 1 ? 's' : ''} came along because something in it names ${rest.length > 1 ? 'them' : 'it'}. only_this: true leaves such out.`);
+      if (g.offers.size) a.note(`Not in it, though it has to do with them: ${[...g.offers.values()].map((t) => called(t.kind, t.id, nameOf(t.kind, t))).join(', ')}. What the Player tab makes goes by itself; name those in also to send them along.`);
       let made = null;
       const was = globalThis.voyageSave;
       globalThis.voyageSave = (blob, name) => { made = [blob, name]; };

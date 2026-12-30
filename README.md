@@ -208,6 +208,7 @@ Other `conf/*.conf` files are read too (each key in only one file), and `node se
 | A UI look | Every picture it changed. Only what you changed goes in, so it fits any copy of the game |
 | A login screen | Every picture on it and every one it changed, and its music |
 | Entries of the Cash Shop | The items of yours they sell, and what is in a package. The game's own items are only named, as everyone has them |
+| Anything of the Player tab | Only itself. The hair, faces, skin colours and coupons that a coupon or a beauty parlour gives are listed unticked, to add if you want them |
 | Any of them | The pictures of yours it uses, in their folders, and the skills of yours it gives or asks for |
 
 Pictures kept with it but not in use now go in too: the others in the same folders, and those called after it. A window lists what goes in, and you can untick what to leave out. The game's own things stay out, since everyone has them; one of the game's that you changed goes in.

@@ -18,29 +18,32 @@ const say = (e) => toast(e.message, true);
 // ---------------------------------------------------------------- exporting
 /** Exports a record as it is open here: at once when it needs nothing else, else after showing what goes with it. */
 export async function exportRecord(rec, { more = [], title = `Export ${label(rec)}`, file = null, trees = null, pack = null } = {}) {
-  const gather = gatherer(rec, more, trees), skip = new Set();
-  let g = { ...await gather(skip), file, pack };
+  const gather = gatherer(rec, more, trees), skip = new Set(), want = new Set();
+  let g = { ...await gather(skip, want), file, pack };
   let spare = true;
   const save = async () => {
     const lost = await savePack(spare ? g : { ...g, extras: new Map() }), n = g.things.size - 1;
     toast(lost.length ? `Exported, but without ${lost.join(', ')}: that couldn’t be read.` : `Exported${n ? `, with ${plural(n, 'other thing')} it needs` : ''}${g.pictures.size ? `${n ? ' and' : ', with'} ${plural(g.pictures.size + (spare ? g.extras.size : 0), 'picture')}` : ''}.`, lost.length > 0);
   };
-  if (g.things.size === 1 + more.length && !g.missing.length && !g.scripts.size && !g.extras.size) { await save(); return; }
-  const rows = new Map(g.things), scripts = new Set(g.scripts.keys()), main = `${rec.kind}:${rec.id}`;
+  if (g.things.size === 1 + more.length && !g.missing.length && !g.scripts.size && !g.extras.size && !g.offers.size) { await save(); return; }
+  const rows = new Map([...g.things, ...g.offers]), offered = new Set(g.offers.keys()), scripts = new Set(g.scripts.keys()), main = `${rec.kind}:${rec.id}`;
   await dialog(title, (close) => {
     const list = h('ul', { class: 'pack-list' }), more = h('div', { class: 'pack-more' }), go = h('button', { type: 'button', class: 'primary', onclick: async () => { go.disabled = true; go.textContent = 'Making the zip...'; try { await save(); close(true); } catch (e) { say(e); go.disabled = false; go.textContent = 'Export'; } } }, 'Export');
-    const tick = (k, on, fixed) => h('input', { type: 'checkbox', checked: on, disabled: fixed || (!on && !skip.has(k)), onchange: async (e) => {
-      if (e.target.checked) skip.delete(k); else skip.add(k);
+    const tick = (k, on, fixed) => h('input', { type: 'checkbox', checked: on, disabled: fixed || (!on && !skip.has(k) && !g.offers.has(k)), onchange: async (e) => {
+      if (e.target.checked) { skip.delete(k); if (offered.has(k)) want.add(k); } else if (offered.has(k)) want.delete(k); else skip.add(k);
       go.disabled = true;
-      try { g = { ...await gather(skip), file, pack }; for (const [k2, t2] of g.things) rows.set(k2, t2); for (const s of g.scripts.keys()) scripts.add(s); } catch (err) { say(err); }
+      try { g = { ...await gather(skip, want), file, pack }; for (const [k2, t2] of g.offers) { offered.add(k2); rows.set(k2, t2); } for (const [k2, t2] of g.things) rows.set(k2, t2); for (const s of g.scripts.keys()) scripts.add(s); } catch (err) { say(err); }
       go.disabled = false; draw();
     } });
     const draw = () => {
-      fill(list, [...rows].map(([k, t]) => h('li', null, h('label', { class: 'check' }, tick(k, g.things.has(k), k === main), h('strong', null, label(t)), ` ${nameOf(t)}`), t.game ? h('span', { class: 'chip', title: 'Whoever imports it gets your change to it as a draft' }, 'the game’s own, changed') : null)),
-        [...scripts].sort().map((s) => h('li', null, h('label', { class: 'check' }, tick(`script:${s}`, g.scripts.has(s)), h('strong', null, 'Script'), ` ${s}.js`))));
+      const row = ([k, t]) => h('li', null, h('label', { class: 'check' }, tick(k, g.things.has(k), k === main), h('strong', null, label(t)), ` ${nameOf(t)}`), t.game ? h('span', { class: 'chip', title: 'Whoever imports it gets your change to it as a draft' }, 'the game’s own, changed') : null);
+      const those = [...rows].filter(([k]) => offered.has(k));
+      fill(list, [...rows].filter(([k]) => !offered.has(k)).map(row),
+        [...scripts].sort().map((s) => h('li', null, h('label', { class: 'check' }, tick(`script:${s}`, g.scripts.has(s)), h('strong', null, 'Script'), ` ${s}.js`))),
+        those.length ? [h('li', { class: 'muted' }, 'It has to do with these too. They stay out unless you tick them; whoever imports it without them is asked what to do about it.'), ...those.map(row)] : null);
       const extra = [g.pictures.size ? plural(g.pictures.size, 'picture') : '', g.music.size ? plural(g.music.size, 'music track') : '', g.files.size ? plural(g.files.size, 'reactor or art set', 'reactors and art sets') : ''].filter(Boolean);
       fill(more, extra.length ? h('p', null, `With ${extra.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`) : null,
-        g.extras.size ? h('label', { class: 'check', title: [...g.extras.values()].map((x) => x.label || x.name).join(', ').slice(0, 600) }, h('input', { type: 'checkbox', checked: spare, onchange: (e) => { spare = e.target.checked; } }), `Also ${plural(g.extras.size, 'picture')} kept with ${rows.size > 1 ? 'them' : 'it'} but not in use now`) : null,
+        g.extras.size ? h('label', { class: 'check', title: [...g.extras.values()].map((x) => x.label || x.name).join(', ').slice(0, 600) }, h('input', { type: 'checkbox', checked: spare, onchange: (e) => { spare = e.target.checked; } }), `Also ${plural(g.extras.size, 'picture')} kept with ${g.things.size > 1 ? 'them' : 'it'} but not in use now`) : null,
         g.things.size && rec.kind === 'npc' ? h('p', { class: 'muted' }, 'Where an NPC stands is part of the map: export the map to pass that on too.') : null,
         g.missing.length ? [h('p', null, h('strong', null, 'Not here, so they can’t go in:')), h('ul', { class: 'problems' }, g.missing.map((m) => h('li', { class: 'bad' }, h('strong', null, missingName(m)), `, needed by ${[...m.by].map((k) => label(rows.get(k))).join(', ')}`))), h('p', { class: 'muted' }, 'Whoever imports it is asked whether to take them out.')] : null,
         g.scripts.size ? h('p', { class: 'muted' }, 'The scripts are yours from customs/scripts, as they are now. They can be read by whoever gets the zip.') : null);

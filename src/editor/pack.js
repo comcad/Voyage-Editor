@@ -50,6 +50,8 @@ const ART_DIR = { reactor: 'Reactor', obj: 'Map/Obj', tile: 'Map/Tile', back: 'M
 export const isThing = (kind) => kind in RANGE;
 const inRange = (kind, id) => Number.isInteger(id) && id >= RANGE[kind][0] && id <= RANGE[kind][1] && (kind !== 'job' || (isMadeJob(id) && id % 100 === 0)) && (kind !== 'mobskill' || isSkillId(id)) && (!isStyle(kind) || isOwn(kind, id));
 /** Whether a thing can have number `n` here: an equip's says what it is, a class's what it fights as. */
+/** What the Player tab makes: each goes in a zip by itself, and what it has to do with the others there is only offered. */
+const onPlayerTab = (kind, id) => isStyle(kind) || ['salon', 'emote', 'hits'].includes(kind) || (kind === 'item' && (isCoupon(id) || isExpression(id) || isHits(id)));
 export const canBe = (t, n) => inRange(t.kind, n) && (!FIXED.has(t.kind) || n === t.id) && (t.kind !== 'equip' || Math.floor(n / 10000) === Math.floor(t.id / 10000)) && (t.kind !== 'equip' || !isClothes(t.id) || isClothes(n)) && (t.kind !== 'equip' || !isTool(t.id) || (canBeTool(t.id) ? canBeTool(n) : n === t.id)) && (t.kind !== 'job' || kindOf(n) === kindOf(t.id)) && (t.kind !== 'mobskill' || (isOwnSkill(t.id) ? isOwnSkill(n) && Math.floor(n / 1000) === Math.floor(t.id / 1000) : n === t.id)) && (t.kind !== 'item' || (isCoupon(n) === isCoupon(t.id) && isExpression(n) === isExpression(t.id) && isHits(n) === isHits(t.id)));   // (a coupon, an expression and hit numbers are what their number says)
 
 const urlOfPic = (key) => { const [dir, name] = key.split('/'); return pictureUrl(KIND_OF_DIR[dir], name); };
@@ -78,7 +80,8 @@ export function asker() {
  * record, with game: whether it is the game's own, changed), pictures (key -> { url, folder, label }), extras (the same,
  * with by: whose they are, for those nothing is drawn with now), music (key ->
  * { name, url }), files ([{ kind, id, files }]), scripts (written by hand: path -> { js, by }), left (scripts it runs that
- * are left out), missing ([{ key, by }]) }. `trees`: entries of the Cash Shop as a draft of it has them, by SN,
+ * are left out), offers (key -> { kind, id, words, called }: styles and coupons that what was asked for from the Player
+ * tab gives, which only go in when their keys are in `want`), missing ([{ key, by }]) }. `trees`: entries of the Cash Shop as a draft of it has them, by SN,
  * rather than as they are now.
  */
 export function gatherer(main, more = [], trees = null) {
@@ -96,13 +99,13 @@ export function gatherer(main, more = [], trees = null) {
     }
     return kept.get(key);
   };
-  return async (skip = new Set()) => {
+  return async (skip = new Set(), want = new Set()) => {
     if (!pics) {
       pics = new Map();
       for (const [kind, dir] of PIC_DIRS) for (const p of await api(`/pictures/${kind}`)) pics.set(`${dir}/${p.name}`, p);
       numbers = new Map([...pics].filter(([k]) => k.startsWith('maps/')).map(([, p]) => [p.no, p.name]));
     }
-    const mainKey = `${main.kind}:${main.id}`, asked = new Set([mainKey, ...more.map(([k, id]) => `${k}:${id}`)]), things = new Map(), pictures = new Map(), music = new Map(), files = new Map(), scripts = new Map(), left = new Set(), missing = new Map();
+    const mainKey = `${main.kind}:${main.id}`, asked = new Set([mainKey, ...more.map(([k, id]) => `${k}:${id}`)]), things = new Map(), pictures = new Map(), music = new Map(), files = new Map(), scripts = new Map(), left = new Set(), missing = new Map(), offers = new Map();
     let next = [[main.kind, main.id], ...more];
     /** The scripts at `paths` written by hand, those they lead to, and what of yours they name. */
     const addScripts = async (paths, by) => {
@@ -152,8 +155,6 @@ export function gatherer(main, more = [], trees = null) {
           quests.push(...(await api(`/game-jobs/${t.id}/skills`)).filter((s) => s.draft || s.live).map((s) => ({ key: `gskill:${s.id}`, kind: 'gskill', id: s.id, soft: true, set() {} })));
           quests.push(...(skills ??= (await api('/made')).skills).filter((s) => s.jobs.includes(t.id)).map((s) => ({ key: `skill:${s.id}`, kind: 'skill', id: s.id, soft: true, set() {} })));
         }
-        // (a style goes with the coupons and beauty parlours of yours that give it)
-        if (isStyle(t.kind) && asked.has(key)) quests.push(...(await api(`/player/uses/${t.kind}/${t.id}`)).map((u) => ({ key: `${u.kind}:${u.id}`, kind: u.kind, id: u.id, soft: true, set() {} })));
         const named = [...list, ...quests];
         await addScripts(scriptsOf(t), key);
         know = await here(named.map((r) => r.key));
@@ -164,7 +165,10 @@ export function gatherer(main, more = [], trees = null) {
           if (h.here === 'game') continue;
           if (r.kind === 'bgm') music.set(r.id, { name: fileWord(String(r.id).split('/').pop()) || 'track', url: musicUrl(r.id) });
           else if (ART_DIR[r.kind] && h.files) files.set(r.key, { kind: r.kind, id: r.id, files: h.files });
-          else if (isThing(r.kind) && !skip.has(r.key) && !things.has(r.key)) next.push([r.kind, r.id]);
+          else if (isThing(r.kind) && !skip.has(r.key) && !things.has(r.key)) {
+            if (asked.has(key) && onPlayerTab(t.kind, t.id) && onPlayerTab(r.kind, r.id) && !want.has(r.key)) offers.set(r.key, await recordOf(r.kind, r.id, h));
+            else next.push([r.kind, r.id]);
+          }
         }
       }
     }
@@ -173,11 +177,13 @@ export function gatherer(main, more = [], trees = null) {
     for (const [key, t] of things) {
       const dir = DIR_OF[t.kind];
       if (!dir) continue;
-      const folders = new Set(refs(t.kind, t).filter((r) => r.kind === 'picture').map((r) => pics.get(String(r.id))?.folder).filter(Boolean)), called = loose(t.kind === 'map' ? t.words?.mapName : t.words?.name);
+      // (a folder of the Player tab's can have the pictures of many styles: only one called after it is its own)
+      const folders = new Set(onPlayerTab(t.kind, t.id) ? [] : refs(t.kind, t).filter((r) => r.kind === 'picture').map((r) => pics.get(String(r.id))?.folder).filter(Boolean)), called = loose(t.kind === 'map' ? t.words?.mapName : t.words?.name);
       if (called) for (const p of pics.values()) if (p.folder && loose(p.folder) === called) folders.add(p.folder);
       for (const [k, p] of pics) if (k.startsWith(`${dir}/`) && !p.url && !pictures.has(k) && !p.name.startsWith(MADE_PIC) && (p.folder ? folders.has(p.folder) : new RegExp(`^${t.id}[-_]`).test(p.name) || (called.length > 3 && loose(p.label || p.name).startsWith(called)))) extras.set(k, { ...p, url: urlOfPic(k), by: [...(extras.get(k)?.by || []), key] });
     }
-    return { main: mainKey, things, pictures, extras, music, files, scripts, left: [...left], missing: [...missing.values()] };
+    for (const k of things.keys()) offers.delete(k);
+    return { main: mainKey, things, pictures, extras, music, files, scripts, offers, left: [...left], missing: [...missing.values()] };
   };
 }
 

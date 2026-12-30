@@ -352,7 +352,7 @@ textarea { border: 1px solid var(--border); background: var(--surface); border-r
 .thing-board { min-width: 0; min-height: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--plane); }
 .thing-inspect { overflow: auto; min-height: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: grid; gap: 10px; align-content: start; }
 .thing-inspect h3 { margin: 0; }
-.nb { position: relative; width: 100%; height: 100%; overflow: hidden; touch-action: none; cursor: grab; outline: none; background-image: radial-gradient(var(--grid) 1px, transparent 1px); background-size: 22px 22px; }
+.nb { isolation: isolate; position: relative; width: 100%; height: 100%; overflow: hidden; touch-action: none; cursor: grab; outline: none; background-image: radial-gradient(var(--grid) 1px, transparent 1px); background-size: 22px 22px; }
 .nb:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .nb-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .nb-wires { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }

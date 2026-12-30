@@ -34,7 +34,7 @@ const LOGIN_GROUPS = [['Windows and buttons', ['UI/Login.img'], true], ['Logo, s
 /** A few at a time, in order. */
 async function each(list, fn, at = 8) { let i = 0; await Promise.all(Array.from({ length: at }, async () => { while (i < list.length) await fn(list[i++]); })); }
 
-/** The UI tab, or (`kind` login) the Login screen tab, which has the same tools and those of loginscreens.js. */
+/** The UI tab, or (`kind` login) the Login Screens tab, which has the same tools and those of loginscreens.js. */
 export function looksTab(host, kind = 'ui') {
   const LOG = kind === 'login', FILES = filesOfLook(kind), EXTRA = LOG ? LOGIN : COLOURS, GROUPS = LOG ? LOGIN_GROUPS : UI_GROUPS, WHAT = LOG ? 'login screen' : 'look', THEIRS = LOG ? 'the game’s own login screen' : 'the game’s own UI', MINE = LOG ? 'My login screen' : 'My look';
   /** A picture's file and its way in it; null for one this tab doesn't change. */

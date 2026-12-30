@@ -73,7 +73,7 @@ Voyage-Bots/
 | 🥷 | **Jobs** | Classes of your own that start as a Beginner: up to four jobs (and more branches), each with its name, its level, its skills and the **questline** that makes you one, all on one board. The class's quests are made and changed right there. The game's own jobs can be changed too: their name, icon and skills, and a questline of yours to become one |
 | ✨ | **Skills** | Skills of your own for any job, yours or the game's: attacks, shots, magic, buffs, heals, passives, teleports and flash jumps, with levels, an icon, sounds, a live preview, and **animations** made from one picture that moves, a few pictures, a sheet of frames or a GIF. The game's own skills can be changed too: every level's numbers and words, looks, icon and sounds. For either kind you say how long the character stands still and whether it can move before the motion is over |
 | 🪟 | **UI** | The game's whole UI to look through, on a computer and on a phone, and looks of your own for it: click any piece of over 100 windows, as the game draws them, and give it a picture of your own, paint it, recolour it, move it, resize it or hide it, text included. Put pictures and words of your own on a window, make it larger, and give the bar a version for each screen size. Recolour a window or everything at once with sliders or a ready-made colour (with the text turned light on a dark one), set the colours of text, try the buttons, and take the pictures out to a paint program and back. See [UI looks](#-ui-looks) |
-| 🚪 | **Login screen** | Login screens of your own, from the title to making a character: your background, pictures, animations and words on each screen, every sign, button and text moved, hidden or changed, a larger or wider screen, and its music. See [Login screens](#-login-screens) |
+| 🚪 | **Login Screens** | Login screens of your own, from the title to making a character: your background, pictures, animations and words on each screen, every sign, button and text moved, hidden or changed, a larger or wider screen, and its music. See [Login screens](#-login-screens) |
 | 🛒 | **Cash Shop** | What it sells, as players see it: tabs, order, prices, days, stickers and packages, with your own published items in it. Players have it the next time they open the shop, without a restart. See [Cash Shop](#-cash-shop) |
 | 🤖 | **AI apps** | Connect your own AI app and say what you want in plain words: an NPC with a look and a questline, new items and gear, a monster, a map, a class, another look for the UI. It can do everything the editor can, sees pictures of what it makes, and each change it makes can be undone. See [AI Apps](#-ai-apps) |
 | 📤 | **Unpublish** | Takes anything back out of `customs`: players get the game's own again |
@@ -269,7 +269,7 @@ A recoloured button that is used in many windows changes in all of them; the pan
 
 ## 🚪 Login Screens
 
-The **Login screen** tab works like the UI tab, for what players see before the game: the title, notices, worlds and their channels, characters, the PIN and PIC boxes, and every step of making a character.
+The **Login Screens** tab works like the UI tab, for what players see before the game: the title, notices, worlds and their channels, characters, the PIN and PIC boxes, and every step of making a character.
 
 | To | Do this |
 |---|---|
@@ -442,7 +442,7 @@ Voyage-Editor/
 │   │   ├── gameboards.js # the boards of the game's own jobs and skills
 │   │   ├── made.js       # classes and skills: their numbers, what a skill can do, what publishing makes of them (also used by the server)
 │   │   ├── effects.js, gif.js # making a skill's animation from pictures, a sheet or a GIF; saving one as a GIF
-│   │   ├── looks.js      # the UI tab and the Login screen tab
+│   │   ├── looks.js      # the UI tab and the Login Screens tab
 │   │   ├── lookpieces.js, lookrules.js # what is moved, hidden, reworded and added in a window
 │   │   ├── loginscreens.js, loginart.js # the login's screens, and your pictures on them
 │   │   ├── petboard.js   # a pet's board and making one (pets.js: what a pet is; petmake.js: one picture made into a pet; petextras.js: clothes, selling; pettry.js: Try it)

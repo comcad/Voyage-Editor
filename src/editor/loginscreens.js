@@ -1,5 +1,5 @@
 /**
- * What the Login screen tab has beside a look's tools (looks.js): a background for each step of the login, pictures (that
+ * What the Login Screens tab has beside a look's tools (looks.js): a background for each step of the login, pictures (that
  * can move) and texts of your own on it, its boards and boxes moved, its music, and what is around it on a wide window.
  * They are kept in LOGIN (uilook.js) and drawn by the client's own code for them (loginart.js).
  *

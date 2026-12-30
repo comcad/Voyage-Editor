@@ -1,5 +1,5 @@
 /**
- * What the UI and Login screen tabs can do to one window, or one step of the login, beside changing its pictures: move, hide, resize, fade, recolour and reword any
+ * What the UI and Login Screens tabs can do to one window, or one step of the login, beside changing its pictures: move, hide, resize, fade, recolour and reword any
  * single thing it draws, or all that is in an area of it; give all of it another size or font; and put pictures and
  * texts of yours on it (loginscreens.js, whose tools these go on from). Kept in COLOURS / places / <window>, or
  * LOGIN / screens / <step>, and worked out by the client's own code for it (lookrules.js).

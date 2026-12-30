@@ -3,12 +3,13 @@
  * what makes its pictures: drawn on the board, brought in one by one, cut from one picture with all ten on it, or the
  * same digits in other colours. The game's own are changed here in the same way.
  */
-import { h, fill, toast, dialog, ask, restartNotice } from './ui.js';
+import { h, fill, toast, dialog, ask, restartNotice, download } from './ui.js';
 import { api, sendLookPictures, sendPicture } from './api.js';
 import { pngOf, sized } from './picedit.js';
 import { picturesWindow } from './pictures.js';
 import { drawWindow, trimmed } from './drawboard.js';
 import { drawHead, model } from './playerstage.js';
+import { gifWriter } from './gif.js';
 import { printOf } from './recolour.js';
 import { MADE_PIC } from './uilook.js';
 import { shared } from './preview.js';
@@ -59,31 +60,73 @@ function hitStage(o) {
   function draw(now) {
     const dt = Math.min(100, now - last), dpr = window.devicePixelRatio || 1, w = Math.max(1, holder.clientWidth), hh = Math.max(1, holder.clientHeight); last = now;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(hh * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(hh * dpr); }
-    const g = c.getContext('2d'), k = Math.max(1, Math.round(zoom * dpr)), W = c.width / k, H = c.height / k, floor = Math.round(H - 26), hurt = play === 'hurt' || play === 'heal', x = Math.round(W / 2);
+    const g = c.getContext('2d'), k = Math.max(1, Math.round(zoom * dpr)), W = c.width / k, H = c.height / k;
     g.setTransform(k, 0, 0, k, 0, 0); g.imageSmoothingEnabled = false;
-    g.fillStyle = back === 'day' ? '#9fd4ef' : back === 'dark' ? '#20242e' : '#f3f4f6'; g.fillRect(0, 0, W, H);
-    g.fillStyle = back === 'day' ? '#6faa4f' : back === 'dark' ? '#33394a' : '#d9dce2'; g.fillRect(0, floor, W, H);
-    let top = floor - 60;
-    if (hurt) { if (me) { g.drawImage(me, x - 45, floor - 82, 90, 90); top = floor - 66; } } else if (foe) {
-      const n = now - struck < 300 && foe.hit ? foe.hit : foe.frames[Math.floor(now / 180) % foe.frames.length], s = shared().assets.slice(n);
-      if (s) g.drawImage(s.img, s.x, s.y, s.w, s.h, x - (n.origin?.[0] || 0), floor - (n.origin?.[1] || 0), s.w, s.h);
-      top = floor + (foe.frames[0].head?.[1] ?? -60) - 15;
-    }
+    const top = scene(g, W, H, now, now - struck);
     if (!pics) return;
     next -= dt;
-    if (next <= 0) { const l = turn(); l.forEach((q, line) => list.push({ ...q, line, t: -line * AFTER })); if (l.some((q) => q.value) && !hurt) struck = now; next = 1000 + l.length * AFTER; }
+    if (next <= 0) { const l = turn(); l.forEach((q, line) => list.push({ ...q, line, t: -line * AFTER })); if (l.some((q) => q.value) && !isHurt()) struck = now; next = 1000 + l.length * AFTER; }
     for (const n of list) {
       n.t += dt;
       if (n.t < 0) continue;
       n.parts ||= layHit(at, n.g, n.value, o.gap());
       if (!n.parts) { n.t = 0; if (++n.waited > 300) n.t = SHOWS; continue; }
-      const y = Math.round(top - n.line * LINE - (RISES * n.t) / SHOWS);
-      g.globalAlpha = n.t <= SOLID ? 1 : Math.max(0, (SHOWS - n.t) / (SHOWS - SOLID));
-      for (const p of n.parts) if (p.clip) g.drawImage(p.img, 0, 0, p.clip, p.img.height, x + p.x, y + p.y, p.clip, p.img.height); else g.drawImage(p.img, x + p.x, y + p.y);
-      g.globalAlpha = 1;
+      number1(g, n, Math.round(W / 2), top);
     }
     list = list.filter((n) => n.t < SHOWS);
   }
+  const isHurt = () => play === 'hurt' || play === 'heal';
+  /** What is behind the numbers, and who is hit (`since`: how long ago, ms). Gives the height the numbers start at. */
+  function scene(g, W, H, now, since) {
+    const floor = Math.round(H - 26), x = Math.round(W / 2);
+    g.fillStyle = back === 'day' ? '#9fd4ef' : back === 'dark' ? '#20242e' : '#f3f4f6'; g.fillRect(0, 0, W, H);
+    g.fillStyle = back === 'day' ? '#6faa4f' : back === 'dark' ? '#33394a' : '#d9dce2'; g.fillRect(0, floor, W, H);
+    let top = floor - 60;
+    if (isHurt()) { if (me) { g.drawImage(me, x - 45, floor - 82, 90, 90); top = floor - 66; } } else if (foe) {
+      const n = since < 300 && foe.hit ? foe.hit : foe.frames[Math.floor(now / 180) % foe.frames.length], s = shared().assets.slice(n);
+      if (s) g.drawImage(s.img, s.x, s.y, s.w, s.h, x - (n.origin?.[0] || 0), floor - (n.origin?.[1] || 0), s.w, s.h);
+      top = floor + (foe.frames[0].head?.[1] ?? -60) - 15;
+    }
+    return top;
+  }
+  /** One number at `n.t` ms after it came up. */
+  function number1(g, n, x, top) {
+    const y = Math.round(top - n.line * LINE - (RISES * n.t) / SHOWS);
+    g.globalAlpha = n.t <= SOLID ? 1 : Math.max(0, (SHOWS - n.t) / (SHOWS - SOLID));
+    for (const p of n.parts) if (p.clip) g.drawImage(p.img, 0, 0, p.clip, p.img.height, x + p.x, y + p.y, p.clip, p.img.height); else g.drawImage(p.img, x + p.x, y + p.y);
+    g.globalAlpha = 1;
+  }
+  /** What plays now, saved as a GIF that goes round: with All, a hit, a critical and several lines. */
+  async function saveGif() {
+    if (gif.disabled) return;
+    if (!pics || !(isHurt() ? me : foe)) { toast('Its pictures are still being read. Try again in a moment.', true); return; }
+    gif.disabled = true; gif.textContent = 'Making it...';
+    const was = step, hits = [];
+    let end = 0, all = 0;
+    const turns = own ? (play === 'all' ? 2 : 1) : play === 'all' ? [0, 9, 14] : play === 'miss' ? 1 : 3;
+    try {
+      step = own ? 0 : play === 'lines' ? 0 : 2;
+      for (const i of Array.isArray(turns) ? turns : Array.from({ length: turns }, () => null)) {
+        if (i !== null) step = i ? i : 3;
+        const l = turn(), t0 = end;
+        l.forEach((q, line) => { const parts = layHit(at, q.g, q.value, o.gap()); if (parts) hits.push({ ...q, line, parts, from: t0 + line * AFTER }); });
+        if (l.some((q) => q.value) && !isHurt()) hits.push({ struck: t0 });
+        all = Math.max(all, l.length); end = t0 + 1000 + l.length * AFTER;
+      }
+      const wide = Math.max(0, ...hits.flatMap((n) => (n.parts || []).map((p) => Math.max(-p.x, p.x + p.img.width)))), W = Math.max(150, Math.min(400, Math.ceil(wide) * 2 + 20)), H = 26 + 75 + 45 + RISES + (all - 1) * LINE;
+      const cv = canvasOf(W, H), g = ctxOf(cv), out = gifWriter(W, H, zoom), each = 40;
+      g.imageSmoothingEnabled = false;
+      for (let t = 0, n = 0; t < end; t += each, n++) {
+        const blow = hits.filter((x) => x.struck <= t).map((x) => t - x.struck).pop() ?? 1e9, top = scene(g, W, H, t, blow);
+        for (const x of hits) if (x.parts && t >= x.from && t < x.from + SHOWS) number1(g, { ...x, t: t - x.from }, Math.round(W / 2), top);
+        out.add(g.getImageData(0, 0, W, H).data, each);
+        if (n % 6 === 5) { gif.textContent = `Making it... ${Math.round((100 * t) / end)}%`; await new Promise((ok) => { setTimeout(ok, 0); }); }
+      }
+      download(out.done(), `${String(o.name?.() || '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'hit numbers'}.gif`);
+    } catch (e) { toast(`The GIF could not be made: ${e.message}`, true); }
+    step = was; gif.disabled = false; gif.textContent = 'Download GIF';
+  }
+  const gif = h('button', { type: 'button', title: 'Save it as a GIF, as it plays here: with the number, the background and the size picked', onclick: saveGif }, 'Download GIF');
   const tick = (now) => { if (c.isConnected && holder.clientWidth) draw(now); else last = now; requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
   const seg = (items, now, label, fn) => h('div', { class: 'segmented', role: 'group', 'aria-label': label }, items.map(([v, n]) => h('button', { type: 'button', class: v === now ? 'on' : null, 'aria-pressed': v === now, onclick: () => fn(v) }, n)));
@@ -92,7 +135,7 @@ function hitStage(o) {
   function drawBar() {
     const plays = [...PLAYS, ...(o.groups().includes('hurt') ? [['hurt', 'You are hit'], ['heal', 'Healing']] : [])];
     if (!plays.some(([k]) => k === play)) play = 'all';
-    fill(bar, seg(plays, play, 'What plays', (v) => { play = v; restart(); drawBar(); }), h('label', null, 'Only ', number), seg([['day', 'Day'], ['dark', 'Dark'], ['light', 'Light']], back, 'What is behind it', (v) => { back = v; drawBar(); }), seg([[1, '1×'], [2, '2×'], [3, '3×']], zoom, 'How large', (v) => { zoom = v; drawBar(); }));
+    fill(bar, seg(plays, play, 'What plays', (v) => { play = v; restart(); drawBar(); }), h('label', null, 'Only ', number), seg([['day', 'Day'], ['dark', 'Dark'], ['light', 'Light']], back, 'What is behind it', (v) => { back = v; drawBar(); }), seg([[1, '1×'], [2, '2×'], [3, '3×']], zoom, 'How large', (v) => { zoom = v; drawBar(); }), gif);
   }
   drawBar();
   return {
@@ -106,7 +149,7 @@ export function playerHits(x) {
   const { btn } = x, rec = () => x.rec(), numbers = () => ((rec().tree.own ??= {}).numbers ??= { gap: 0, bigger: BIGGER });
   let group = 'hit', at = null, pics = null, base = null, seq = 0;   // the group open, the place picked, the pictures shown
   const isGame = () => rec()?.kind === 'hits', groups = () => groupsOf(rec() ? rec().kind : 'hits');
-  const stage = hitStage({ groups, gap: () => Number((rec() ? rec().tree.own?.numbers : x.own().hitsNow)?.gap) || 0 });
+  const stage = hitStage({ name: () => rec()?.words?.name || GAME_HITS.name, groups, gap: () => Number((rec() ? rec().tree.own?.numbers : x.own().hitsNow)?.gap) || 0 });
   const el = h('div', { class: 'pl-left' }, stage.el, stage.bar);
   /** What each place shows when a record has nothing for it: the game's, with the changes to it that are published. */
   const under = async () => (base = overHits(await gameRows(), rec() && !isGame() ? x.own().hitsNow : null));

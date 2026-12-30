@@ -28,7 +28,7 @@ try {
 if (ConfigMgr.created) console.log(`Created ${ConfigMgr.files[0]} from ${ConfigMgr.DIST_FILE}`);
 for (const f of ConfigMgr.files) console.log(`Loaded config file ${f}`);
 
-const { HOST, PORT, PASSWORD, ASSETS_DIR, DATA_DIR, CLIENT_URL } = EditorConfigs;
+const { HOST, PORT, PASSWORD, ASSETS_DIR, DATA_DIR, CLIENT_URL, SERVER_URLS } = EditorConfigs;
 if (!fs.existsSync(path.join(ASSETS_DIR, 'Map'))) {
   console.error(`Can't start: ${ASSETS_DIR} is not an assets folder (it has no Map). Set Editor.AssetsDir in conf/editor.conf to the folder the Voyage extractor made.`);
   process.exit(1);
@@ -36,6 +36,7 @@ if (!fs.existsSync(path.join(ASSETS_DIR, 'Map'))) {
 const BUILD_ID = await build();
 const store = new CustomStore(ASSETS_DIR, DATA_DIR);
 store.clientUrl = CLIENT_URL;
+store.serverUrls = SERVER_URLS;
 try { store.mirror(); } catch (e) { console.error(`The customs folder could not be brought up to date (${e.message})`); }
 
 // what AI apps connect to (/mcp), and the tools they get

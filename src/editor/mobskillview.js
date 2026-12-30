@@ -70,7 +70,7 @@ export function mobSkillPreview(picOf) {
     ctx.drawImage(i, -(f.origin?.[0] ?? 0), -(f.origin?.[1] ?? 0));
     ctx.restore();
   }
-  const ofMob = (f) => `/assets/Mob/${f._canvas}`, ofEffect = (f) => `/assets/Effect/${f._canvas}`;
+  const ofMob = (f) => `/assets/Mob/${f._canvas}`, ofEffect = (f) => `/assets/${f._canvas.startsWith('Effect/') ? '' : 'Effect/'}${f._canvas}`;
   /** A monster's frame in a pose, `t` ms in: its picture's place, its size and the top of its head. */
   function mobFrame(tree, pose, t, loop) {
     const list = poseOf(tree, pose), hit = frameAt(list, t, loop) || (list.length ? { f: list[list.length - 1], k: 1 } : null);

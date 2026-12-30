@@ -4,6 +4,7 @@
  */
 import { h, fill, toast, openOnTab, savedElsewhere, TAB_OF, copyText } from './ui.js';
 import { api } from './api.js';
+import { phonePicture } from './phoneshot.js';
 
 const here = new EventTarget();
 let source = null;
@@ -15,6 +16,12 @@ export function listenAi() {
     const d = JSON.parse(e.data);
     for (const x of d.done || []) if (TAB_OF[x.kind]) savedElsewhere(x.kind, x.id);
     here.dispatchEvent(new CustomEvent('changed', { detail: d }));
+  });
+  // an AI app wants to see one of the phone's screens, which only a browser can draw
+  source.addEventListener('phone', async (e) => {
+    const { token } = JSON.parse(e.data); let body;
+    try { const want = await api(`/ai/phone/${token}`); body = { png: await phonePicture(want.screen, want.look) }; } catch (err) { body = { error: String(err.message || err).slice(0, 200) }; }
+    api(`/ai/phone/${token}`, { method: 'POST', body }).catch(() => {});   // (another page may have been first)
   });
   source.addEventListener('working', (e) => here.dispatchEvent(new CustomEvent('working', { detail: JSON.parse(e.data) })));
 }

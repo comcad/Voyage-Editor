@@ -2,7 +2,7 @@
 import { COLOURS, LOGIN, MADE_PIC, UI_FILES, LOGIN_FILES, LOGIN_STEPS, filesOfLook } from '../../src/editor/uilook.js';
 import { putAt, takeAt, stateFrom, recolourText, placeOf } from '../../src/editor/uiart.js';
 import { FACES, versionFor } from '../../src/editor/lookrules.js';
-import { PHONE_DOES, changePhone, isPhone, phoneScreens, readPhone } from './phone.mjs';
+import { PHONE_DOES, changePhone, isPhone, phonePictureOf, phoneScreens, readPhone } from './phone.mjs';
 import { recolourPixels, printOf, PLAIN, PRESETS } from '../../src/editor/recolour.js';
 import { sendLookPictures } from '../../src/editor/api.js';
 import { loadImage } from '@napi-rs/canvas';
@@ -162,7 +162,8 @@ export default [
         if (bad.length) wrong(`${bad.join(' ')} Nothing was saved.`);
         await save(rec);
         const name = called('ui', rec.id, nameOf('ui', rec));
-        a.did(`${fresh ? 'made' : 'changed'} ${name}: ${said.slice(0, 2).join(', ')}`).line(`${fresh ? 'Made' : 'Changed'} ${name}, a draft:`, ...said.map((y) => `- ${y}`)).note('The phone’s UI can’t be drawn here: the person sees it on the UI tab, under Phone.');
+        a.did(`${fresh ? 'made' : 'changed'} ${name}: ${said.slice(0, 2).join(', ')}`).line(`${fresh ? 'Made' : 'Changed'} ${name}, a draft:`, ...said.map((y) => `- ${y}`));
+        await phonePictureOf(x.screen, rec, a);
         if (x.publish) { const l = await publish('ui', rec.id, a); if (l.length) a.line(`Published: ${l.join(', ')}. ${RESTART}`); }
         return;
       }

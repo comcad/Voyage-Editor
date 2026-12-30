@@ -64,4 +64,15 @@ Editor.DataDir = "data"
 Editor.ClientUrl = ""
 
 #
+#     Editor.ServerUrl
+#        Description: Where Voyage-Server's admin port answers, as this machine reaches it:
+#                     "http://localhost:8585". The editor reads from it what the game has of its own
+#                     that isn't in the assets: monsters' drops, NPCs' shops, and scripts. It needs
+#                     no password: the two share the customs folder, where the editor leaves its key
+#                     for the server. (The server's admin page must be on.)
+#        Default:     "" - port 8585 of this machine, or of the one running Docker.
+
+Editor.ServerUrl = ""
+
+#
 ###################################################################################################

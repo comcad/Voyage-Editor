@@ -1240,14 +1240,28 @@ export function thingsTab(host, kinds, blurb) {
       },
     };
   }
+  // what the game server has of its own (gamedata.mjs), looked up as a panel opens
+  const fromServer = (what) => api(`/gamedata/${what}`).catch((e) => { toast(e.message, true); return null; });
+  const itemNames = new Map();
+  const itemWords = (id) => itemNames.get(id) || `Item ${id}`;
+  async function serverList(at, what, rowsOf, words, none) {
+    at.textContent = 'Asking the game server...';
+    let rows;
+    try { rows = rowsOf(await api(`/gamedata/${what}`)); } catch (e) { at.replaceChildren(h('p', { class: 'muted' }, e.message)); return; }
+    await Promise.all([...new Set(rows.map((d) => d.item))].filter((i) => i && !itemNames.has(i)).map(async (i) => { const l = await api(`/c/${i < 2000000 ? 'equip' : 'item'}?q=${i}`).catch(() => []), n = l.find((x) => x.id === i)?.name; if (n) itemNames.set(i, n); }));
+    at.replaceChildren(rows.length ? h('ul', { class: 'plain-list' }, rows.map((d) => h('li', null, words(d)))) : h('p', { class: 'muted' }, none));
+  }
   const pct = (chance) => `${Math.round((chance / 10000) * 100) / 100}%`;
   /** A monster's drops: the game server's own, or a list of its own (published into the customs folder, which the server reads in place of its own). */
   function dropsInspector() {
     const out = [h('h3', null, 'Drops')];
     if (!Array.isArray(rec.drops)) {
+      const now = h('div', { class: 'server-list' }), game = rec.state?.assets;
+      if (game) serverList(now, `mob-drops/${rec.id}`, (d) => d.drops, (d) => `${d.item ? itemWords(d.item) : 'Mesos'}${d.max > 1 ? ` ${d.min}-${d.max}` : ''}: ${pct(d.chance)}${d.quest ? ' (quest)' : ''}`, 'It drops nothing.');
       return [...out, h('p', null, 'It drops what the game server has for it.'),
-        h('button', { type: 'button', class: 'primary', onclick: () => { rec.drops = []; touch(); showBoard(); side(); } }, 'Give it drops of its own'),
-        h('p', { class: 'muted' }, 'Drops of its own replace the server’s for this monster once it is published: they are written into the customs folder, and the game server reads them there.')];
+        game ? h('button', { type: 'button', class: 'primary', onclick: async () => { const d = await fromServer(`mob-drops/${rec.id}`); if (!d) return; rec.drops = d.drops.map((x) => ({ item: x.item, chance: Math.max(1, Math.min(1000000, x.chance)), min: Math.max(1, x.min), max: Math.max(1, x.min, x.max), quest: Math.max(0, x.quest) })); touch(); showBoard(); side(); } }, 'Change what it drops now') : null,
+        h('button', { type: 'button', class: game ? null : 'primary', onclick: () => { rec.drops = []; touch(); showBoard(); side(); } }, game ? 'Start with nothing' : 'Give it drops of its own'),
+        h('p', { class: 'muted' }, 'Drops of its own replace the server’s for this monster once it is published: they are written into the customs folder, and the game server reads them there.'), game ? h('h4', null, 'What it drops now') : null, game ? now : null];
     }
     out.push(h('p', { class: 'muted' }, 'What it can drop, each by its chance. Published, these are all it drops (the server reads them from the customs folder).'));
     rec.drops.forEach((d, i) => {
@@ -1280,7 +1294,10 @@ export function thingsTab(host, kinds, blurb) {
   function shopInspector() {
     const out = [h('h3', null, 'Shop')], redo = () => { touch(); showBoard(); side(); };
     if (!rec.shop) {
-      return [...out, h('p', null, 'It has no shop.'),
+      const now = h('div', { class: 'server-list' }), game = rec.state?.assets;
+      if (game) serverList(now, `shop/${rec.id}`, (d) => d.items, (d) => `${itemWords(d.item)}: ${d.price.toLocaleString('en')} mesos`, 'The game server has no shop for it either.');
+      return [...out, h('p', null, game ? 'It has no shop of yours. What the game server has for it:' : 'It has no shop.'), game ? now : null,
+        game ? h('button', { type: 'button', onclick: async () => { const d = await fromServer(`shop/${rec.id}`); if (!d) return; if (!d.items.length) { toast('It has no shop on the game server.', true); return; } rec.shop = { sells: d.items.filter((x) => x.price > 0).map((x) => ({ item: x.item, price: x.price, max: 100, off: false })), buys: [], wish: false, closed: false }; redo(); } }, 'Change what it sells now') : null,
         h('button', { type: 'button', class: 'primary', onclick: () => { rec.shop = { sells: [], buys: [], wish: false, closed: false }; redo(); } }, 'Give it a shop'),
         h('p', { class: 'muted' }, 'A shop lists items players buy from it and items it buys from them, each for mesos. Published, talking to it opens the shop; if it has a dialogue of its own, the dialogue runs instead and an Open its shop step opens it.')];
     }

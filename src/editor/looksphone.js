@@ -6,7 +6,8 @@
  */
 import { h, fill } from './ui.js';
 import { COLOURS } from './uilook.js';
-import { IN_CSS, SELECTOR, cssColour, rulesCss, swapColours } from './mobilecss.js';
+import { IN_CSS, SELECTOR, cssColour } from './mobilecss.js';
+import { dressPhone, drawPhoneMaps, phonePage } from './phoneshot.js';
 import { PLAIN, PRESETS, isPlain, recolourText, partsOfColour, withAlpha } from './uiart.js';
 
 /** What a class is called. */
@@ -62,7 +63,7 @@ export function phoneUi(host) {
     frame = h('iframe', { class: 'phone-frame', title: `${s.name}, as a phone shows it`, tabindex: -1 });
     frame.style.width = `${data.w}px`; frame.style.height = `${data.h}px`;
     ready = new Promise((res) => { frame.onload = () => { doc = frame.contentDocument; begin(); res(); }; });
-    frame.srcdoc = `<!DOCTYPE html><html><head><base href="/"><style>html,body{margin:0;height:100%;overflow:hidden}body{position:relative;background:linear-gradient(#8db9dd,#c9dfc4 62%,#7fa05c 62%,#5c7a40)}*{cursor:default!important;animation-duration:0s!important;pointer-events:auto!important}.mhud,.mh-skins,.mh-toasts,.touch-controls{pointer-events:none!important}</style>${data.css.map((c, i) => `<style class="its" data-i="${i}"></style>`).join('')}</head><body>${data.touch}${s.html}<style id="mobile-look"></style></body></html>`;
+    frame.srcdoc = phonePage(data, s);
     fill(wrap, h('div', { class: 'phone-body' }, frame, over, mark));
     size(); rules = null;
     return wrap;
@@ -71,12 +72,7 @@ export function phoneUi(host) {
   const zoomed = () => { const room = (wrap.parentElement?.clientWidth || 0) - 46; return host.zoom() * (room > 300 ? Math.min(1, room / data.w) : 1); };
   function size() { const b = wrap.firstChild, z = zoomed(); if (!b) return; b.style.width = `${data.w * z}px`; b.style.height = `${data.h * z}px`; frame.style.transform = `scale(${z})`; marks(); }
   function begin() {
-    // (drawn by the game as it runs: the maps are their pictures, a character a plain figure)
-    for (const c of doc.querySelectorAll('canvas[data-pic]')) {
-      const g = c.getContext('2d'), w = c.width, hh = c.height;
-      if (c.dataset.pic === 'someone') { g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(w / 2, hh * 0.38, w * 0.17, 0, 7); g.fill(); g.beginPath(); g.ellipse(w / 2, hh * 0.86, w * 0.2, hh * 0.27, 0, 0, 7); g.fill(); continue; }
-      const img = new Image(); img.onload = () => { const k = Math.max(w / img.width, hh / img.height), whole = c.closest('.mh-wm-stage'); g.imageSmoothingEnabled = !!whole; if (whole) g.drawImage(img, 0, 0, w, hh); else g.drawImage(img, (w - img.width * Math.max(1, k)) / 2, (hh - img.height * Math.max(1, k)) / 2, img.width * Math.max(1, k), img.height * Math.max(1, k)); }; img.src = `/assets/${c.dataset.pic}`;
-    }
+    drawPhoneMaps(doc);
     doc.querySelectorAll('.its')[0].textContent = data.css[0]; dress();
     doc.addEventListener('pointermove', (e) => { if (drag) { moving(e); return; } const n = host.mode() === 'try' ? null : piecesAt(e.clientX, e.clientY)[0] || null; if (n !== hot) { hot = n; marks(); } });
     doc.documentElement.addEventListener('pointerleave', () => { if (!drag) { hot = null; marks(); } });
@@ -108,9 +104,7 @@ export function phoneUi(host) {
   function dress(tries = null) {
     if (!doc) return;
     const m = host.theirs() ? {} : mobile(), to = tries || m.colours;
-    [...doc.querySelectorAll('.its')].forEach((s, i) => { const css = swapColours(data.css[i], to); if (s.textContent !== css) s.textContent = css; });
-    doc.getElementById('mobile-look').textContent = rulesCss(tries?.rules || m.rules, host.urlOf);
-    for (const n of doc.querySelectorAll('[style*="color:"]')) { n.dataset.ink ??= n.style.color; n.style.color = swapColours(n.dataset.ink, to); }
+    dressPhone(doc, data, { ...m, rules: tries?.rules || m.rules }, host.urlOf, to);
     requestAnimationFrame(marks);
   }
   const box = (n, at) => { const r = n?.isConnected ? n.getBoundingClientRect() : null, z = zoomed(); at.hidden = !r || !r.width; if (r) Object.assign(at.style, { left: `${r.x * z}px`, top: `${r.y * z}px`, width: `${r.width * z}px`, height: `${r.height * z}px` }); };

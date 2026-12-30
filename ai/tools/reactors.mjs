@@ -88,7 +88,7 @@ export default [
       if (x.like) {
         const n = await idOf('reactor', x.like, a), from = await open('reactor', n), src = from.tree.info?.link ? (await open('reactor', Number(from.tree.info.link))).tree : from.tree;
         rec.tree = structuredClone(openLinks(src)); rec.tree.info = { ...from.tree.info }; delete rec.tree.info.link; delete rec.tree.action; if (from.tree.quest) rec.tree.quest = from.tree.quest;
-        if (from.does) rec.does = structuredClone(from.does); else if (from.state?.assets) a.note(`What reactor ${n} does in the game is the game server’s own, and doesn’t come along: say it with drops and does.`);
+        if (from.does) rec.does = structuredClone(from.does); else if (from.state?.assets) a.note(`What reactor ${n} does in the game is the game server’s own, and doesn’t come along: read_game_server shows it (its script and drops), and drops and does say it here.`);
         await putSounds(rec, null, Object.keys(await api(`/sounds/reactor/${n}`)).length || from.sounds ? n : null);
       } else if (x.picture) {
         let c = await make(x.picture, { kind: 'reactor', answer: a });

@@ -187,6 +187,7 @@ Other `conf/*.conf` files are read too (each key in only one file), and `node se
 | `Editor.AssetsDir` | `"../voyage-assets"` | The assets folder, shared with Voyage-Client and Voyage-Server, relative to `server.js`; publishing writes its `customs` folder |
 | `Editor.DataDir` | `"data"` | Where your drafts, what you published, your pictures and your music are kept, relative to `server.js` |
 | `Editor.ClientUrl` | `""` | Where Voyage-Client answers (`"http://192.168.1.10:3000"`), only for the AI tools' `check_live`, which tells whether players get what you published |
+| `Editor.ServerUrl` | `""` | Where Voyage-Server's admin port answers (`"http://192.168.1.10:8585"`), for what the game has of its own that isn't in the assets: monsters' drops, NPCs' shops, scripts. Left empty, port 8585 of this machine, or of the one running Docker, is tried. No password is needed: the two share the `customs` folder, where the editor leaves its key (`server/editor-key`) |
 
 ## 📦 Zips
 
@@ -408,7 +409,7 @@ voyage-assets/
 - Music you bring in is written at once as the music set `BgmCustom` (`Sound/BgmCustom.img`), so a map plays a track of yours as `BgmCustom/<name>`, the way it plays the game's `Bgm00/GoPicnic`. Players hear it once a map that plays it is published.
 - A published NPC's dialogue is written as its script, `scripts/npc/<number>.js`, which Voyage-Server runs in place of a script of its own for that NPC.
 - Published reactors' drops are written to `server/reactor-drops.json`, and the rest of what they do to `scripts/reactor/<number>.js`; a script you wrote there by hand stays. Sounds go into `Sound/Mob.img` and `Sound/Reactor.img`, whole, with yours in them.
-- Published monsters' drops are written to `server/mob-drops.json`; Voyage-Server gives each monster listed there those drops in place of its database's (Voyage-Client never hands that folder out).
+- Published monsters' drops are written to `server/mob-drops.json`; Voyage-Server gives each monster listed there those drops in place of its database's (Voyage-Client never hands that folder out). What the game server has for one of the game's own monsters or NPCs shows on its **Drops** or **Shop** box, with a button to start from it.
 - Every file is written whole, with everything published in it. **Unpublish** takes yours out again, and players get the assets' own.
 
 After **Publish** or **Unpublish**, restart Voyage-Server and Voyage-Client for the change to take effect: they read the `customs` folder as they start, and the editor reminds you each time.
@@ -470,6 +471,7 @@ Voyage-Editor/
 │   │   ├── reactors.js, reactortry.js, sounds.js # a reactor's board, Try it, and the sounds beside a board
 │   │   ├── jsonedit.js   # the JSON... window: anything here changed by hand, checked before it is applied
 │   │   ├── files.js, filebar.js # which files a thing is in (also used by the server); the bar that shows them
+│   │   ├── phoneshot.js  # a picture of one of the phone's screens, for AI apps
 │   │   ├── clean.js      # names, drops and shops made safe (used by the page and the server)
 │   │   ├── pack.js       # zips: gathering what one needs, reading one, bringing it in
 │   │   ├── scripts.js    # the hand-written server scripts a thing runs, and what they name

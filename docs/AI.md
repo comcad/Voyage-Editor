@@ -45,6 +45,7 @@ The app has to be able to reach the editor. An app on your computer or your netw
 | To learn from the game's maps, compare with them, or take parts of them | `analyze_map`, `list_pieces`, `edit_map` (`copy_from`) |
 | To find what looks or plays wrong on a map | `lint_map` |
 | What monsters can do: curses, healing, guards, calling others, clouds | `make_monster_skill` |
+| What the game server has of its own: drops, shops, scripts (reading only) | `read_game_server` |
 | Classes and skills | `make_class`, `make_skill` |
 | The UI, on computers and phones, and the login screen | `edit_look`, `read_look` |
 | What the Cash Shop sells, where and for how much, with a picture of it | `read_shop`, `edit_shop`, `shop_drafts` |
@@ -62,9 +63,9 @@ It can also change the game's own things, as you can. The game's files themselve
 
 - Give a monster a skill that does something no monster of the game can do. It makes new ones from what they can do.
 - Hear a sound. It can set them; you listen on the board, under Sounds.
-- Read what the game's own monsters drop, what its NPCs sell, or its scripts. The editor doesn't have these, but it can replace them.
+- Change a part of what a monster of the game drops or one of its NPCs sells. It can read these from the game server, and gives the monster or NPC a whole list in their place. (The game server has to be running, with its admin page on: `Editor.ServerUrl`.)
 - Make clothes, shoes, gloves or capes from one picture.
-- See the phone's UI. It can change it, and you look at it.
+- See the phone's UI while the editor isn't open in a browser: your browser draws it. With the editor open, it gets a picture.
 - Restart the game.
 
 ## Pictures

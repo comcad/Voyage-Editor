@@ -30,7 +30,7 @@ export class Ai {
     this.dir = path.join(dataDir, 'ai'); this.workerFile = worker; this.store = store;
     this.keys = new Keys(this.dir); this.history = new History(store, this.dir);
     this.secret = crypto.randomBytes(24).toString('hex'); this.calls = new Map(); this.fails = new Map(); this.uploads = new Map(); this.links = new Map();
-    this.pages = new Set(); this.nextCall = 1; this.worker = null; this.waiting = new Map(); this.tools = null;
+    this.pages = new Set(); this.shots = new Map(); this.nextCall = 1; this.worker = null; this.waiting = new Map(); this.tools = null;
     this.history.told = (e) => this.tell('changed', { ...e, files: e.files.length });
     fs.rmSync(path.join(this.dir, 'uploads'), { recursive: true, force: true });
   }
@@ -275,6 +275,16 @@ export class Ai {
   // ---------------------------------------------------------------- the page's AI tab
   /** Tells every open page: 'changed' (an entry of the history) or 'working' (a tool that runs). */
   tell(what, data) { for (const res of this.pages) res.write(`event: ${what}\ndata: ${JSON.stringify(data)}\n\n`); }
+  /** One of the phone's screens as a browser shows it, from a page that is open: { png } or { error }. */
+  phonePicture(screen, look) {
+    if (!this.pages.size) return Promise.resolve({ error: 'no page' });
+    const token = crypto.randomBytes(12).toString('hex');
+    return new Promise((res) => {
+      const done = (r) => { clearTimeout(late); this.shots.delete(token); res(r); }, late = setTimeout(() => done({ error: 'no answer' }), 15000);
+      this.shots.set(token, { want: { screen, look }, done });
+      [...this.pages].at(-1).write(`event: phone\ndata: ${JSON.stringify({ token })}\n\n`);
+    });
+  }
   pageRoutes(api, guard) {
     const wrap = (fn) => (req, res, next) => { try { fn(req, res); } catch (e) { next(e); } };
     api.get('/ai', guard, wrap((req, res) => res.json({ keys: this.keys.shown(), history: this.history.shown(80) })));
@@ -282,6 +292,9 @@ export class Ai {
     api.post('/ai/keys/:id', guard, wrap((req, res) => { this.keys.change(req.params.id, req.body || {}); res.json({ ok: true }); }));
     api.delete('/ai/keys/:id', guard, wrap((req, res) => { this.keys.remove(req.params.id); res.json({ ok: true }); }));
     api.post('/ai/undo', guard, wrap((req, res) => { const { entry, ...r } = this.history.undo((Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number), 'You', req.body?.force === true); res.json(r); }));
+    api.post('/phone-picture', guard, (req, res, next) => { this.phonePicture(String(req.body?.screen || ''), req.body?.look || {}).then((r) => res.json(r), next); });
+    api.get('/ai/phone/:token', guard, wrap((req, res) => { const s = this.shots.get(req.params.token); if (!s) { res.status(404).json({ error: 'It isn’t waited for any more.' }); return; } res.json(s.want); }));
+    api.post('/ai/phone/:token', guard, wrap((req, res) => { this.shots.get(req.params.token)?.done(typeof req.body?.png === 'string' && req.body.png.startsWith('data:image/png;base64,') ? { png: req.body.png } : { error: String(req.body?.error || 'no picture') }); res.json({ ok: true }); }));
     api.get('/ai/events', guard, (req, res) => {
       res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' }); res.flushHeaders();
       res.write(': here\n\n');

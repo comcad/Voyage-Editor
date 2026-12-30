@@ -1,13 +1,16 @@
 /**
- * The phone's UI (MOBILE UI) for the AI tools: what its screens are made of, and changing it. It is HTML, so it can't be
- * drawn here: what a piece looks like is told as its style sheet has it (public/ui-mobile.json, as looksphone.js shows).
+ * The phone's UI (MOBILE UI) for the AI tools: what its screens are made of, and changing it. It is HTML, which only a browser
+ * draws: a page of the editor that is open takes the picture (src/editor/phoneshot.js), and with none open what a piece
+ * looks like is told as its style sheet has it (public/ui-mobile.json, as looksphone.js shows).
  */
 import { COLOURS } from '../../src/editor/uilook.js';
 import { IN_CSS, SELECTOR, cssColour, ruleCss } from '../../src/editor/mobilecss.js';
 import { recolourText } from '../../src/editor/uiart.js';
 import { NAMES, phoneName } from '../../src/editor/looksphone.js';
-import { isObj, knownWords, nameOf, read, slug, wrong } from '../kit.mjs';
+import { loadImage } from '@napi-rs/canvas';
+import { api, isObj, knownWords, nameOf, read, slug, wrong } from '../kit.mjs';
 import { SOURCE, RECOLOUR, make, keep } from '../pics.mjs';
+import { canvasOf } from '../draw.mjs';
 
 let data = null, sheet = null;
 const load = async () => (data ??= await fetch('/ui-mobile.json').then((r) => (r.ok ? r.json() : wrong('The phone’s screens could not be read.'))));
@@ -44,8 +47,16 @@ export async function readPhone(x, rec, a) {
   const s = await screenOf(x.screen), list = await onScreen(s), { rules = {}, colours = {} } = mobileOf(rec);
   a.line(`${s.name} (phone.${s.id}), ${list.length} pieces. Each line: what edit_look’s phone takes as piece, what it is, how the game has it${Object.keys(rules).length ? ', and what this look changes' : ''}.`,
     ...list.map((p) => `${p.sel}  ${p.name}: ${!p.css ? 'as the others of its kind' : p.css.length > 170 ? `${p.css.slice(0, 170)}...` : p.css}${rules[p.sel] ? `  [here: ${told(rules[p.sel])}]` : ''}`), Object.keys(colours).length ? `Colours swapped everywhere: ${Object.entries(colours).map(([k, v]) => `${k} to ${v}`).join(', ')}.` : null);
-  a.note('The phone’s UI can’t be drawn here: the person sees it on the UI tab, under Phone.');
+  await showPhone(s, rec, a);
 }
+/** A screen's picture, taken by a page of the editor that is open; else a note that says how to get one. */
+async function showPhone(s, rec, a) {
+  const r = await api('/phone-picture', { method: 'POST', body: { screen: s.id, look: mobileOf(rec) } }).catch((e) => ({ error: e.message }));
+  if (!r.png) { a.note(`No picture of it: ${r.error === 'no page' ? 'the phone’s UI is drawn by a browser, and the editor isn’t open in one. Ask the person to open the editor, and look again' : `the editor’s page gave none (${r.error})`}.`); return; }
+  const img = await loadImage(Buffer.from(r.png.split(',')[1], 'base64')), c = canvasOf(img.width, img.height);
+  c.getContext('2d').drawImage(img, 0, 0); a.show(c, `${s.name}, as a phone shows it:`);
+}
+export const phonePictureOf = async (screen, rec, a) => { if (!/^phone\.?$/i.test(screen)) await showPhone(await screenOf(screen), rec, a); };
 
 export const PHONE_DOES = {
   phone: 'on a screen "phone.<...>": piece (as read_look lists it), with any of fill (a colour, or [top, bottom]), ink (text and icons), edge (its outline) and line (how thick), round (its corners, px), see 0-1, size percent 25-400, move [right, down] px, picture (behind it) with fit (stretch, cover, whole, tile, frame) and corner (px of a frame’s corners), icon (a picture in place of the drawn one), shadow false, hide; null takes one back, and reset: true all of the piece’s',

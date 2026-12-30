@@ -66,6 +66,7 @@ import { CHANGED_FILE, emoteOf } from './src/editor/emotes.js';
 import { HITS_FILE, GAME_HITS } from './src/editor/hits.js';
 import { EFFECTS, MOBSKILL_FILE, OWN_LEVELS, canMake, describeMobSkill, gameSkillName, isSkillId, ownSkillNumbers, partsOfSkill, withMobSkills } from './src/editor/mobskills.js';
 import { addReactors, reactorRoutes, scriptFile } from './reactorstore.mjs';
+import { gameDataRoutes } from './gamedata.mjs';
 import { REACTOR_DROPS, openLinks } from './src/editor/reactordata.js';
 import { SOUND_FILE } from './src/editor/sounddata.js';
 import { addPlayer, playerRoutes, PLAYER_FILE } from './playerstore.mjs';
@@ -1378,6 +1379,7 @@ export function customRoutes(api, guard, store) {
   api.get('/music', guard, wrap((req, res) => res.json(store.music())));
   api.put('/music/:name', guard, express.raw({ type: 'audio/mpeg', limit: '40mb' }), wrap((req, res) => { res.json(store.addTrack(req.params.name, req.body, Number(req.query.ms))); console.log(`music ${req.params.name} brought in`); }));
   reactorRoutes(api, guard, store);
+  gameDataRoutes(api, store);
   shopRoutes(api, guard, store);
   playerRoutes(api, guard, store, bad);
   api.delete('/music/:name', guard, wrap((req, res) => { store.removeTrack(req.params.name); res.json({ ok: true }); }));

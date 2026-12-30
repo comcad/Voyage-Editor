@@ -8,6 +8,7 @@ import { noSuchSkill, publish, problemsOf, wear } from './general.mjs';
 import { placeLife, PLACE } from './maps.mjs';
 import { mobSkillOf } from './mobskills.mjs';
 import { giveCastPose, partsOfSkill } from '../../src/editor/mobskills.js';
+import { SOUNDS, putSounds } from './reactors.mjs';
 
 const folderOf = (name) => slug(name, 30).replace(/_/g, ' ');
 const iconNode = (k) => ({ origin: [-Math.round((32 - k.canvas.width) / 2), k.canvas.height], ...k.node });
@@ -271,6 +272,7 @@ export default [
       level: int(undefined, { minimum: 1, maximum: 250 }), hp: int(undefined, { minimum: 1, maximum: 2147483647 }), mp: int(undefined, { minimum: 0 }), exp: int(undefined, { minimum: 0 }), attack: int('Weapon attack', { minimum: 0 }), magic_attack: int(undefined, { minimum: 0 }), defense: int(undefined, { minimum: 0 }), magic_defense: int(undefined, { minimum: 0 }), accuracy: int(undefined, { minimum: 0 }), avoidability: int(undefined, { minimum: 0 }),
       speed: int('Added to 100: -30 is slow'), boss: bool(), attacks_first: bool('Comes at you before it is hit'), undead: bool('Heal hurts it'), harmless: bool('Touching it doesn’t hurt'), elements: str('Letters F fire, I ice, L lightning, S poison, H holy, D dark, P physical, each with 1 immune, 2 strong, 3 weak: "F3I2" is weak to fire, strong against ice'),
       attacks: { type: 'object', additionalProperties: ATTACK, description: 'Its attacks, by the pose each is: { "attack1": { "kind": "ball", "reach": 250, "damage": 90, "ball": {...} } }. The pose has to be there (poses, or like)' }, skills: arr(MOBSKILL, 'Skills it uses, all of them (an empty list: none)'),
+      sounds: SOUNDS('What it sounds like; one made with like has that one’s already: { "dying": "Mob/100100/Die", "hit": "https://.../ouch.mp3" }'),
       drops: arr(DROP, 'All it drops; takes the place of what it dropped. Leave out to keep it'), add_drops: arr(DROP, 'These too'), info: { type: 'object', additionalProperties: true, description: 'Any other values for info' }, place: PLACE, publish: bool('Put it in the game too'),
     }),
     async run(x, a) {
@@ -315,6 +317,7 @@ export default [
       if (x.harmless !== undefined) info.bodyAttack = x.harmless ? 0 : 1;
       if (x.elements !== undefined) info.elemAttr = x.elements;
       rec.tree.info = { ...info, ...(x.info || {}) };
+      if (x.sounds || (fresh && from)) await putSounds(rec, x.sounds, fresh && from ? Number(from.id) : null, false);
       const inf = rec.tree.info, tree = rec.tree;
       if (inf.link && (x.attacks || x.skills)) wrong(`It has the looks and attacks of monster ${inf.link} (info/link). Give it like: ${inf.link} for its own.`);
       // (an attack of the game's says its own damage: that follows the attack asked for)

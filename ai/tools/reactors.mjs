@@ -11,7 +11,7 @@ import { placeReactor } from './maps.mjs';
 
 const WAY_NAMES = { hit: 'hit', hit_from_left: 'right', hit_from_right: 'left', air_hit_from_left: 'airRight', air_hit_from_right: 'airLeft', skill: 'skill', step_in: 'enter', step_out: 'leave', item: 'item', time: 'time' };
 const SOUND = { type: 'string', description: 'A sound: "Mob/100100/Die", "Reactor/2000/0/Hit" or "Skill/1001004/Use" (the game’s), "BgmCustom/<name>" (brought in before), "https://..." (an MP3 to bring in), or "" for silence' };
-const SOUNDS = (what) => ({ type: 'object', additionalProperties: SOUND, description: what });
+export const SOUNDS = (what) => ({ type: 'object', additionalProperties: SOUND, description: what });
 const MOVE = obj({
   by: one(Object.keys(WAY_NAMES), 'What does it'), to: int('The state it goes to', { minimum: 0 }), item: ref('by item: which'), count: int('by item: exactly how many are dropped together (1)', { minimum: 1 }), skills: arr(int(), 'by skill: any of these, by number'),
   after_ms: int('by time: after how long', { minimum: 1 }), area: arr(num(), 'by item or skill: where, from its point: [left, top, right, bottom], as [-60, -80, 60, 20]. About its picture when left out', { minItems: 4, maxItems: 4 }),
@@ -44,9 +44,9 @@ function soundName(kind, s) {
   return isSoundName(kind, n) ? n : wrong(`A monster’s sounds are hit, dying, appearing, attack1 to attack9, skill1 to skill17, and attack1_on_player, attack2_on_player and attack9_on_player; not ${s}.`);
 }
 /** Puts sounds on a record (null takes one of yours away: the game's again). */
-export async function putSounds(rec, sounds, like = null) {
+export async function putSounds(rec, sounds, like = null, some = true) {
   const out = { ...rec.sounds };
-  if (like !== null) { const o = await open(rec.kind, like); Object.assign(out, soundsOfCopy(rec.kind, o, await api(`/sounds/${rec.kind}/${like}`)) || wrong(`${like} has no sounds.`)); }
+  if (like !== null) { const o = await open(rec.kind, like); Object.assign(out, soundsOfCopy(rec.kind, o, await api(`/sounds/${rec.kind}/${like}`)) || (some ? wrong(`${like} has no sounds.`) : {})); }
   for (const [k, v] of Object.entries(sounds || {})) { const n = soundName(rec.kind, k); if (v === 'game') delete out[n]; else out[n] = await soundOf(v, `${rec.kind}_${rec.id}_${n}`); }
   rec.sounds = Object.keys(out).length ? out : null;
 }

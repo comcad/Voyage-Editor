@@ -269,7 +269,10 @@ A **look** is what you change of the game's UI. The **UI** tab opens on what pla
 | Find or hide a piece you can't click | Click it in **Layers**. The eye hides it and shows it again |
 | Work in a paint program | **Download its pictures**, change them, keep their names, and **Bring pictures back...** |
 | Start from someone else's | Import their zip, then **From another look...** takes one window of it, or all of it |
-| See it working | **Try it**: point at the buttons and press them. **The game's** shows how it was |
+| Use it as a player does | **Use it**, which the tab opens on: the game's own interface runs there with a made-up character. Buttons, menus, tabs, dragging windows and keys all work, and the list on the left opens any window. No one is signed in and nothing you do there is kept. It comes from Voyage-Client on port 3000 of the same machine; if players open the game elsewhere, set `Editor.GameUrl` |
+| Change a piece you see there | **Edit**, then click it: its window opens taken apart, with that piece picked. **Use it** goes back, with the change on |
+| Add something | **+ Add**: a picture, a text, a button that opens something, an HP, MP or EXP bar, the character. It goes on the piece that is picked, or in the middle of the window |
+| See how buttons light up | **Try it**, while editing: point at them and press them. **The game's** shows how it was |
 
 One look is in the game at a time. Publishing another takes its place, and the one before stays in the list as a draft. **Unpublish** gives players the game's own UI again. The game's own files are never written to.
 

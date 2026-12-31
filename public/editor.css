@@ -990,3 +990,11 @@ a.button { display: inline-block; padding: 5px 12px; border: 1px solid var(--bor
 .menu-list .menu-split { border-top: 1px solid var(--border); }
 .wearers-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px 10px; margin: 8px 0; }
 .wearers-list .check, .wearers > .check { display: flex; align-items: baseline; gap: 6px; font-size: 13px; }
+
+/* The UI tab's "Use it": the game's interface working in a frame. */
+.look-main.using { grid-template-columns: minmax(0, 1fr); } .look-main.using > .look-side { display: none; }
+.look-play { position: relative; min-width: 0; min-height: 0; display: grid; place-content: center; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: #14171c; grid-row: 2; }
+.look-work > .look-stage { grid-row: 2; }
+.play-hold { overflow: hidden; } .play-frame { display: block; border: 0; transform-origin: 0 0; background: #000; }
+.play-note { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: min(560px, 90%); padding: 8px 14px; border-radius: 8px; background: rgba(0, 0, 0, .78); color: #fff; font-size: 13px; }
+.look-add { font-weight: 600; } .add-list { max-height: 62vh; } .add-list button { display: grid; gap: 1px; } .add-list .muted { font-size: 12px; }

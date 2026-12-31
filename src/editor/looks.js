@@ -22,6 +22,7 @@ import { makeZip, readZip } from './zip.js';
 import { isObj } from './refs.js';
 import { COLOURS, LOGIN, filesOfLook } from './uilook.js';
 import { phoneUi } from './looksphone.js';
+import { lookPlay, SIZES, PHONES } from './lookplay.js';
 import { windowUi } from './lookpieces.js';
 import { isGround, wordsFor } from './lookrules.js';
 import { LookArt, placeOf as anyPlaceOf, nameOf, putAt, takeAt, canvasOf, recolour, recolourText, partsOfColour, withAlpha, stateFrom, sized, PLAIN, PRESETS, isPlain } from './uiart.js';
@@ -152,7 +153,7 @@ export function looksTab(host, kind = 'ui') {
   // ---------------------------------------------------------------- changing it
   /** Keeps the look as it is now, to undo back to. */
   function keep() { undo.push(JSON.stringify([rec.tree, rec.words])); if (undo.length > 80) undo.shift(); redo.length = 0; }
-  function touched() { art.live = null; art.wear(rec.tree); if (piece) { piece = art.piece(piece.parts.some((x) => x.path === part) ? part : piece.parts[0].path); } if (!changed) { changed = true; if (!rec.id) { rec.words = { ...rec.words, name: rec.words?.name || MINE }; toast('This is one of your own now. Name it below, and Save keeps it.'); } } drawHead(); drawBar(); if (onPhone) phone.refresh(); drawSide(); if (win && screen) fit(); redraw(); marks(); if (gallery) drawGallery(); }
+  function touched() { art.live = null; art.wear(rec.tree); if (piece) { piece = art.piece(piece.parts.some((x) => x.path === part) ? part : piece.parts[0].path); } if (!changed) { changed = true; if (!rec.id) { rec.words = { ...rec.words, name: rec.words?.name || MINE }; toast('This is one of your own now. Name it below, and Save keeps it.'); } } drawHead(); drawBar(); if (onPhone) phone.refresh(); play?.touched(); drawSide(); if (win && screen) fit(); redraw(); marks(); if (gallery) drawGallery(); }
   function step(from, to) {
     const was = from.pop();
     if (!was) return;
@@ -317,10 +318,11 @@ export function looksTab(host, kind = 'ui') {
     const has = new Set([...changedNow()].map((p) => art.piece(p)?.base)), in2 = new Set([...has].flatMap((b) => users.get(b) || [])), c = rec.tree[EXTRA]?.windows || {};
     for (const b of places.querySelectorAll('[data-screen]')) { const s = screens.find((x) => x.id === b.dataset.screen), on = in2.has(s) || !!Object.keys(c[s.cls] || {}).length || !!own?.changedIn(s); b.lastChild.textContent = on ? '●' : ''; b.lastChild.title = on ? 'Changed' : ''; }
   }
-  function go(s) { own?.pick(null); screen = s; gallery = null; piece = null; part = null; art.live = null; if (scope === 'piece' && !isPlain(filter)) filter = { ...PLAIN }; drawPlaces(); drawMain(); }
-  function goGallery(g) { own?.pick(null); gallery = g; screen = null; piece = null; part = null; art.live = null; drawPlaces(); drawMain(); }
+  function go(s) { own?.pick(null); screen = s; gallery = null; piece = null; part = null; art.live = null; if (scope === 'piece' && !isPlain(filter)) filter = { ...PLAIN }; if (using && !LOG && picking) { using = picking = false; } if (using && !LOG) play.open(s.id); drawPlaces(); drawMain(); }
+  function goGallery(g) { using = picking = false; own?.pick(null); gallery = g; screen = null; piece = null; part = null; art.live = null; drawPlaces(); drawMain(); }
   /** Shows a piece where it is: in a window that has it, else among all the pictures. */
   function jump(e) {
+    using = picking = false;
     const s = users.get(e.base)?.[0], [rel, segs] = placeOf(e.base);
     if (s) go(s); else goGallery({ rel, under: rel === 'UI/UIWindow.img' ? segs[0] : null });
     pick(e.parts[0].path);
@@ -341,15 +343,86 @@ export function looksTab(host, kind = 'ui') {
   }
   function drawMain() {
     if (!rec) return;
-    fill(main, h('div', { class: 'look-work' }, bar, under), side);
+    // (the running interface stays where it is: a frame that is moved starts again)
+    if (work.parentNode !== main || side.parentNode !== main) fill(main, work, side);
+    const playing = using && !LOG;
+    main.classList.toggle('using', playing); under.hidden = playing;
     drawBar();
+    if (play) play.show(playing && !main.closest('[hidden]'), onPhone);
+    if (playing) { play.pick(picking); return; }
     under.classList.toggle('phone', onPhone);
     if (onPhone) { under.classList.remove('full'); fill(under, phone.show()); phone.size(); } else if (screen) { fill(under, stage); fit(); redraw(); } else drawGallery();
     drawSide();
   }
+  // ---------------------------------------------------------------- the interface working
+  let using = !LOG, picking = false;   // using: the game's own interface runs here; picking: a click in it says what to edit
+  let gameAt = null;
+  const play = LOG ? null : lookPlay({ art, address: () => gameAt || `${location.protocol}//${location.hostname}:3000`, tree: () => (theirs || !rec ? {} : rec.tree), picked: (m) => editPicked(m),
+    failed: (id) => { const s = screens.find((x) => x.id === id); if (using && s && s === screen) { toast(`${s.name} can’t be opened by itself in the running interface: here it is to edit.`); edit(); } } });
+  if (!LOG) api('/session').then((v) => { gameAt = v.game || null; }, () => {});
+  const work = h('div', { class: 'look-work' }, bar, under, play?.el);
+  function edit() { using = false; picking = false; drawPlaces(); drawMain(); }
+  /** Which of the windows in the list this is, for what the running interface says is open. */
+  function screenOf(m, has = () => false) {
+    const all = screens.filter((s) => s.cls === m.cls);
+    const TABS = { UserListWin: ['userlist.friend', 'userlist.party', 'userlist.guild', 'userlist.alliance', 'userlist.blacklist'], QuestWin: ['quest', 'quest.1'] };
+    const want = m.cls === 'StatusBar' ? (m.menu === 'GameMenu' ? 'bar.menu' : m.menu === 'ShortCut' ? 'bar.shortcut' : m.target ? 'bar.target' : 'bar.main')
+      : m.cls === 'EquipWin' ? (m.part === 'pet' ? 'equip.pets' : 'equip') : m.cls === 'InventoryWin' ? (m.full ? 'inventory.full' : 'inventory') : m.cls === 'StatWin' ? (m.detail ? 'stat.detail' : 'stat') : m.cls === 'SkillWin' ? (m.macro ? 'skill.macro' : 'skill') : TABS[m.cls]?.[m.tab] || m.id;
+    const first = all.find((s) => s.id === want) || all[0] || null;
+    return first && has(first) ? first : all.find(has) || first;
+  }
+  /** A piece clicked in the running interface: its window, taken apart, with the piece picked. */
+  function editPicked(m) {
+    const key = (m.key || '').replace(/#\d+$/, ''), shows = (path) => { const n = art.node(path); return !!n && `${path.split('/')[0]}/${n._canvas}` === key; };
+    const isIt = (o) => o.k === 'i' && !!placeOf(o.p) && art.piece(o.p).parts.some((x) => shows(x.path)), far = (o) => Math.hypot(o.x + (o.w || 0) / 2 - m.dx, o.y + (o.h || 0) / 2 - m.dy), nearest = (l) => l.sort((a, b) => far(a) - far(b))[0];
+    const mine = (s) => { own.at(s); return own.sequence(s).filter((o) => o.key && o.item && [o.item.frames, o.item.over, o.item.down, o.item.on].some((f) => Object.values(f || {}).some((n) => `UI/${n?._canvas}` === key))); };
+    const s = screenOf(m, (x) => !!key && (x.ops.some(isIt) || !!mine(x).length));
+    if (!s) { toast('That can’t be edited here.'); return; }
+    using = false; picking = false;
+    go(s); fit();
+    if (key) {
+      const o = nearest(s.ops.filter(isIt));
+      if (o) { pick(o.p); return; }
+      const it = mine(s)[0];
+      if (it) { own.pick(it); drawSide(); redraw(); return; }
+      const path = key.startsWith('UI/') ? Object.keys(FILES).flatMap((rel) => art.paths(rel)).find(shows) : null;
+      if (path && users.get(art.piece(path)?.base)?.length) { jump(art.piece(path)); return; }
+      if (path) { jump(art.piece(path)); return; }
+      toast('That isn’t part of the interface (an item, a character): here is the window it is on.');
+      return;
+    }
+    const words = s.ops.filter((o) => o.k === 't'), o = nearest(words.filter((x) => x.t === m.text)) || nearest(words.filter((x) => Math.hypot(x.x - m.dx, x.y - m.dy) < 40));
+    if (o && win.can()) choose(o);
+  }
+  /** Where the piece picked is: what is added goes on the middle of it. */
+  function middle() {
+    if (own.sel?.key) { const o = own.sequence(screen).find((x) => x.key === own.sel.key), d = o && own.boxAt(o); if (d) return [d.x + d.w / 2, d.y + d.h / 2]; }
+    const o = piece && screen?.ops.find((x) => x.k === 'i' && placeOf(x.p) && art.piece(x.p)?.base === piece.base), d = o && placed(o), t = o && putOf(o);
+    return d ? [(d.x + d.w / 2) * t.kx + t.x, (d.y + d.h / 2) * t.ky + t.y] : null;
+  }
+  async function addOne() {
+    if (using) { const m = await play.top(), s = (m && screenOf(m)) || screen || screens[0]; using = false; picking = false; go(s); fit(); }
+    if (!screen || onPhone) return;
+    if (theirs) { theirs = false; drawBar(); redraw(); }
+    const at = middle(), on = piece ? `${screen.name}, on ${piece.name}` : own.sel?.key ? `${screen.name}, on ${own.nameOf(own.sequence(screen).find((x) => x.key === own.sel.key) || own.sel)}` : screen.name;
+    if (own.can && !own.can()) { toast('Nothing can be added to this one: it is as large as what is in it.'); return; }
+    await dialog(`Add to ${on}`, (close) => h('div', { class: 'pick-list add-list' }, own.addList(at).map(([name, about, fn]) => h('button', { type: 'button', onclick: () => { close(true); pick(null); fn(); } }, h('strong', null, name), about ? h('span', { class: 'muted' }, about) : null))));
+  }
   function drawBar() {
+    if (LOG) { drawBar2(null); return; }
+    const uses = h('div', { class: 'segmented look-uses', role: 'group', 'aria-label': 'Use it or edit it' }, [['use', 'Use it', 'The interface working, as players have it'], ['edit', 'Edit', using ? 'Then click the piece you want to change' : 'One window taken apart, to change its pieces']].map(([m, name, tip]) => { const on = using ? (picking ? m === 'edit' : m === 'use') : m === 'edit'; return h('button', { type: 'button', class: on ? 'on' : null, 'aria-pressed': on, title: tip, onclick: () => {
+      if (m === 'use') { const was = using; using = true; picking = false; if (!was && gallery) { gallery = null; screen = screens[0]; } if (!was && !onPhone) play.open(screen.id); drawPlaces(); drawMain(); } else if (using && !onPhone) { picking = true; drawBar(); play.pick(true); } else if (using) edit();
+    } }, name); }));
+    if (!using) { drawBar2(uses); return; }
+    fill(bar, uses, onPhone ? null : h('button', { type: 'button', class: 'look-add', onclick: addOne, title: 'A picture, text, a button that opens something, a bar: on the window that is open' }, '+ Add'),
+      picking ? h('span', { class: 'chip on' }, 'Click the piece you want to change') : null,
+      h('div', { class: 'segmented', role: 'group', 'aria-label': 'Which look to show' }, [[false, 'Yours'], [true, 'The game’s']].map(([v, name]) => h('button', { type: 'button', class: v === theirs ? 'on' : null, 'aria-pressed': v === theirs, onclick: () => { theirs = v; drawBar(); play.touched(); } }, name))),
+      h('select', { 'aria-label': 'The player’s window', title: 'How large the player’s window is', onchange: (e) => { play.size = e.target.value; } }, (onPhone ? PHONES : SIZES).map(([v, name]) => h('option', { value: v, selected: v === play.size }, name))),
+      h('span', { class: 'spacer' }), h('button', { type: 'button', onclick: () => play.closeAll() }, 'Close all windows'));
+  }
+  function drawBar2(uses) {
     const screened = screen || onPhone, modes = [['pick', 'Pick', 'Click a piece to change it'], ['move', 'Move', LOG ? 'Drag anything to another place, or across the background to take in all that is there' : 'Drag anything to another place, or across the background to take in all that is there'], ['try', 'Try it', onPhone ? 'Press the buttons to see how they look held down' : 'Point at buttons and press them, as in the game']];
-    fill(bar,
+    fill(bar, uses, screen && !onPhone ? h('button', { type: 'button', class: 'look-add', onclick: addOne, title: LOG ? 'A picture or text on this screen' : 'A picture, text, a button that opens something, a bar: on this window, on the piece that is picked' }, '+ Add') : null,
       screened ? h('div', { class: 'segmented', role: 'group', 'aria-label': 'What the mouse does' }, modes.map(([m, name, tip]) => h('button', { type: 'button', class: m === mode ? 'on' : null, 'aria-pressed': m === mode, title: tip, onclick: () => { mode = m; over = null; drawBar(); redraw(); if (onPhone) phone.marks(); } }, name))) : h('strong', null, gallery ? `${gallery.under ? nameOf(`${gallery.rel}/${gallery.under}`) : FILES[gallery.rel]}` : ''),
       h('div', { class: 'segmented', role: 'group', 'aria-label': 'Which look to show' }, [[false, 'Yours'], [true, 'The game’s']].map(([v, name]) => h('button', { type: 'button', class: v === theirs ? 'on' : null, 'aria-pressed': v === theirs, onclick: () => { theirs = v; drawBar(); redraw(); if (onPhone) phone.dress(); else if (gallery) drawGallery(); } }, name))),
       screened ? h('div', { class: 'segmented', role: 'group', 'aria-label': 'Size' }, (LOG ? [0, 1, 2] : [0, 1, 2, 3]).map((z) => h('button', { type: 'button', class: z === zoom ? 'on' : null, 'aria-pressed': z === zoom, onclick: () => { zoom = z; drawBar(); if (onPhone) phone.size(); else { fit(); redraw(); } } }, z ? `${z}×` : 'Fit'))) : null,

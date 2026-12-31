@@ -64,6 +64,15 @@ Editor.DataDir = "data"
 Editor.ClientUrl = ""
 
 #
+#     Editor.GameUrl
+#        Description: Where players open the game, as your browser reaches it: "http://my-server:3000".
+#                     The UI tab runs the game's interface from there, to try a look as it is made.
+#                     An editor behind HTTPS needs an https address here.
+#        Default:     "" - port 3000 of the machine the editor is opened at.
+
+Editor.GameUrl = ""
+
+#
 #     Editor.ServerUrl
 #        Description: Where Voyage-Server's admin port answers, as this machine reaches it:
 #                     "http://localhost:8585". The editor reads from it what the game has of its own

@@ -28,7 +28,7 @@ try {
 if (ConfigMgr.created) console.log(`Created ${ConfigMgr.files[0]} from ${ConfigMgr.DIST_FILE}`);
 for (const f of ConfigMgr.files) console.log(`Loaded config file ${f}`);
 
-const { HOST, PORT, PASSWORD, ASSETS_DIR, DATA_DIR, CLIENT_URL, SERVER_URLS } = EditorConfigs;
+const { HOST, PORT, PASSWORD, ASSETS_DIR, DATA_DIR, CLIENT_URL, GAME_URL, SERVER_URLS } = EditorConfigs;
 if (!fs.existsSync(path.join(ASSETS_DIR, 'Map'))) {
   console.error(`Can't start: ${ASSETS_DIR} is not an assets folder (it has no Map). Set Editor.AssetsDir in conf/editor.conf to the folder the Voyage extractor made.`);
   process.exit(1);
@@ -54,10 +54,12 @@ const signedIn = (req) => { if (ai.isTool(req)) return true; if (!PASSWORD) retu
 
 const app = express();
 app.disable('x-powered-by');
+/** Where the game's page is, the one thing the editor shows in a frame (the UI tab): Editor.GameUrl, or port 3000 of the host asked for. */
+const gameOrigin = (req) => { if (GAME_URL) return new URL(GAME_URL).origin; const host = /^(\[[0-9a-f:]+\]|[\w.-]+)(:\d+)?$/i.exec(req.headers.host || '')?.[1]; return host ? `http://${host}:3000 https://${host}:3000` : "'none'"; };
 app.use((req, res, next) => {
   res.set({
     'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; frame-ancestors 'none'",
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; frame-ancestors 'none'; frame-src " + gameOrigin(req),
   });
   // without a password only the machine itself gets anything at all
   if (!PASSWORD && !local(req)) { res.status(403).type('text').send('The editor has no password set (Editor.Password), so it only answers the machine it runs on.\n'); return; }
@@ -73,7 +75,7 @@ const api = express.Router();
 api.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 api.use(ai.watch());
 api.use(express.json({ limit: '8mb' }));
-api.get('/session', (req, res) => res.json({ in: signedIn(req), password: !!PASSWORD }));
+api.get('/session', (req, res) => res.json({ in: signedIn(req), password: !!PASSWORD, game: GAME_URL }));
 api.post('/login', (req, res) => {
   if (!PASSWORD) { res.json({ in: signedIn(req) }); return; }
   const ip = req.socket.remoteAddress || '', f = fails.get(ip);

@@ -80,6 +80,8 @@ export class LookArt {
     if (!this.worn.has(rel)) { const b = this.base.get(rel) || {}, over = this.tree[rel]; this.worn.set(rel, over ? dressed(b, over) : b); }
     return this.worn.get(rel);
   }
+  /** A file as a look of these changes has it. */
+  merged(rel, over) { return over === this.tree[rel] ? this.file(rel) : dressed(this.base.get(rel) || {}, over); }
   /** What is at a place, with the look or (`theirs`) as the game has it; links followed. */
   at(path, theirs = false) {
     const p = placeOf(path);

@@ -128,12 +128,12 @@ function plain(w, hh, top, foot, edge, words = '') {
 const COLOURS_OF = { hp: ['#ff6b8b', '#d92d55', '#7c1430'], mp: ['#6fb4ff', '#2d6bd9', '#14317c'], exp: ['#d8f24a', '#9ab81c', '#4c5c0c'] };
 /** The pieces that can be added ready made, for `add` to put on: an object for each. */
 export const READY = {
-  button: ['A button', async (keep) => ({ name: 'Button', frames: { 0: await keep(plain(76, 24, '#5d6b7a', '#3a4552', '#222a33', 'Button')) }, over: { 0: await keep(plain(76, 24, '#7f90a3', '#50606f', '#222a33', 'Button')) }, down: { 0: await keep(plain(76, 24, '#3a4552', '#2d3641', '#222a33', 'Button')) }, does: 'inventory' })],
-  hp: ['An HP bar', (keep) => gauge('hp', keep)], mp: ['An MP bar', (keep) => gauge('mp', keep)], exp: ['An EXP bar', (keep) => gauge('exp', keep)],
-  me: ['The character', async () => ({ name: 'The character', shows: 'me' })],
-  who: ['Name and level', async () => ({ text: 'Lv.{level} {name}', font: 14, bold: true, edge: '#000000' })],
-  hpnow: ['HP in numbers', async () => ({ text: '{hp} / {maxhp}', font: 11, bold: true, align: 'center', edge: '#000000' })],
-  meso: ['Mesos', async () => ({ text: '{mesos}', font: 12, align: 'right' })],
+  button: ['A button', async (keep) => ({ name: 'Button', frames: { 0: await keep(plain(76, 24, '#5d6b7a', '#3a4552', '#222a33', 'Button')) }, over: { 0: await keep(plain(76, 24, '#7f90a3', '#50606f', '#222a33', 'Button')) }, down: { 0: await keep(plain(76, 24, '#3a4552', '#2d3641', '#222a33', 'Button')) }, does: 'inventory' }), 'It opens a window or a menu, or turns to a tab, when it is clicked'],
+  hp: ['An HP bar', (keep) => gauge('hp', keep), 'It fills as the HP does'], mp: ['An MP bar', (keep) => gauge('mp', keep), 'It fills as the MP does'], exp: ['An EXP bar', (keep) => gauge('exp', keep), 'It fills as the EXP does'],
+  me: ['The character', async () => ({ name: 'The character', shows: 'me' }), 'The player’s own, as dressed'],
+  who: ['Name and level', async () => ({ text: 'Lv.{level} {name}', font: 14, bold: true, edge: '#000000' }), 'The player’s own'],
+  hpnow: ['HP in numbers', async () => ({ text: '{hp} / {maxhp}', font: 11, bold: true, align: 'center', edge: '#000000' }), 'What there is and the most there can be'],
+  meso: ['Mesos', async () => ({ text: '{mesos}', font: 12, align: 'right' }), 'How many the player has'],
 };
 const gauge = async (k, keep) => ({ name: `${k.toUpperCase()} bar`, frames: { 0: await keep(plain(k === 'exp' ? 600 : 200, k === 'exp' ? 8 : 16, ...COLOURS_OF[k])) }, shows: k });
 

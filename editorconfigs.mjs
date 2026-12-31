@@ -20,6 +20,8 @@ export const EditorConfigs = {
   /** Where the game client answers, for looking at what players really get; '' when nobody said. */
   get CLIENT_URL() { const u = ConfigMgr.getString('Editor.ClientUrl', '').trim(); return /^https?:\/\//.test(u) ? u : ''; },
   /** Where the game server's admin port answers, for what the game has of its own; with nothing said, this machine, then the one running Docker. */
+  /** Where players open the game, for the UI tab's running interface: '' for port 3000 of the host the editor is opened at. */
+  get GAME_URL() { const u = ConfigMgr.getString('Editor.GameUrl', '').trim(); return /^https?:\/\//.test(u) ? u.replace(/\/+$/, '') : ''; },
   get SERVER_URLS() { const u = ConfigMgr.getString('Editor.ServerUrl', '').trim(); return /^https?:\/\//.test(u) ? [u] : ['http://127.0.0.1:8585', 'http://host.docker.internal:8585']; },
   /** Where the editor keeps its drafts, what it has published and the pictures brought in. */
   get DATA_DIR() { return path.resolve(ROOT, ConfigMgr.getString('Editor.DataDir', 'data')); },

@@ -1,0 +1,97 @@
+/**
+ * The UI tab's "Use it": the game's own interface in a frame, run by Voyage-Client itself (its page with ?ui: no sign-in,
+ * a character made up there), with the look being made on it. Everything in it works as it does for a player. What is said
+ * to it and what it answers is at the top of the client's src/app/tryui.js.
+ */
+import { lookPictures } from './api.js';
+import { h, fill } from './ui.js';
+
+const EXTRA = 'UI/CustomUI.img', PIC = /^_custom\/ui\/(.+)\.png$/;
+/** How large the player's window is taken to be: 0 for the room there is. */
+export const SIZES = [['0', 'As large as fits'], ['800x600', '800×600'], ['1024x768', '1024×768'], ['1280x720', '1280×720'], ['1366x768', '1366×768'], ['1920x1080', '1920×1080']];
+export const PHONES = [['844x390', 'Phone, 844×390'], ['667x375', 'Small phone, 667×375'], ['1024x768', 'Tablet, 1024×768']];
+
+/** `t`: { address(), art, tree(): the look's tree (or {} for the game's own), picked(m), failed(id) }. */
+export function lookPlay(t) {
+  const note = h('div', { class: 'play-note', role: 'status' }), hold = h('div', { class: 'play-hold' }), el = h('div', { class: 'look-play', hidden: true }, hold, note);
+  let frame = null, ready = false, phone = false, size = '0', last = null, open = [], worn = null, pick = false, timer = 0, late = 0, ask = null;
+  const kept = new Map();   // pictures as they were fetched, by name
+  const post = (m) => frame?.contentWindow?.postMessage(m, '*');
+  const say = (text) => { fill(note, text); note.hidden = !text; };
+  const print = () => JSON.stringify(t.tree());
+
+  /** The look as the game reads it: the files it changes (and those of the one that is published), and its pictures. */
+  async function look(custom = []) {
+    const tree = t.tree(), out = {}, names = new Set();
+    for (const rel of new Set([...Object.keys(tree), ...custom])) {
+      if (!rel.startsWith('UI/')) continue;
+      if (rel === EXTRA) { if (tree[rel]) out[rel] = tree[rel]; continue; }
+      if (!t.art.base.has(rel)) continue;
+      out[rel] = tree[rel] ? t.art.merged(rel, tree[rel]) : t.art.base.get(rel);
+    }
+    (function walk(n) { if (typeof n === 'string') { const m = PIC.exec(n); if (m) names.add(m[1]); } else if (n && typeof n === 'object') for (const v of Object.values(n)) walk(v); })(tree);
+    const pictures = {}, ask2 = [];
+    for (const n of names) { const f = t.art.fresh.get(n); if (f) pictures[n] = f.blob; else if (kept.has(n)) pictures[n] = kept.get(n); else ask2.push(n); }
+    for (const [n, bytes] of await lookPictures(ask2)) { kept.set(n, new Blob([bytes], { type: 'image/png' })); pictures[n] = kept.get(n); }
+    return { tree: out, pictures };
+  }
+  let custom = [];
+  addEventListener('message', async (e) => {
+    if (!frame || e.source !== frame.contentWindow || !e.data?.ui) return;
+    const m = e.data;
+    if (m.ui === 'waiting') {
+      clearTimeout(late); custom = m.custom || [];
+      say('Putting your look on...');
+      const p = print();
+      try { const l = await look(custom); worn = p; post({ ui: 'look', ...l, open }); } catch (err) { say(`The look could not be put on: ${err.message}`); }
+    } else if (m.ui === 'ready') { ready = true; say(''); if (last && !open.some(([k]) => k === last)) post({ ui: 'open', id: last }); if (pick) post({ ui: 'pick', on: true }); if (worn !== print()) wear(); }
+    else if (m.ui === 'worn') say('');
+    else if (m.ui === 'again') { open = m.open || []; start(); }
+    else if (m.ui === 'opened') { if (!m.ok) { last = null; t.failed(m.id); } }
+    else if (m.ui === 'top') { ask?.(m); ask = null; }
+    else if (m.ui === 'picked') t.picked(m);
+  });
+  function start() {
+    ready = false; worn = null;
+    frame?.remove();
+    frame = h('iframe', { class: 'play-frame', title: 'The game’s interface, working', src: `${t.address()}/?ui${phone ? '&phone' : ''}`, allow: 'autoplay' });
+    fill(hold, frame);
+    fit(); say('Starting the interface...');
+    clearTimeout(late);
+    late = setTimeout(() => say(h('span', null, `The game doesn’t answer at ${t.address()}. Is Voyage-Client running and up to date? If players open it at another address, put that in Editor.GameUrl in conf/editor.conf.`)), 15000);
+  }
+  /** The look changed: what can be is put on the running game, for the rest it starts again with the same windows open. */
+  async function wear() {
+    if (!ready || el.hidden) return;
+    const p = print();
+    if (p === worn) return;
+    worn = p;
+    try { post({ ui: 'look', ...(await look(custom)) }); } catch (err) { say(`The look could not be put on: ${err.message}`); }
+  }
+  function fit() {
+    if (!frame) return;
+    const [w, hh] = size === '0' ? [0, 0] : size.split('x').map(Number), W = el.clientWidth, H = el.clientHeight;
+    if (!W || !H) return;
+    if (!w) { for (const x of [frame, hold]) Object.assign(x.style, { width: `${W}px`, height: `${H}px`, transform: '' }); return; }
+    const k = Math.min(1, W / w, H / hh);
+    Object.assign(frame.style, { width: `${w}px`, height: `${hh}px`, transform: k === 1 ? '' : `scale(${k})` });
+    Object.assign(hold.style, { width: `${w * k}px`, height: `${hh * k}px` });
+  }
+  new ResizeObserver(fit).observe(el);
+  return {
+    el,
+    /** Shows it, starting it the first time; what changed since is put on. */
+    show(on, onPhone = false) {
+      el.hidden = !on;
+      if (!on) return;
+      if (onPhone !== phone) { phone = onPhone; size = phone ? PHONES[0][0] : '0'; last = null; open = []; start(); } else if (!frame?.isConnected) start(); else { fit(); wear(); }
+    },
+    touched() { clearTimeout(timer); timer = setTimeout(wear, 350); },
+    open(id) { last = id; if (ready) post({ ui: 'open', id }); },
+    closeAll() { last = null; post({ ui: 'close' }); },
+    pick(on) { pick = on; if (ready) post({ ui: 'pick', on }); },
+    /** Which window is on top in it now (as `picked` says it); null when it isn't running. */
+    top: () => new Promise((r) => { if (!ready) { r(null); return; } ask = r; post({ ui: 'top' }); setTimeout(() => r(null), 1500); }),
+    get size() { return size; }, set size(v) { size = v; fit(); },
+  };
+}

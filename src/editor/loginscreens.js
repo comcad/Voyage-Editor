@@ -263,7 +263,11 @@ export function loginUi(host) {
     const i = item(), was = boxOf(probe, i, 0, view()), to = { ...i, hold: v || undefined };
     change(() => { if (v) i.hold = v; else delete i.hold; if (v === 'across') { i.x = 0; return; } const is = boxOf(probe, { ...to, x: i.x || 0 }, 0, view()); if (was && is && to.hold !== 'across') { i.x = Math.round((i.x || 0) + was.x - is.x); i.y = Math.round((i.y || 0) + was.y - is.y); } });
   }
-  async function addReady(k) { const i = await READY[k][1](host.keepCanvas), V = view(), f = i.frames?.[0]; add({ at: 'front', ...i, x: Math.round(V.w / 2 - (f?._w || 0) / 2), y: Math.round(screen.deep ? V.h - 40 : V.h / 3) }); }
+  async function addReady(k, at = null) { const i = await READY[k][1](host.keepCanvas), V = view(), f = i.frames?.[0]; add({ at: 'front', ...i, x: Math.round((at?.[0] ?? V.w / 2) - (f?._w || 0) / 2), y: Math.round(at ? at[1] - (f?._h || 14) / 2 : screen.deep ? V.h - 40 : V.h / 3) }); }
+  const addText = (at = null) => { const V = view(); add({ text: 'Text', x: Math.round((at?.[0] ?? V.w / 2) - 16), y: Math.round(at ? at[1] - 7 : screen.deep ? V.h - 40 : V.h / 3), font: 14, bold: true, edge: '#000000', at: 'front' }); };
+  /** Everything there is to add, for a list of buttons: [what it is, what it is for, fn]; `at`: the middle of what it is put on. */
+  const addList = (at = null) => [['A picture of mine', 'From Pictures, or drawn there', () => picked((f) => addFrames(f, at?.[0], at?.[1]))], ['A picture from a file', 'PNG, JPG, or a GIF that moves', () => { const f = h('input', { type: 'file', accept: 'image/*', onchange: async () => { const x = f.files[0]; if (!x) return; try { const v = await framesOf(x); if (v) addFrames(v, at?.[0], at?.[1]); } catch (e) { toast(`${x.name} could not be used: ${e.message}`, true); } } }); f.click(); }],
+    ['Text', 'Words of your own, in any size and colour', () => addText(at)], ...(UI ? Object.entries(READY).map(([k, [name, , about]]) => [name, about || '', () => addReady(k, at)]) : [])];
   /** Pictures and texts of your own, on a window. */
   function addSide() {
     const s = has(), mine = Object.keys(s.pictures || {}).sort((a, b) => b - a), V = view();
@@ -345,7 +349,7 @@ export function loginUi(host) {
   }
   /** The game's sky on this screen: whether it shows, and whether it can (a background of yours is in its place). */
   const sky = { get on() { return hasSky(merged()); }, get can() { const m = merged(); return !m?.back && !m?.colour; }, set(v) { change(() => { const p = part(stepOf(screen)); if (v) { delete p.sky; if (has('all').sky === false) delete part('all').sky; } else p.sky = false; }); } };
-  return { sky, hideItem: (key, id, v) => change(() => { const i = part(key).pictures[id]; if (v) i.hide = true; else delete i.hide; }), data, part, has, stepOf, change, live, colour, slide, choose, tick, btn, number, addSide, sizeSide, putOf, view, at: (s) => { screen = s; }, prepare, sequence, shift, boxAt, paint, nameOf, pick, moveBy, shiftBox, boardOf, pieceSide, screenSide, wholeSide, changes, dropped, remove,
+  return { addList, sky, hideItem: (key, id, v) => change(() => { const i = part(key).pictures[id]; if (v) i.hide = true; else delete i.hide; }), data, part, has, stepOf, change, live, colour, slide, choose, tick, btn, number, addSide, sizeSide, putOf, view, at: (s) => { screen = s; }, prepare, sequence, shift, boxAt, paint, nameOf, pick, moveBy, shiftBox, boardOf, pieceSide, screenSide, wholeSide, changes, dropped, remove,
     get sel() { return sel; }, set drag(v) { drag = v; }, get drag() { return drag; },
     changedIn: (s) => ['all', ...(s.step === 'create' ? ['create'] : []), stepOf(s)].some((k) => { const p = data().screens?.[k]; return !!p && Object.keys(p).some((x) => x !== 'boxes' || Object.keys(p.boxes).some((b) => s.own.includes(b))); }),
     boxShift: (name) => merged()?.boxes[name] || [0, 0] };

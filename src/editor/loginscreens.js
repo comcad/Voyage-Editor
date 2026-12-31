@@ -32,7 +32,7 @@ export function loginUi(host) {
   const data = () => (isObj(host.rec()?.tree[FILE]) ? host.rec().tree[FILE] : {}), file = () => (host.rec().tree[FILE] ??= {});
   /** The screen as it is sized. */
   const told = { ...SAMPLE, me: drawFigure, hot: (i) => host.hotOf?.(i), when: (k) => host.isSo?.(k) ?? true };
-  const view = () => (UI ? { w: screen?.w || W, h: screen?.h || H, z: host.zoomOf?.() || 1, ox: 0, oy: 0, plain: true, edge: host.edgeOf?.(), part: host.partOf?.(), tab: 1, live: told } : viewOf(host.theirs() ? null : data()));
+  const view = () => (UI ? { w: screen?.w || W, h: screen?.h || H, z: host.zoomOf?.() || 1, ox: 0, oy: 0, plain: true, edge: host.edgeOf?.(), part: host.partOf?.(), tab: host.openTab?.() ?? 1, live: told } : viewOf(host.theirs() ? null : data()));
   const stepOf = (s) => (UI ? winKey(s) : s.step === 'create' ? RACE[s.id.split('.')[2]] || 'explorer' : s.step);
   const image = (n) => (n?._canvas ? host.image(host.urlOf(n)) : null), now = () => performance.now() - t0;
   /**

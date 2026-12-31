@@ -28,7 +28,7 @@ export function seeStart() {
   const box = h('div', { hidden: false, 'aria-hidden': 'true', style: 'position:absolute;width:0;height:0;overflow:hidden' });
   const strong = '<feComponentTransfer><feFuncA type="gamma" amplitude="1" exponent="0.3"/></feComponentTransfer>';
   const line = (from) => `<feComponentTransfer in="${from}" result="on"><feFuncA type="linear" slope="255"/></feComponentTransfer><feMorphology in="on" operator="dilate" radius="1" result="fat"/><feComposite in="fat" in2="on" operator="out" result="rim"/><feFlood flood-color="#ff2fa0"/><feComposite in2="rim" operator="in" result="line"/><feMerge><feMergeNode in="${from}"/><feMergeNode in="line"/></feMerge>`;
-  const open = (id) => `<filter id="${id}" x="-2" y="-2" width="104%" height="104%" color-interpolation-filters="sRGB">`;
+  const open = (id) => `<filter id="${id}" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="sRGB">`;
   box.innerHTML = `<svg width="0" height="0">${open('see-faint')}${strong}</filter>${open('see-edges')}${line('SourceGraphic')}</filter>${open('see-both')}${strong.replace('<feComponentTransfer>', '<feComponentTransfer result="strong">')}${line('strong')}</filter></svg>`;
   document.body.append(box);
   wear();

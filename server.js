@@ -43,10 +43,14 @@ try { store.mirror(); } catch (e) { console.error(`The customs folder could not 
 const ai = new Ai({ store, dataDir: DATA_DIR, worker: AI_WORKER });
 
 const local = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
-const sessions = new Map(), fails = new Map();
 const cookieOf = (req) => /(?:^|;\s*)voyage_editor=([0-9a-f]{64})/.exec(req.headers.cookie || '')?.[1];
-const signedIn = (req) => ai.isTool(req) || (PASSWORD ? (sessions.get(cookieOf(req)) || 0) > Date.now() : local(req));
-const digest = (s) => crypto.createHash('sha256').update(String(s)).digest();
+const digest = (s) => crypto.createHash('sha256').update(String(s)).digest(), nameOf = (id) => digest(`${PASSWORD}\n${id}`).toString('hex');
+// Who is signed in, kept over a restart: only a digest of each sign-in with the password, so that the file lets nobody
+// in, and a new password signs everybody out.
+const SESSIONS = path.join(DATA_DIR, 'sessions.json'), sessions = new Map(), fails = new Map();
+try { for (const [k, until] of Object.entries(JSON.parse(fs.readFileSync(SESSIONS, 'utf8')))) if (until > Date.now()) sessions.set(k, until); } catch { /* none yet */ }
+const keepSessions = () => { try { fs.writeFileSync(SESSIONS, JSON.stringify(Object.fromEntries(sessions)), { mode: 0o600 }); } catch (e) { console.error(`Who is signed in could not be kept (${e.message})`); } };
+const signedIn = (req) => { if (ai.isTool(req)) return true; if (!PASSWORD) return local(req); const id = cookieOf(req); return !!id && (sessions.get(nameOf(id)) || 0) > Date.now(); };
 
 const app = express();
 app.disable('x-powered-by');
@@ -82,14 +86,15 @@ api.post('/login', (req, res) => {
   }
   fails.delete(ip);
   const id = crypto.randomBytes(32).toString('hex');
-  sessions.set(id, Date.now() + SESSION_MS);
+  sessions.set(nameOf(id), Date.now() + SESSION_MS);
   for (const [k, until] of sessions) if (until < Date.now()) sessions.delete(k);
+  keepSessions();
   res.set('Set-Cookie', `voyage_editor=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}`);
   console.log(`signed in from ${ip.replace(/^::ffff:/, '')}`);
   res.json({ in: true });
 });
 api.post('/logout', (req, res) => {
-  sessions.delete(cookieOf(req));
+  if (cookieOf(req)) { sessions.delete(nameOf(cookieOf(req))); keepSessions(); }
   res.set('Set-Cookie', 'voyage_editor=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0').json({ in: false });
 });
 api.get('/info', guard, (req, res) => res.json({ build: BUILD_ID, assets: ASSETS_DIR, customs: store.customs, data: DATA_DIR }));

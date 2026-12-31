@@ -459,7 +459,7 @@ export function looksTab(host, kind = 'ui') {
     for (const [d, strong] of sel) dash(d, strong);
     if (win?.sel?.thing) for (const d of win.selRects()) dash(d, true);
     // (pieces with nothing on them to see: a line around where they are)
-    if (seeNow().edges && mode !== 'try') { g.strokeStyle = '#ff2fa0'; g.setLineDash([2, 2]); for (const o of all) { const d = o.k === 'i' && placed(o); if (!d || d.hide || !clearAll(o, d)) continue; const b = seen(d, putOf(o)); g.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); } g.setLineDash([]); }
+    if (seeNow().edges && mode !== 'try') { g.strokeStyle = '#ff2fa0'; g.setLineDash([2, 2]); for (const o of all) { const d = !o.key && o.k === 'i' && placed(o); if (!d?.node || d.hide || !clearAll(o, d)) continue; const b = seen(d, putOf(o)); g.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); } g.setLineDash([]); }
     if (win?.spotsNow && mode === 'move' && screen) for (const s of win.spotsNow()) { const on = spotOver && s.name === spotOver; g.strokeStyle = on ? '#1f66bd' : 'rgba(31, 102, 189, 0.55)'; g.setLineDash(on ? [] : [2, 2]); g.strokeRect(s.box.x + 0.5, s.box.y + 0.5, s.box.w - 1, s.box.h - 1); g.setLineDash([]); if (on) { g.fillStyle = 'rgba(31, 102, 189, 0.16)'; g.fillRect(s.box.x, s.box.y, s.box.w, s.box.h); } }
     if (marquee) dash(marquee, true);
     if (own?.sel && mode !== 'try') { const e = all.find((o) => o.key === own.sel.key), d = e && own.boxAt(e); if (d) dash(seen(d, putOf(e)), true); }

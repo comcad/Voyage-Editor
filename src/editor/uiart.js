@@ -11,6 +11,10 @@ import { dressed, MADE_PIC, ALL_FILES } from './uilook.js';
 import { canvases, isObj } from './refs.js';
 import { pngOf, shrink } from './picedit.js';
 import { printOf, recolourPixels, PLAIN } from './recolour.js';
+
+let asked = 0;
+/** After a picture that didn't come: is this page still signed in? (If not, the page says so.) */
+function askSession() { if (Date.now() - asked < 5000) return; asked = Date.now(); api('/session').then((s) => (s.in ? null : api('/info'))).catch(() => { /* signed out, or not up yet */ }); }
 export { PLAIN, PRESETS, isPlain } from './recolour.js';
 
 const STATES = { normal: 'Normal', mouseOver: 'Mouse over', pressed: 'Pressed', disabled: 'Greyed out', keyFocused: 'Picked with the keyboard', checked: 'Ticked' };
@@ -103,7 +107,11 @@ export class LookArt {
     let e = this.images.get(url);
     if (!e) {
       e = { img: new Image(), ok: false };
-      e.done = new Promise((res) => { e.img.onload = () => { e.ok = true; res(e.img); this.onImage(); }; e.img.onerror = () => { e.bad = true; res(null); this.onImage(); }; });
+      e.done = new Promise((res) => { e.img.onload = () => { e.ok = true; res(e.img); this.onImage(); }; e.img.onerror = () => {
+        // (the editor may be starting again, or this page be signed out: asks which, and for the picture some more times)
+        if (/^\/assets\//.test(url) && (e.tries = (e.tries || 0) + 1) < 5) { setTimeout(() => { e.img.src = `${url}${url.includes('?') ? '&' : '?'}again=${e.tries}`; }, 1500 * e.tries); askSession(); return; }
+        e.bad = true; res(null); this.onImage();
+      }; });
       e.img.src = url;
       this.images.set(url, e);
     }

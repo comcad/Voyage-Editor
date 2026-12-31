@@ -4,6 +4,7 @@
  * to it and what it answers is at the top of the client's src/app/tryui.js. The Login screens tab's "Try it" is the same with
  * ?ui=login: the login from its title to the characters (src/app/trylogin.js).
  */
+import { isSeen, keepDrawn } from './playkept.js';
 import { lookPictures } from './api.js';
 import { h, fill } from './ui.js';
 
@@ -46,7 +47,7 @@ export function lookPlay(t) {
       say('Putting your look on...');
       const p = print();
       try { const l = await look(custom); worn = p; post({ ui: 'look', ...l, open: t.login ? [begun = last] : open }); } catch (err) { say(`The look could not be put on: ${err.message}`); }
-    } else if (m.ui === 'ready') { ready = true; say(''); if (t.login && last && last !== begun) post({ ui: 'open', id: last }); if (last && !t.login && !open.some(([k]) => k === last)) post({ ui: 'open', id: last }); if (pick) post({ ui: 'pick', on: true }); if (worn !== print()) wear(); }
+    } else if (m.ui === 'ready') { ready = true; restAgain(); say(''); if (t.login && last && last !== begun) post({ ui: 'open', id: last }); if (last && !t.login && !open.some(([k]) => k === last)) post({ ui: 'open', id: last }); if (pick) post({ ui: 'pick', on: true }); if (worn !== print()) wear(); }
     else if (m.ui === 'worn') say('');
     else if (m.ui === 'again') { open = m.open || []; if (t.login) last = open[0]; start(); }
     else if (m.ui === 'step') t.step?.(m.id);
@@ -72,7 +73,7 @@ export function lookPlay(t) {
     try { post({ ui: 'look', ...(await look(custom)) }); } catch (err) { say(`The look could not be put on: ${err.message}`); }
   }
   function fit() {
-    if (!frame) return;
+    if (!frame || !isSeen(el)) return;   // (out of sight it keeps its size)
     const [w, hh] = size === '0' ? [0, 0] : size.split('x').map(Number), W = el.clientWidth, H = el.clientHeight;
     if (!W || !H) return;
     if (!w) { for (const x of [frame, hold]) Object.assign(x.style, { width: `${W}px`, height: `${H}px`, transform: '' }); return; }
@@ -81,6 +82,7 @@ export function lookPlay(t) {
     Object.assign(hold.style, { width: `${w * k}px`, height: `${hh * k}px` });
   }
   new ResizeObserver(fit).observe(el);
+  const restAgain = keepDrawn(el, (on) => { post({ ui: 'rest', on }); if (!on) fit(); });
   return {
     el,
     /** Shows it, starting it the first time; what changed since is put on. */

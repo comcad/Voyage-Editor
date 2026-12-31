@@ -3,6 +3,7 @@
  * with ?ui=map: no sign-in, a character made up there). The game asks here for the files a map is made of, so everything of
  * yours is on it, published or not. What is said to it and what it answers is at the top of the client's src/app/trymap.js.
  */
+import { isSeen, keepDrawn } from './playkept.js';
 import { api } from './api.js';
 import { h, fill } from './ui.js';
 import { mapPath } from '../map.js';
@@ -41,7 +42,7 @@ export function mapPlay(t) {
     const m = e.data;
     if (m.ui === 'waiting') { clearTimeout(late); if (t.doc()) { say('Loading the map...'); post(map()); } }
     else if (m.ui === 'want') { let got = null; try { got = await file(m.rel); } catch (err) { console.error(`${m.rel} could not be given to the game`, err); } post({ ui: 'file', n: m.n, ...got }); }
-    else if (m.ui === 'ready') { ready = true; say(''); if (at || given !== print()) go(); }
+    else if (m.ui === 'ready') { ready = true; restAgain(); say(''); if (at || given !== print()) go(); }
     else if (m.ui === 'moved') t.moved(m.id);
     else if (m.ui === 'went') { if (m.ok) say(''); else say('The game could not go to this map. "Check the map", in More, says what is wrong with it.'); }
     else if (m.ui === 'said') say(m.text, 6000);
@@ -58,7 +59,7 @@ export function mapPlay(t) {
   }
   function go() { if (!ready || !t.doc()) return; say('Loading the map...'); post(map()); }
   function fit() {
-    if (!frame) return;
+    if (!frame || !isSeen(el)) return;   // (out of sight it keeps its size)
     const [w, hh] = size === '0' ? [0, 0] : size.split('x').map(Number), W = el.clientWidth, H = el.clientHeight;
     if (!W || !H) return;
     const k = w ? Math.min(1, W / w, H / hh) : 1, fw = w || W, fh = w ? hh : H;
@@ -66,6 +67,7 @@ export function mapPlay(t) {
     Object.assign(hold.style, { width: `${fw * k}px`, height: `${fh * k}px` });
   }
   new ResizeObserver(fit).observe(el);
+  const restAgain = keepDrawn(el, (on) => { post({ ui: 'rest', on }); if (!on) fit(); });
   return {
     el,
     /** Shows it, with the map as it is now; `from`: where the character is put ({ x, y }), else it stays, or arrives as players do. */

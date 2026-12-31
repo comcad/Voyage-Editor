@@ -175,6 +175,20 @@ Open `http://<host>:3011` and sign in with `Editor.Password` (without one, the e
 
 **Change number...** beside a map's number gives it another one: what is published of it moves too, and the portals, dialogues, quests and items of yours that lead to it follow. Scripts you wrote by hand are left as they are; the editor lists those that say the old number.
 
+## 📚 Documentation
+
+The guides are in [`docs/`](docs/README.md):
+
+| | |
+|---|---|
+| **Start here** | [Getting started](docs/GETTING-STARTED.md) · [How it works](docs/HOW-IT-WORKS.md) · [Tutorials](docs/TUTORIALS.md) · [Pictures, sounds and music](docs/PICTURES.md) |
+| **The world** | [Maps](docs/MAPS.md) · [The world map](docs/WORLD-MAP.md) · [NPCs](docs/NPCS.md) · [Quests](docs/QUESTS.md) · [Monsters](docs/MONSTERS.md) · [Reactors](docs/REACTORS.md) |
+| **Things** | [Items and equips](docs/ITEMS.md) · [Pets](docs/PETS.md) · [Chairs, effects and mounts](docs/CHAIRS-EFFECTS-MOUNTS.md) · [Throwables](docs/THROWABLES.md) · [The Cash Shop](docs/CASH-SHOP.md) |
+| **Players** | [Jobs](docs/JOBS.md) · [Skills](docs/SKILLS.md) · [Hair, faces, hit numbers](docs/PLAYER.md) |
+| **The screen** | [The UI](docs/UI.md) · [Login screens](docs/LOGIN-SCREENS.md) · [Languages](docs/LOCALE.md) |
+| **Sharing and AI** | [Zips and packs](docs/IMPORT-EXPORT.md) · [AI apps](docs/AI.md) |
+| **To look up** | [Numbers](docs/NUMBERS.md) · [The JSON](docs/JSON.md) · [When something goes wrong](docs/TROUBLESHOOTING.md) |
+
 ## ⚙️ Settings
 
 `conf/editor.conf` (TOML) holds every setting. The editor creates it from the tracked `conf/editor.conf.dist` on first start; that template documents each key and its default. `editor.conf` is gitignored, so your settings stay local.
@@ -194,222 +208,42 @@ Other `conf/*.conf` files are read too (each key in only one file), and `node se
 
 ## 📦 Zips
 
-**Export zip** saves what is open, as it is in the editor, so someone else can import it and have it work the same way. Everything of yours it needs goes in with it, and everything those need in turn:
+**Export zip** saves what is open with everything of yours it needs: a map with its NPCs, monsters, pictures and music, a class with its quests and skills. On the **Import/Export** tab, **Make a pack** saves any mix of things as one zip, and **Import** shows what is in a zip before anything is brought in, asks what to do about numbers that are taken, and brings it in as drafts.
 
-| Exporting | Takes along |
-|---|---|
-| A map | Its NPCs, monsters, reactors, pictures and music, and the maps its portals lead to |
-| A page of the world map | Your maps that have a dot on it, your other pages it opens or goes back to, and its pictures |
-| An NPC | Its dialogue and shop, the items in them, and the quests it gives or takes back |
-| A monster | Its drops, its sounds, the skills it uses, and the monsters it turns into |
-| A monster skill | The monsters it calls, and the other skills it does with it |
-| A reactor | What it drops and brings out, the skills and items it waits for, and its sounds |
-| An item | What is in it, and the monsters it summons |
-| A quest | Its NPCs, items and monsters, and the quests before and after it |
-| A class | Its quests, and the skills its jobs have. It goes along with whatever asks for one of its jobs |
-| A skill | The classes of yours that have it, the skills it needs first, the items it uses up, and its sounds |
-| A job of the game's | The quests of its questline, your changes to its skills, and the skills of yours it has |
-| A UI look | Every picture it changed. Only what you changed goes in, so it fits any copy of the game |
-| A login screen | Every picture on it and every one it changed, and its music |
-| Entries of the Cash Shop | The items of yours they sell, and what is in a package. The game's own items are only named, as everyone has them |
-| Anything of the Player tab | Only itself. The hair, faces, skin colours and coupons that a coupon or a beauty parlour gives are listed unticked, to add if you want them |
-| Any of them | The pictures of yours it uses, in their folders, and the skills of yours it gives or asks for |
+[Zips and packs](docs/IMPORT-EXPORT.md) has the rest.
 
-Pictures kept with it but not in use now go in too: the others in the same folders, and those called after it. A window lists what goes in, and you can untick what to leave out. The game's own things stay out, since everyone has them; one of the game's that you changed goes in.
-
-```
-map-990000001-My_Island.zip
-├── voyage.json                         # everything in it: names, JSON, dialogues, drops, shops, picture folders
-├── pictures/maps/Palm.png              # the pictures they use, by what they are for
-├── music/Theme.mp3                     # the music its maps play
-└── files/Reactor/9992000.img.json      # sets of art (and reactors) you put in customs by hand
-```
-
-> [!NOTE]
-> Scripts you wrote by hand (`customs/scripts/...`) go in when what you export runs them: a portal's, an NPC's, a quest's, an item's, a reactor's or a map's, and the scripts and custom things those name in turn. A name or number that a script only puts together while it runs can't be found this way, so check the list in the export window.
->
-> **A script runs on your game server and can do anything it can.** Only import scripts from someone you trust: the Import/Export tab lists each one, with **View** to read it, and you can untick any. One with the name of a different script of yours comes in as `<name>_2`, and what it came for runs that one. A newer one of a script you had from the zip before starts unticked; if you take it, yours is kept beside it as `.bak`. Scripts are in `customs/scripts` as soon as you import, not when you publish; restart Voyage-Server for them to be read. An event script only runs when the server's own `scripts/event` has one of the same name.
-
-**Packs.** On the **Import/Export** tab, **Make a pack** saves any mix of your things as one zip: pick a kind, tick what goes in, go on with the next kind, give it a name, and **Export pack...**. It can have up to 1,000 things and 300 MB. What you ticked stays ticked in your browser until you take it out. A pack is imported as any zip is.
-
-**The lists.** Every tab lists what there is with a small picture, and lets you pick **All**, **Game's**, **Mine** or **Imported**. The buttons over the editor are the same on every tab, in the same places: Pictures, Export zip, Download GIF, JSON, Save, Publish and More; one that has nothing to do there is greyed.
-
-**Effects.** On the **Items** tab, **Effects**: what the Cash Shop sells to have hearts, an aura or friends about you. Somebody has it on, and stands, walks, jumps or fights as you pick. **New...** starts from a ready-made one (hearts, sparkles, fire, a halo, snow... in your colours, or a picture of yours flying about), from your pictures, or from a copy. It can be always the same, have other pictures for each thing they do, or be up to five things that follow them; they can leave fading copies of themselves too. Drag it to its place, draw on or time each picture, save it as a GIF, and put it in the Cash Shop from the same page. The game server learns of a new one when it restarts. In the game a double click puts it on and another, at least two seconds later, takes it off.
-
-**Chairs.** On the **Items** tab, **Chairs**: someone sits on the chair as in the game. Drag the chair, or use the arrow keys, until it is right; each of its parts can hang from the head or stand at the feet, and be in front of the character or behind.
-
-**Throwables.** On the **Items** tab, **Throwables**: throwing stars, arrows, bullets, capsules, and the Cash Shop's covers that change how they look. Someone throws one at a monster while you change it, and its picture is shown up close below, to drag to its place on the line it flies along. Bring in one picture or many, drawn pointing left, or make an animation of one (**Make an animation...**); **Animate** shows it large, frame by frame, to move, size, turn and paint, as for a skill; a star can be turned round as it flies. **Rechargeable** says whether a stack that runs out stays, to be filled up at any shop: stars and bullets are unless you say otherwise, arrows aren't. Two stacks never merge, ticked or not; only the game's own arrows do. **What it is** has a box for each sort: a throwing star, an arrow for bows or for crossbows, a bullet or a capsule. Ticking another turns yours into that (one of the game's stays, and you get a copy of your own), with a free number of that sort, since the number says what throws it; what of yours sells or drops it names the new one. **New...** makes one of your own.
-
-**Languages.** On the **Locale** tab: **New language...**, pick one, and write beside each text what it says in it. All of the game's text is there in 19 parts, from item names to what NPCs say in their scripts, what the server announces and the client's own windows. What you type is kept as you type. **To do** shows what is left and **To check** what lost one of its codes; the same words elsewhere are filled in with them; a panel shows the text as the game does, with its colours and names.
-
-**More** has find and replace over everything, a **spreadsheet** (CSV) to send to whoever translates and bring back, and bringing in the text files of the game from another country. **English, the game's own** is there too: change what the game says as it is, for everybody.
-
-**Publish** gives it to players the next time they open the game, with no restart. Whoever's browser is in that language gets it by itself, anyone else picks it in System Options, and you can have everybody start in one. It all goes to `voyage-assets/customs/Locale`: the game's own files stay as they are, and unpublishing brings its own words back. Words that are part of a picture are changed on the **UI** tab. [How the files work](docs/LOCALE.md).
-
-**Mounts.** On the **Items** tab, **Mounts**: the mounts and the saddles, with someone riding as in the game. Drag the mount, or the rider, in every animation, in one or in a single picture; each picture can have layers in front of the rider and behind. One still picture is enough for a new one: it is made to stand, walk, jump and swim. **It goes** and **Speed added** say how fast it is. Riding takes a saddle worn with it: any will do, and **Have a saddle go on it...** has one drawn on a mount of your own. Mounts of your own are 1903000 to 1909999, saddles 1913000 to 1919999.
-
-**Import** opens a pack or a zip and shows what is in it before anything is brought in:
-
-- **Numbers.** Each thing keeps its number if it is free. If you or the game have a different one there, you are asked at once what to do with each: give the new one another number (the next free one is filled in, or type your own), replace yours, or leave it out. Everything that names it, texts included, follows.
-- **Again.** Something you have from an earlier zip is updated where it is, even under another number. If it is the same, it is left alone.
-- **Missing.** If something in the zip uses an NPC, item, map or picture that is neither in the zip nor here, you are asked whether to delete it: the NPC from the map, the item from the shop, the portal that leads nowhere. Untick what you want to keep.
-- **Pictures and music.** One with the name of a different one here comes in as `<name>_2`.
-
-What comes in are drafts. Look at them, then **Publish them all**. Zips made by older versions of the editor can be imported too.
+> [!IMPORTANT]
+> **A script in a zip runs on your game server and can do anything it can.** Only import scripts from someone you trust. The Import/Export tab lists each one, with **View** to read it.
 
 ## 🪟 UI Looks
 
-A **look** is what you change of the game's UI. The **UI** tab opens on what players see now, to look through, and lists your looks: you can have as many as you like.
+A **look** is what you change of the game's UI: over 100 windows, the bar for each screen size, and the phone's. **Try it** runs the game's own interface; **Edit** takes the window apart, to move, resize, repaint, reword, add to and delete from. One look is in the game at a time, and **Unpublish** gives players the game's own UI again.
 
-1. **New...**, and give it a name. Or just change something in **The game's own**: that begins a look too.
-2. Pick a window on the left, or search for one or for a piece. What no window shows is under **All the pictures**.
-3. Click a piece to change it. Click again in the same place to get at what is under it.
-4. **Publish** puts it in the game. Restart Voyage-Client, and players see it when they next load the game.
-
-| To | Do this |
-|---|---|
-| Use your own picture | **Use a picture...** (yours, sorted in folders), **From a file...**, or drop a file on the piece. One of another size can be fitted to the game's |
-| Give a button all its states | Tick the box when you use a picture, or **Other states from normal**: lighter under the mouse, darker pressed, grey when off |
-| Recolour | **Recolour**: the piece, the window or everything. **Swap light and dark** makes a dark look and turns the text light with it |
-| Change the colour of text | **Text colours**, for this window or for every window |
-| Move anything | Click it and drag it, or use the arrow keys: buttons, pictures, text, boxes, whoever stands in the window, the map in the minimap and the world map. Click again in the same place for what is under it |
-| Move many things at once | Drag across the background: everything inside the frame is selected. Drag any of it, and all of it moves |
-| Move item slots, rows and tabs | Drag one, or set them all under **Slots and tabs**: where the first goes, the step to the next, and how much around each can be clicked |
-| Give a class its own tabs on the Skills window | Open **Skills** and choose the class above the window: it is shown as that class has it. **+ Add**, **A tab** puts the skills of another job on it (a 5th job for a Bishop, say), for that class and no other; **Window** lists its tabs, to put in order or take out. Players see an added one once they have the job before it, and can put points in it. Publish the job first |
-| Delete a button, or anything else | **Edit**, click it, then **Delete** in its panel or the Delete key. Players then have it neither to see nor to click. **Put it back**, Undo or its eye in **Layers** brings it back |
-| Say what a button does | **Edit**, click it, **What it does**: another window for a click to open (or nothing at all), its pictures under the mouse and pressed, when it is shown and, on the bar, which edge it keeps to. The game's buttons and yours have the same; on the bar it goes for every size |
-| Put a button in the game's menu | Open **The bar: menu** (or **shortcuts**), **+ Add**, **A button for this menu**: say what is on it and what it opens. It is made to look like the others, the menu grows for it, and it is there in every size of the bar. Drag it to another row, or **Change its words...** later |
-| Show something of the game | **+ Add**, **Something from the game**: stats, combat, what is worn, any item, bags, skills, quick slots, buffs, pets, the mount, quests, party, buddies, guild, map, boss, Monster Book, clock. Each can be a text, and many a bar that fills or a picture. In a text of yours, **Put one in...** adds a value among your words, as {party.1.name} |
-| Add a tab | **+ Add**, **A tab**: say what is on it and what it turns to: a page of your own, one of the window's tabs, or (on the bar) some of the chat's lines. It is made like the tabs that are there, which make room for it. The page is then open to put things on; the buttons above the window go from one page to the other. Deleting the tab deletes its page |
-| Move several things at once | Click them with Shift held, there or under **Layers**, or drag a box around them; then drag them, all of them go together. The arrow keys move them too, Delete deletes them, Escape lets go. On the bar's menus, **Select the whole menu** takes the menu with all its buttons |
-| Resize, fade or turn a piece | Its panel, under **In this window**. That goes for this window only, even when others have the same button |
-| Change words | Click the text: other words (`{}` is where the game's go), colour, outline, font and size |
-| Add your own | **Add a picture...** or **Add text** on the window: behind everything or in front, still, drifting or floating |
-| Make a whole window larger | **Size** in the window's panel, 50 to 300%. **Solid** makes it see-through |
-| Put a piece over or under another | **Layers**, at the top of the panel: everything in the window, the front first. Drag one up or down, or use **Forward** and **Backward** |
-| Find or hide a piece you can't click | Click it in **Layers**. The eye hides it and shows it again |
-| Work in a paint program | **Download its pictures**, change them, keep their names, and **Bring pictures back...** |
-| Start from someone else's | Import their zip, then **From another look...** takes one window of it, or all of it |
-| Use it as a player does | **Try it**, which the tab opens on: the game's own interface runs there with a made-up character. Buttons, menus, tabs, dragging windows and keys all work, and the list on the left opens any window. No one is signed in and nothing you do there is kept. It comes from Voyage-Client on port 3000 of the same machine; if players open the game elsewhere, set `Editor.GameUrl` |
-| Change a piece you see there | **Edit**, then click it: its window opens taken apart, with that piece picked. **Try it** goes back, with the change on |
-| Add something | **+ Add**: a picture, a text, a button that opens something, an HP, MP or EXP bar, the character. It goes on the piece that is picked, or in the middle of the window |
-| Compare with the game's | **The game's** shows how it was |
-
-One look is in the game at a time. Publishing another takes its place, and the one before stays in the list as a draft. **Unpublish** gives players the game's own UI again. The game's own files are never written to.
-
-### The bar on larger screens
-
-**The bar** has a **Size of the screen** chooser: it shows the bar as it stands on a screen of that size, with its quick slots beside it on a wide one. What you change goes for every size, until you press **Make a version for...**: that size, and those above it up to the next version, then have a bar of their own. Someone who changes Screen Size in the game gets the largest version that fits. The size is that of the Screen Size option divided by UI Size.
-
-A picture you give one of the game's buttons is on it in every version. For another one in one version only, hide the button there and add your own picture.
-
-A recoloured button that is used in many windows changes in all of them; the panel says in how many.
-
-**Phone** at the top of the list shows **MOBILE UI**, on 31 screens of its own: the buttons and bars over the game, the menu, items, shops, conversations, settings, and the touch stick and buttons. Click a piece and change its colours, outline, corners, size, shadow and place, put a picture behind it (stretched, repeated, or as a frame whose corners keep their size), give a button another icon, or hide it. A piece's other states (picked, held down, greyed out) are beside its name. **Recolour** does the whole phone UI at once, and **Colours, one by one** changes a colour everywhere it is used. It is part of the same look: one look dresses both.
+[The UI](docs/UI.md) has the rest.
 
 ## 🚪 Login Screens
 
-The **Login Screens** tab works like the UI tab, for what players see before the game: the title, notices, worlds and their channels, characters, the PIN and PIC boxes, and every step of making a character.
+The same for what players see before the game: the title, worlds, characters, and every step of making one, with your background, pictures, animations, words and music, up to 3840 by 2160.
 
-| To | Do this |
-|---|---|
-| Use your own background | **Background and pictures**: a picture or one colour, for this screen or for every screen. The game's sky and its signs can be turned off |
-| Add pictures, animations and words | **Add a picture...** (a GIF moves), **Add text**. They can drift, float, and open a web page when clicked |
-| Move the game's own pieces | **Move** and drag: buttons, boxes to type in, lamps, scrolls, text. Drag across the background to move a whole part, such as the channel list |
-| Move the characters | On **Characters**, drag one: the character goes with its name, light and lamp, and players click it where it stands. The scroll about the character picked moves as one too. Click again to get at one part |
-| Put a piece over or under another | **Layers**, as in the UI tab. The game's sky is always at the bottom |
-| Delete, resize or reword a piece | Click it and use its panel, or the eye in **Layers** |
-| Make it larger or wider | **Size of the login**, up to 3840 by 2160. **Signs and buttons** says how large those are on it. Everyone sees all of it, fitted to their window |
-| Change the music | **Music**: a track of the game's, one of yours, or none |
-
-The tab opens on **Try it**: the login runs there as players get it, with made-up worlds and characters. Click Log in (a name and password are filled in), a world, a channel and Go, and you are at the characters, where making and deleting one works too; choosing one to play does nothing. **Edit**, then a click on any piece of it, opens that screen with the piece picked; **+ Add** puts something on the screen you are at; a screen picked in the list is where it starts.
-
-One login screen is in the game at a time, beside the look of the UI. Restart Voyage-Client after publishing. On a phone, a large login with small signs and buttons makes them hard to tap.
+[Login screens](docs/LOGIN-SCREENS.md) has the rest.
 
 ## 🐾 Pets
 
-**Pets** is on the **Items** tab, beside Items and Equips, and lists pets of your own and all of the game's.
+On the **Items** tab: the game's pets changed, or your own from one picture, which is made to walk, jump and hang on a back. They obey, talk, eat, evolve and wear clothes.
 
-One of the game's is changed as an item is: open it, change it, **Publish**, and players have yours in its place. **Unpublish** gives them the game's own again; its file is never touched.
-
-| You want to | Do this |
-|---|---|
-| Make one | **New...**: a picture of it, facing left, is enough. It is made to breathe, waddle, jump and hang on a back, and gets its icon, a few commands and lines to change. Several pictures are its frames; or take a copy of any pet, or start empty |
-| Give it an animation | Drop pictures on it, in the order of their names; or cut a strip into frames, use a GIF, or have one picture move. **Fill in what is missing** makes the rest from those it has |
-| Animate it | **Animate**: the time of each frame, their order, where it stands, turned, painted, with the frame before shown through |
-| See how it does | **Try it**: beside a character, walking, jumping, on a rope; give it a command, feed it, dress it |
-| Have it obey and talk | **Obeys**, **Says** and **Food** on its board: words, how often, from which level, and what it answers |
-| Dress it | **Wears**: a hat for pets, laid on each animation. A copy of a pet of the game's wears what that one does |
-| Give it a name tag or a balloon of its own | **Settings**: one of the game's, or one picture of an empty tag or balloon. Its ends and corners stay as they are, and its middle grows with the name or the words. They show while the pet wears a Pet Name Tag or a Pet Quote Ring |
-| Have it hatch or grow | **Evolves**: an egg hatches when it is called out; another is taken to Garnox with a Rock of Evolution, as the game's dragons and robos are. Up to five pets, each with its chance |
-| Let players have it | **Sell in the Cash Shop...**, dropped by a monster, given by a quest or sold by an NPC, all from its page |
-| Give it to somebody | **Export zip**: its pictures, clothes and lines go along. **Download GIF** is a picture of it moving |
-
-Its number is one from 5000200 to 5000999, and can be changed.
-
-### Pet equips
-
-**Pet equips**, beside Pets, has what pets wear and use: hats, scarves and wings, the Meso Magnet and its like, the name tag and the quote ring. Change the game's own as any item, or make clothes of your own.
-
-| You want to | Do this |
-|---|---|
-| Make one | **New...**: a picture of it, as it looks on a pet facing left, and the pets that wear it: one, several or all, your own too. Or a copy of one, or an empty one |
-| Put it on | Drag it to its place on one pet, and set its size and how it is turned. It is then on every frame of every pet picked, going along with the head or the body. Click another pet to see it there; one that needs it can have a place of its own |
-| Mend a frame | **Animate**: it is shown on the pet, large. Move, size, turn or paint it in one frame, show nothing in a frame, or have a whole animation the same |
-| See how it does | **Try it**: on a pet that walks, jumps and climbs with a character |
-| Use several pictures | They take turns from frame to frame. One named after an animation (`move`, `hang_1`) is for that animation |
-| Make a pet tool | **New...**, **A pet tool**: tick what the pet does with it (pick up mesos, pick up items, reach further, walk over to things, take what others left, leave alone what is on your list, give HP or MP potions), one or several at once, and give it an icon. It goes in the place of the game's tool for the first of these, so a pet wears one or the other |
-| Let only some pets use it | **Which pets can use it**: every pet, or only those you tick. This works for the game's own too, and for tools, the name tag and the quote ring. How clothes are drawn on a pet you leave out is kept, for when you let it back in |
-| Let players have it | The Cash Shop, a monster, an NPC or a quest, from its page |
-
-A pet it isn't put on can't wear it. Its number is one from 1802064 to 1802099, or from 1803000 to 1809099 with the last three digits below 100: the game puts no others on a pet. A tool of your own has a number from 1812008 to 1812999. Only the first pet gives potions, as in the game. A ring can be changed, but not copied: the game knows those by their own numbers.
+[Pets and what they wear](docs/PETS.md) has the rest.
 
 ## 💇 Player
 
-The **Player** tab has hair, faces and skin colours of your own and the game's, and who gives yours to players.
+Hair, faces, skin colours, expressions and hit numbers, yours or the game's changed, on a character to try them on, and who gives them to players: beauty parlours, coupons, the Cash Shop.
 
-| You want to | Do this |
-|---|---|
-| Draw it yourself | **New...**, then **Draw it myself**: the board opens on the character's head, with what is behind and in front of the part shown faint or full, and the character beside it moving in what you draw. **Use it, then draw...** goes on to the next part. **Draw...** is on every part, pose, expression, frame and icon, there already or not. An expression starts as a copy of the plain face. **Trace over** shows one of the game's, or another part of yours, to draw over |
-| Change one of the game's | Open it and change it: any of its colours, or all of them. **Publish** puts yours in its place for everyone who has it, under the same number; a colour you did nothing to stays the game's. **Unpublish** brings the game's own back. Or **More**, **Copy into one of my own** |
-| Make a hair | **New...**, drawn there, from one of the game's or from your own pictures. Each part (on top, under a hat, behind, from behind) is put in its place on the character, with what was there shown through |
-| Give it colours | One is drawn, the others are made from it: pick a colour and its shading. Any picture of any colour can be changed by hand |
-| Make a face | Its eyes and mouth for each expression, moving if you like, with the time of each frame. What you don't draw shows the plain face. Eye colours are made from the one you drew |
-| Make a skin colour | One of the game's in another colour, the whole body and head in every pose, with fine adjustment |
-| See it | The character in the middle: any skin, face, hair and clothes, every pose and expression, with a hat or without. **All poses** shows them at once; **Download GIF** saves it moving |
-| Make an expression | **Expressions**: an item that whoever has it puts on a key, for every face |
-| Change one of the game's expressions | **Expressions**, **The game's**: all 22 and the blink. **Change it** copies its pictures from the face the character wears, to draw on, move and time; the fifteen that are items have their name and icon there too. **Who shows it** says whether every face shows your pictures, only the faces you pick, or every face its own pictures with your times. The eyes are part of the pictures: whoever shows yours has the eye colour you drew while it lasts. **Unpublish** or **Delete** brings the game's own back |
-| Make hit numbers | **Hit numbers**: an item that shows your digits over what its wearer hits, for everyone on the map. **New...** starts from the game's or one of yours. Hits, criticals (with the splash behind them) and the Miss: click a digit to draw it or bring in a picture, **Colours of all ten...** gives them all a new colour at once, **One picture with all ten...** cuts them out of a sheet. The room between digits and how much larger the first one is are set below. The stage plays them over a monster as you work |
-| Change the game's hit numbers | **Hit numbers**, **The game's**: what everyone sees who wears no set, with the damage you take and healing too. What you don't change stays, and **Unpublish** or **Delete** brings the game's own back |
-| Sell hit numbers | On the set's page: it goes to **Etc > Effect** in the Cash Shop. Players double-click it in the bag, or drag it onto **HIT NO.** in the Equipment window; one set at a time. What is on is no longer in the bag; double-click it in the Equipment window to take it off. It stops when the item runs out |
-| Have a beauty parlour offer it | **Beauty parlours**, **New...**: a new NPC made on the spot (looking like another, or from a picture; publishing its parlour publishes it too, then put it on a map), or any NPC that is there, the game's or yours; which styles, for whom, for mesos or a coupon. What the NPC did before it still does: players are asked which they want |
-| Keep it for men or for women | A hair or a face: **Who can get it**, **Men only** or **Women only**. No coupon and no beauty parlour offers it to the others, whatever they say. Whoever wears it already keeps it |
-| Sell it | **Coupons**, or **Make a coupon...** on the style's page: the page says what players get, and puts it in the Cash Shop |
-
-If you take out a style of your own that players wear, they have the first of the game's instead, until they choose another. The game's own dye salons know eight colours: one that a style of yours doesn't have shows as the colour it is drawn in.
-
-Restart Voyage-Server and Voyage-Client after publishing a style, a coupon, an expression or hit numbers. What a beauty parlour offers and asks for is read at once.
+[Player](docs/PLAYER.md) has the rest.
 
 ## 🛒 Cash Shop
 
-The **Cash Shop** tab shows the shop by its own tabs, in the order players see it, with everything it could sell: on sale or not.
+The shop by its own tabs, in the order players see it: what is on sale, for how much, for how long, in which order, with packages and with what you made yourself.
 
-| You want to | Do this |
-|---|---|
-| Find something | Search by name, item number or SN, in all tabs at once |
-| Put it on or off sale, change its price, days, count, sticker or who it is for | Click it. Ctrl or Shift and click takes several, and what you change then is changed for all of them, prices by a percentage too |
-| Take something out | Click it, or select several, then **Remove from the shop** (or the Delete key). What you added goes altogether; the game's own goes off sale and waits under **Not on sale**, to put back |
-| Change the order | Drag it. Dropped on a tab at the left, it moves there |
-| Sell something else | **Add an item...**: anything of the game's, and what you made yourself |
-| Sell a package | **New package...**: its name, picture, price and what is in it |
-| See it as players do | **As in the game** draws the shop's own window with your changes in it |
-| Go back | Undo, or **Back to the original** for what you picked. **More** has it for the whole shop |
-| Have several shops to choose from | **Drafts of the shop...**: import as many zips as you like, each is kept as a draft of its own. Look through them, publish the one you want, and go back to another later. **Keep the shop as it is now...** makes one of what you have |
-| Give it to somebody | **Export zip**, of what you picked or of all you changed, with the items of yours it sells |
-
-What you change waits until you publish it, and **Publish...** shows all of it first. Nothing has to be restarted for prices, tabs and the like: players have them the next time they open the shop. A **new item of your own** can be bought once Voyage-Server has been restarted. Until it is published, or when you take it out of the game later, the shop leaves it out by itself and players see nothing of it.
-
-Players pay the price they saw when they came into the shop, also when you publish another meanwhile. The server charges it from its own files; the client is never asked.
+[The Cash Shop](docs/CASH-SHOP.md) has the rest.
 
 ## 🤖 AI Apps
 

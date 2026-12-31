@@ -20,7 +20,7 @@ Pure JavaScript · Part of Voyage, with Voyage-Client and Voyage-Server
 
 <br />
 
-**Voyage Editor** is an open-source **version 83 map editor**, with editors for items, equips, NPCs and quests beside it. It opens in a web browser, draws maps with [Voyage-Client](https://github.com/comcad/Voyage-Client)'s own renderer, and publishes what you make into the shared assets folder's `customs` folder, where Voyage-Client and [Voyage-Server](https://github.com/comcad/Voyage-Server) read it. It works like a patch system: the assets stay as the extractor made them, and `customs` holds the files that stand in for theirs.
+**Voyage Editor** is an open-source **version 83 game editor**: maps, items and equips, NPCs, monsters, quests, classes and skills, pets, mounts, hair and faces, the Cash Shop, the game's UI and its login screens. It opens in a web browser, draws maps with [Voyage-Client](https://github.com/comcad/Voyage-Client)'s own renderer, and publishes what you make into the shared assets folder's `customs` folder, where Voyage-Client and [Voyage-Server](https://github.com/comcad/Voyage-Server) read it. It works like a patch system: the assets stay as the extractor made them, and `customs` holds the files that stand in for theirs.
 
 The repository contains the editor page, the small Node.js server that serves it and writes the `customs` folder, and a Dockerfile for running it.
 
@@ -33,7 +33,7 @@ Voyage is made up of five projects that work together, all reading one assets fo
 |---|---|
 | [Voyage-Client](https://github.com/comcad/Voyage-Client) | The web client: serves the game to browsers and relays them to the game server |
 | [Voyage-Server](https://github.com/comcad/Voyage-Server) | The game server: reads the same assets, with an admin page |
-| **Voyage-Editor** (this one) | The map, item, NPC and quest editor: publishes what you make into the assets' `customs` folder |
+| **Voyage-Editor** (this one) | The editor for maps, items, NPCs, monsters, quests, classes, skills, looks, the UI and the Cash Shop: publishes what you make into the assets' `customs` folder |
 | [Voyage-Wz-Extractor](https://github.com/comcad/Voyage-Wz-Extractor) | Turns your own `.wz` files into the assets folder the others read |
 | [Voyage-Bots](https://github.com/comcad/Voyage-Bots) | Bots that play on the server like real players, run from a page of their own |
 
@@ -139,7 +139,7 @@ The assets folder is shared: Voyage-Editor, Voyage-Client and Voyage-Server all 
 
 <br />
 
-Builds the image (installs dependencies and bundles the editor page), then runs it with the assets folder mounted in. It uses **host networking**, so it binds `Editor.Port` directly.
+Builds the image (installs dependencies and bundles the editor page), then runs it with the assets folder mounted in, on port 3011. (For another port, change it both in `docker-compose.yml` and in `Editor.Port`.)
 
 ```sh
 cd Voyage-Editor
@@ -187,6 +187,7 @@ Other `conf/*.conf` files are read too (each key in only one file), and `node se
 | `Editor.Password` | `""` | The password to sign in with; without one the editor answers only the machine it runs on |
 | `Editor.AssetsDir` | `"../voyage-assets"` | The assets folder, shared with Voyage-Client and Voyage-Server, relative to `server.js`; publishing writes its `customs` folder. In Docker everything else in it is mounted read-only, so the original assets can't be changed from the editor |
 | `Editor.DataDir` | `"data"` | Where your drafts, what you published, your pictures and your music are kept, relative to `server.js` |
+| `Editor.GameUrl` | `""` | Where players open the game, as your browser reaches it (`"http://192.168.1.10:3000"`): **Try it** on the UI, Login Screens and Maps tabs runs the game from there. Left empty, port 3000 of the machine the editor is opened at. An editor behind HTTPS needs an https address here |
 | `Editor.ClientUrl` | `""` | Where Voyage-Client answers (`"http://192.168.1.10:3000"`), only for the AI tools' `check_live`, which tells whether players get what you published |
 | `Editor.ServerUrl` | `""` | Where Voyage-Server's admin port answers (`"http://192.168.1.10:8585"`), for what the game has of its own that isn't in the assets: monsters' drops, NPCs' shops, scripts. Left empty, port 8585 of this machine, or of the one running Docker, is tried. No password is needed: the two share the `customs` folder, where the editor leaves its key (`server/editor-key`) |
 
@@ -358,11 +359,12 @@ A pet it isn't put on can't wear it. Its number is one from 1802064 to 1802099, 
 
 ## 💇 Player
 
-The **Player** tab has hair, faces and skin colours of your own and the game's, and who gives yours to players. The game's stay as they are, and so does making a character.
+The **Player** tab has hair, faces and skin colours of your own and the game's, and who gives yours to players.
 
 | You want to | Do this |
 |---|---|
 | Draw it yourself | **New...**, then **Draw it myself**: the board opens on the character's head, with what is behind and in front of the part shown faint or full, and the character beside it moving in what you draw. **Use it, then draw...** goes on to the next part. **Draw...** is on every part, pose, expression, frame and icon, there already or not. An expression starts as a copy of the plain face. **Trace over** shows one of the game's, or another part of yours, to draw over |
+| Change one of the game's | Open it and change it: any of its colours, or all of them. **Publish** puts yours in its place for everyone who has it, under the same number; a colour you did nothing to stays the game's. **Unpublish** brings the game's own back. Or **More**, **Copy into one of my own** |
 | Make a hair | **New...**, drawn there, from one of the game's or from your own pictures. Each part (on top, under a hat, behind, from behind) is put in its place on the character, with what was there shown through |
 | Give it colours | One is drawn, the others are made from it: pick a colour and its shading. Any picture of any colour can be changed by hand |
 | Make a face | Its eyes and mouth for each expression, moving if you like, with the time of each frame. What you don't draw shows the plain face. Eye colours are made from the one you drew |
@@ -377,7 +379,7 @@ The **Player** tab has hair, faces and skin colours of your own and the game's, 
 | Keep it for men or for women | A hair or a face: **Who can get it**, **Men only** or **Women only**. No coupon and no beauty parlour offers it to the others, whatever they say. Whoever wears it already keeps it |
 | Sell it | **Coupons**, or **Make a coupon...** on the style's page: the page says what players get, and puts it in the Cash Shop |
 
-If you take out a style that players wear, they have the first of the game's instead, until they choose another. The game's own dye salons know eight colours: one that a style of yours doesn't have shows as the colour it is drawn in.
+If you take out a style of your own that players wear, they have the first of the game's instead, until they choose another. The game's own dye salons know eight colours: one that a style of yours doesn't have shows as the colour it is drawn in.
 
 Restart Voyage-Server and Voyage-Client after publishing a style, a coupon, an expression or hit numbers. What a beauty parlour offers and asks for is read at once.
 
@@ -439,6 +441,8 @@ voyage-assets/
 - Published reactors' drops are written to `server/reactor-drops.json`, and the rest of what they do to `scripts/reactor/<number>.js`; a script you wrote there by hand stays. Sounds go into `Sound/Mob.img` and `Sound/Reactor.img`, whole, with yours in them.
 - Published monsters' drops are written to `server/mob-drops.json`; Voyage-Server gives each monster listed there those drops in place of its database's (Voyage-Client never hands that folder out). What the game server has for one of the game's own monsters or NPCs shows on its **Drops** or **Shop** box, with a button to start from it.
 - Every file is written whole, with everything published in it. **Unpublish** takes yours out again, and players get the assets' own.
+
+**The game's own, changed.** Open anything of the game's, change it and publish it: it keeps its number, and your version is used in place of the original by players and the game server alike. That goes for maps, NPCs, monsters and their skills, items, equips, pets, mounts, chairs, quests, reactors, jobs and skills, hair, faces, skin colours, the pages of the world map and the shop's entries. The original file isn't touched, and is what players get again after **Unpublish**.
 
 After **Publish** or **Unpublish**, restart Voyage-Server and Voyage-Client for the change to take effect: they read the `customs` folder as they start, and the editor reminds you each time.
 
@@ -505,6 +509,16 @@ Voyage-Editor/
 │   │   ├── reactors.js, reactortry.js, sounds.js # a reactor's board, Try it, and the sounds beside a board
 │   │   ├── jsonedit.js   # the JSON... window: anything here changed by hand, checked before it is applied
 │   │   ├── files.js, filebar.js # which files a thing is in (also used by the server); the bar that shows them
+│   │   ├── lookspots.js, looktabs.js, lookjobs.js # a window's slots and rows; tabs of your own; the Skills window class by class
+│   │   ├── lookvalues.js, lookbar.js # what of the game a look can show; the bar and the pieces that work
+│   │   ├── lookcopy.js, lookshelf.js # copy and paste on a window; your pictures beside it
+│   │   ├── lookplay.js, playkept.js # Try it for the UI and the login: the game in a frame, kept while you edit
+│   │   ├── cashfx.js, effectmaker.js, effectitems.js # Items > Effects: the stage, the ready-made ones, their numbers
+│   │   ├── chair.js, chairs.js, mount.js, mounts.js, throwable.js, throwables.js # chairs, mounts and throwables: each its stage and its numbers
+│   │   ├── wearers.js, wearrule.js # who can wear an equip, classes of yours too (the rule is also used by the server)
+│   │   ├── petart.js, petartdialog.js, crisp.js # a pet's name tag and balloon; pixel art moved without blurring
+│   │   ├── newsalon.js, shopdrafts.js, packlists.js # a new beauty parlour; drafts of the shop; what was imported, as packs
+│   │   ├── topbar.js, whose.js # the bar over what is open, and All / Game's / Mine / Imported: the same on every tab
 │   │   ├── phoneshot.js  # a picture of one of the phone's screens, for AI apps
 │   │   ├── clean.js      # names, drops and shops made safe (used by the page and the server)
 │   │   ├── pack.js       # zips: gathering what one needs, reading one, bringing it in
@@ -534,7 +548,9 @@ Voyage-Editor/
 │   └── editor.conf       # your local config (gitignored)
 ├── server.js             # Express server: sign-in, the page, the assets to draw with, the editor's routes
 ├── store.mjs             # drafts and what is published (data/), and writing the customs folder from them
-├── shop.mjs              # the Cash Shop's part of it
+├── shop.mjs, playerstore.mjs, reactorstore.mjs # its parts for the Cash Shop, for hair, faces and beauty parlours, and for reactors and sounds
+├── gamedata.mjs          # what the game server has of its own (drops, shops, scripts), read from its admin port
+├── png.mjs               # the small PNG reader/writer they use
 ├── packs.mjs             # a great many things brought in at once from another game's files (data/packs)
 ├── packfiles.mjs         # those same things as files to keep or give away, and such files brought in
 ├── build.mjs             # bundles src/editor → public/Editor.js (esbuild)
@@ -554,11 +570,11 @@ Voyage-Editor/
 ## ❓ FAQ
 
 <details>
-<summary><b>What is a map editor?</b></summary>
+<summary><b>What is a game editor?</b></summary>
 
 <br />
 
-A tool for changing a game server's maps, or making new ones: where the ground is, where monsters spawn, which NPCs stand where and where portals lead. Voyage Editor is one for version 83 that runs in a web browser and draws each map with the game client's own renderer, so a map looks the same in the editor as it does to players.
+A tool for changing what is in a game, or adding to it: its maps (where the ground is, where monsters spawn, where portals lead), its items, its monsters, its quests and the rest. Voyage Editor is one for version 83 that runs in a web browser and draws each map with the game client's own renderer, so a map looks the same in the editor as it does to players.
 
 </details>
 
@@ -594,7 +610,7 @@ The files it writes are the game's own JSON, laid out as the assets are, so any 
 
 <br />
 
-In `data/` (`Editor.DataDir`): a folder for each kind (`maps/`, `npcs/`, `equips/`, `items/`, `quests/`), with what you published in `published/` and the pictures you imported in `pictures/`, and the music you imported in `music/`. Keep it with the editor: it is what the `customs` folder is written from.
+In `data/` (`Editor.DataDir`): a folder for each kind (`maps/`, `npcs/`, `equips/`, `items/`, `quests/`, `mobs/`, `skills/`, `ui/`...), with what you published in `published/` and the pictures you imported in `pictures/`, and the music you imported in `music/`. Keep it with the editor: it is what the `customs` folder is written from.
 
 </details>
 
@@ -627,7 +643,7 @@ This software is provided for educational, research and interoperability purpose
 The contributors do not sell this software, charge for access or accept payment for in-game items or advantages. Anyone who does so with this software acts on their own account and at their own risk.
 
 ### License Scope
-The MIT license in this repository applies **only** to the source code written by the contributors. It grants no rights to any third party's trademarks, assets or other intellectual property.
+The PolyForm Noncommercial license in this repository applies **only** to the source code written by the contributors. It grants no rights to any third party's trademarks, assets or other intellectual property.
 
 ### No Warranty
 THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR CONTRIBUTORS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THIS SOFTWARE.
@@ -638,6 +654,6 @@ You are responsible for complying with all applicable laws, and with any license
 
 <div align="right">
 
-[⬆ Back to top](#voyage-editor-version-83-map-editor)
+[⬆ Back to top](#voyage-editor-version-83-editor)
 
 </div>

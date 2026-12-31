@@ -143,6 +143,7 @@ Builds the image (installs dependencies and bundles the editor page), then runs 
 
 ```sh
 cd Voyage-Editor
+mkdir -p ../voyage-assets/customs   # where publishing writes; the rest of the assets is mounted read-only
 docker compose up --build -d
 # → http://<your-host-ip>:3011
 ```
@@ -184,7 +185,7 @@ Other `conf/*.conf` files are read too (each key in only one file), and `node se
 | `Editor.Host` | `"0.0.0.0"` | Address the editor listens on |
 | `Editor.Port` | `3011` | Port the editor listens on |
 | `Editor.Password` | `""` | The password to sign in with; without one the editor answers only the machine it runs on |
-| `Editor.AssetsDir` | `"../voyage-assets"` | The assets folder, shared with Voyage-Client and Voyage-Server, relative to `server.js`; publishing writes its `customs` folder |
+| `Editor.AssetsDir` | `"../voyage-assets"` | The assets folder, shared with Voyage-Client and Voyage-Server, relative to `server.js`; publishing writes its `customs` folder. In Docker everything else in it is mounted read-only, so the original assets can't be changed from the editor |
 | `Editor.DataDir` | `"data"` | Where your drafts, what you published, your pictures and your music are kept, relative to `server.js` |
 | `Editor.ClientUrl` | `""` | Where Voyage-Client answers (`"http://192.168.1.10:3000"`), only for the AI tools' `check_live`, which tells whether players get what you published |
 | `Editor.ServerUrl` | `""` | Where Voyage-Server's admin port answers (`"http://192.168.1.10:8585"`), for what the game has of its own that isn't in the assets: monsters' drops, NPCs' shops, scripts. Left empty, port 8585 of this machine, or of the one running Docker, is tried. No password is needed: the two share the `customs` folder, where the editor leaves its key (`server/editor-key`) |

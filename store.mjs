@@ -1029,6 +1029,13 @@ Object.assign(CustomStore.prototype, {
       return { id, name: (rec ? rec.words?.name : this.string('Skill')[d]?.name) || '', max: topOf(t), game: topOf(this.bigJson(bookFile(job)).skill[d]), icon: t.icon && typeof t.icon._canvas === 'string' ? t.icon : null, hidden: !!t.invisible, draft: !!o?.draft, live: !!o?.live };
     });
   },
+  /** What the Skills window shows of a job, the game's or one of yours: { name, icon, skills: [{ name, icon }] }, its first four. */
+  jobWindow(job) {
+    let book = null; try { const file = path.join(this.customs, `${bookFile(job)}.json`); book = isMadeJob(job) ? JSON.parse(fs.readFileSync(file, 'utf8')) : this.bigJson(bookFile(job)); } catch { /* (one of yours that isn't published) */ }
+    const pic = (n) => (typeof n?._canvas === 'string' ? `Skill/${n._canvas.replace(/\.png$/, '')}` : null), icon = book?.info?.icon, words = isMadeJob(job) && book ? JSON.parse(fs.readFileSync(path.join(this.customs, 'String/Skill.img.json'), 'utf8')) : this.bigJson('String/Skill.img'), made = isMadeJob(job) ? this.made() : null, own = made?.classes.flatMap((c) => c.jobs).find((j) => j.id === job);
+    if (book?.skill) return { name: words[pad(job, 3)]?.bookName || own?.name || gameJobName(job) || `Job ${job}`, icon: pic(icon) ? { p: pic(icon), w: icon._w, h: icon._h } : null, skills: (Array.isArray(book.skill._order) ? book.skill._order : Object.keys(book.skill)).filter((d) => /^\d+$/.test(d) && book.skill[d] && !book.skill[d].invisible).slice(0, 4).map((d) => ({ name: words[d]?.name || '', icon: pic(book.skill[d].icon) })) };
+    return { name: own?.name || `Job ${job}`, icon: null, skills: (made?.skills || []).filter((s) => s.jobs.includes(job)).slice(0, 4).map((s) => ({ name: s.name, icon: null })) };
+  },
   /** A free number for a new one: `from` is a quest's lowest, or what a class fights as (1 to 5). */
   free(k, from) {
     if (k === 'wear' || k === 'tool') { for (const n of k === 'tool' ? toolNumbers() : clothesNumbers()) { const s = this.state('equip', n); if (!s.assets && !s.draft && !s.live) return n; } throw bad('There is no number left for another one.'); }
@@ -1410,6 +1417,7 @@ export function customRoutes(api, guard, store) {
   // classes and skills of your own
   api.get('/pet-things', guard, wrap((req, res) => res.json(store.petThings())));
   api.get('/mount-gear', guard, wrap((req, res) => res.json(store.mountGear())));
+  api.get('/job-window/:job', guard, wrap((req, res) => { if (!/^\d{1,4}$/.test(req.params.job)) throw bad('That is not a number.'); res.json(store.jobWindow(Number(req.params.job))); }));
   api.get('/made', guard, wrap((req, res) => res.json(store.made())));
   api.get('/mob-skill-looks/:type', guard, wrap((req, res) => res.json(store.mobSkillStart(Number(req.params.type)))));
   api.get('/mob-skills/:id/users', guard, wrap((req, res) => { const id = Number(req.params.id); store.checkId('mobskill', id); res.json(store.mobSkillUsers(id)); }));

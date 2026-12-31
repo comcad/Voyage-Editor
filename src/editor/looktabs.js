@@ -5,6 +5,7 @@
  * is the window as it is) or some of the chat's lines (chat-party...).
  */
 import { h, dialog } from './ui.js';
+import { jobSelect } from './lookjobs.js';
 
 const KIND = /^(tab|page|chat)-\w+$/, canvas = (w, hh) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(hh)) });
 /** What one of a look's own is the tab of: 'tab-1', 'page-2'..., null when it is no tab's picture. */
@@ -12,14 +13,14 @@ export const tabOfItem = (i) => (!i?.frames ? null : i.does && KIND.test(i.does)
 /** The other picture of the same tab: their numbers among `pictures`. */
 export function matesOf(pictures, id) {
   const i = pictures?.[id], of = tabOfItem(i);
-  return of ? Object.keys(pictures).filter((k) => k !== String(id) && tabOfItem(pictures[k]) === of && (pictures[k].part || '') === (i.part || '') && Math.abs(pictures[k].x - i.x) < 3 && Math.abs(pictures[k].y - i.y) < 3) : [];
+  return of ? Object.keys(pictures).filter((k) => k !== String(id) && tabOfItem(pictures[k]) === of && (pictures[k].part || '') === (i.part || '') && String(pictures[k].jobs) === String(i.jobs) && Math.abs(pictures[k].x - i.x) < 3 && Math.abs(pictures[k].y - i.y) < 3) : [];
 }
 /** The tabs there are, by the part of the window they are on: Map(part -> [{ of, ids, x, y, w }], from the left). */
 export function tabsOf(pictures) {
   const rows = new Map();
   for (const [id, i] of Object.entries(pictures || {})) {
     const of = tabOfItem(i);
-    if (!of || i.hide) continue;
+    if (!of || i.hide || i.jobs) continue;   // (a job's tab is one class's: lookjobs.js)
     const part = i.part || '', row = rows.get(part) || rows.set(part, []).get(part), was = row.find((t) => t.of === of && Math.abs(t.x - i.x) < 3);
     if (was) was.ids.push(id); else row.push({ of, ids: [id], x: i.x || 0, y: i.y || 0, w: Object.values(i.frames)[0]._w });
   }
@@ -76,10 +77,15 @@ export function pageBoard(ground, x, y, w, hh) {
   g.beginPath(); g.roundRect(0, 0, c.width, c.height, 5); g.fill();
   return c;
 }
-/** Asks what a new tab says and turns to; `turns`: [[what, its name]]. Null when it was given up. */
-export async function askTab(turns) {
-  const says = h('input', { type: 'text', maxLength: 20, placeholder: 'News' }), to = h('select', null, turns.map(([v, name]) => h('option', { value: v }, name)));
-  const ok = await dialog('A tab', (close) => h('form', { class: 'form', onsubmit: (e) => { e.preventDefault(); close(true); } }, h('label', { class: 'look-word' }, 'What it says', says), h('label', { class: 'look-word' }, 'A click turns to', to),
+/**
+ * Asks what a new tab says and turns to; `turns`: [[what, its name]]. `cls`: it is on the Skills window, for this class, and can be
+ * a job's skills: { name, have: the jobs it has, says: what it says by itself }; null: there, but for every class. Null when it was given up.
+ */
+export async function askTab(turns, cls) {
+  const says = h('input', { type: 'text', maxLength: 20, placeholder: cls ? cls.says : 'News' }), job = cls ? jobSelect(cls.have) : null, to = h('select', { onchange: () => { if (cls) { whose.hidden = to.value !== 'job'; says.placeholder = to.value === 'job' ? cls.says : 'News'; } } }, (cls ? [['job', 'The skills of a job'], ...turns] : turns).map(([v, name]) => h('option', { value: v }, name)));
+  const whose = cls ? h('label', { class: 'look-word' }, 'Which job', job) : null;
+  const ok = await dialog(cls ? `A tab for ${cls.name}` : 'A tab', (close) => h('form', { class: 'form', onsubmit: (e) => { e.preventDefault(); if (cls && to.value === 'job' && !job.value) { job.focus(); return; } close(true); } }, h('label', { class: 'look-word' }, 'A click opens', to), whose, h('label', { class: 'look-word' }, 'What it says', says),
+    cls === null ? h('p', { class: 'muted' }, 'For a tab with a job’s skills, choose the class above the window first.') : null,
     h('p', { class: 'muted' }, 'It is made to look like the tabs that are there, and they make room for it if they have to.'), h('div', { class: 'side-buttons' }, h('button', { type: 'submit', class: 'primary' }, 'Add it'))));
-  return ok ? { says: says.value.trim(), to: to.value } : null;
+  return ok ? { says: says.value.trim(), to: to.value, job: cls && to.value === 'job' ? Number(job.value) : null } : null;
 }

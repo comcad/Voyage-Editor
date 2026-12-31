@@ -38,7 +38,7 @@ export function lookPlay(t) {
     for (const [n, bytes] of await lookPictures(ask2)) { kept.set(n, new Blob([bytes], { type: 'image/png' })); pictures[n] = kept.get(n); }
     return { tree: out, pictures };
   }
-  let custom = [], begun = null;   // begun: the login's step it was started at
+  let as = 0, due = false, custom = [], begun = null;   // begun: the login's step it was started at
   addEventListener('message', async (e) => {
     if (!frame || e.source !== frame.contentWindow || !e.data?.ui) return;
     const m = e.data;
@@ -47,8 +47,8 @@ export function lookPlay(t) {
       say('Putting your look on...');
       const p = print();
       try { const l = await look(custom); worn = p; post({ ui: 'look', ...l, open: t.login ? [begun = last] : open }); } catch (err) { say(`The look could not be put on: ${err.message}`); }
-    } else if (m.ui === 'ready') { ready = true; restAgain(); say(''); if (t.login && last && last !== begun) post({ ui: 'open', id: last }); if (last && !t.login && !open.some(([k]) => k === last)) post({ ui: 'open', id: last }); if (pick) post({ ui: 'pick', on: true }); if (worn !== print()) wear(); }
-    else if (m.ui === 'worn') say('');
+    } else if (m.ui === 'ready') { ready = true; restAgain(); say(''); due = true; if (as) post({ ui: 'class', job: as }); if (t.login && last && last !== begun) post({ ui: 'open', id: last }); if (last && !t.login && !open.some(([k]) => k === last)) post({ ui: 'open', id: last }); if (pick) post({ ui: 'pick', on: true }); if (worn !== print()) wear(); }
+    else if (m.ui === 'worn') { say(''); if (as && due) post({ ui: 'class', job: as }); due = false; }
     else if (m.ui === 'again') { open = m.open || []; if (t.login) last = open[0]; start(); }
     else if (m.ui === 'step') t.step?.(m.id);
     else if (m.ui === 'opened') { if (!m.ok) { last = null; t.failed(m.id); } }
@@ -95,6 +95,8 @@ export function lookPlay(t) {
     /** Starts it again, from the beginning. */
     again() { last = null; open = []; start(); },
     open(id) { last = id; if (ready) post({ ui: 'open', id }); },
+    /** The character is of this job from now on. */
+    asClass(job) { as = job; due = true; if (ready) post({ ui: 'class', job }); },
     closeAll() { last = null; post({ ui: 'close' }); },
     pick(on) { pick = on; if (ready) post({ ui: 'pick', on }); },
     /** Which window is on top in it now (as `picked` says it); null when it isn't running. */

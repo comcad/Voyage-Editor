@@ -35,7 +35,7 @@ export function loginUi(host) {
   const data = () => (isObj(host.rec()?.tree[FILE]) ? host.rec().tree[FILE] : {}), file = () => (host.rec().tree[FILE] ??= {});
   /** The screen as it is sized. */
   const told = { ...SAMPLE, value: sampleOf, part: () => 0.62, icon: (ctx, k) => drawIconFor(ctx, k, () => host.redraw()), me: drawFigure, hot: (i) => host.hotOf?.(i), when: (k) => host.isSo?.(k) ?? true };
-  const view = () => (UI ? { w: screen?.w || W, h: screen?.h || H, z: host.zoomOf?.() || 1, ox: 0, oy: 0, plain: true, edge: host.edgeOf?.(), part: host.partOf?.(), tab: host.openPage?.() ? 0 : host.openTab?.() ?? 1, page: host.openPage?.() || 0, on: host.menuOn?.(), live: told } : viewOf(host.theirs() ? null : data()));
+  const view = () => (UI ? { w: screen?.w || W, h: screen?.h || H, z: host.zoomOf?.() || 1, ox: 0, oy: 0, plain: true, edge: host.edgeOf?.(), part: host.partOf?.(), tab: host.openPage?.() ? 0 : host.openTab?.() ?? 1, page: host.openPage?.() || 0, on: host.menuOn?.(), ...host.classView?.(), live: told } : viewOf(host.theirs() ? null : data()));
   const stepOf = (s) => (UI ? winKey(s) : s.step === 'create' ? RACE[s.id.split('.')[2]] || 'explorer' : s.step);
   const image = (n) => (n?._canvas ? host.image(host.urlOf(n)) : null), now = () => performance.now() - t0;
   /**
@@ -284,7 +284,7 @@ export function loginUi(host) {
   /** What it does rather than where it is: said for every size of the bar. */
   const putAll = (k, v) => change(() => { for (const i of [item(), ...twins()]) if (v === undefined) delete i[k]; else i[k] = structuredClone(v); });
   /** Several of yours moved (looks.js, Select): in a menu of the bar, in every size of the bar. */
-  function shift(keys, dx, dy) {
+  function shiftMany(keys, dx, dy) {
     const all = keys.map((k) => /^own:(.+):(\d+)$/.exec(k)).filter(Boolean).map(([, on, id]) => [has(on).pictures?.[id], on, id]).filter(([i]) => i);
     const each = new Set(all.flatMap(([i, on, id]) => [i, ...(MENUS.includes(i.at) ? twinsOf(on, id) : [])]));
     for (const i of each) { i.x = Math.round((i.x || 0) + dx); i.y = Math.round((i.y || 0) + dy); }
@@ -300,6 +300,7 @@ export function loginUi(host) {
     const me = likeness(has(s.part).pictures?.[s.id]);
     if (!has(s.part).pictures?.[s.id]) return;
     const was = has(s.part).pictures[s.id], tab = tabOfItem(was);
+    if (tab && was.jobs) { host.dropTab?.(was.jobs[0]); return; }
     // (a tab goes with both its pictures, and with a page of yours what is on it)
     if (tab) for (const k of new Set([s.part, ...(host.sizesOf?.(s.part) || [])])) { const all = data()[SCREENS]?.[k]?.pictures || {}, id = k === s.part ? s.id : Object.keys(all).find((n) => likeness(all[n]) === me); if (id === undefined) continue; const says = (n) => (all[n].name || '').replace(/, open$/, ''), named = says(id); for (const m of Object.keys(all)) if (m !== String(id) && tabOfItem(all[m]) === tab && (matesOf(all, id).includes(m) || (all[m].part || '') !== (all[id].part || '') && says(m) === named)) delete all[m];   // (on the window's other shapes too)
       if (/^page-[1-9]$/.test(tab) && !Object.keys(all).some((n) => n !== String(id) && tabOfItem(all[n]) === tab)) for (const n of Object.keys(all)) if (n !== String(id) && all[n].when === tab) delete all[n]; }
@@ -419,7 +420,7 @@ export function loginUi(host) {
   /** For the Pictures tab: one of yours put on, one put in place of another of yours, and what a picture of yours is called. */
   const itemAt = (key) => { const m = /^own:(.+):(\d+)$/.exec(key || ''); return m ? data()[SCREENS]?.[m[1]]?.pictures?.[m[2]] : null; }, pictureOn = (key) => { const i = itemAt(key); return i?.frames ? nameOfItem(i) : null; };
   const swap = (key, f) => change(() => { itemAt(key).frames = { 0: f }; }), addPicture = (f, x = null, y = null) => { let at = [x, y]; if (x === null && UI) { const V = view(), n = Object.values(has().pictures || {}).filter((i) => Math.abs(i.y - Math.round(V.h / 2 - f._h / 2)) < 90).length; at = [V.w / 2, V.h / 2 + (n % 6) * 14]; } addFrames({ 0: f }, at[0], at[1]); };
-  return { pictureOn, swap, addPicture, addList, shift, drop: (key) => { const m = /^own:(.+):(\d+)$/.exec(key); if (m) drop({ part: m[1], id: m[2] }); }, sky, hideItem: (key, id, v) => change(() => { const i = part(key).pictures[id]; if (v) i.hide = true; else delete i.hide; }), data, part, has, stepOf, change, live, colour, slide, choose, tick, btn, number, addSide, sizeSide, putOf, view, at: (s) => { screen = s; }, prepare, sequence, shift, boxAt, paint, nameOf, pick, moveBy, shiftBox, boardOf, pieceSide, screenSide, wholeSide, changes, dropped, remove,
+  return { pictureOn, swap, addPicture, addList, shiftMany, drop: (key) => { const m = /^own:(.+):(\d+)$/.exec(key); if (m) drop({ part: m[1], id: m[2] }); }, sky, hideItem: (key, id, v) => change(() => { const i = part(key).pictures[id]; if (v) i.hide = true; else delete i.hide; }), data, part, has, stepOf, change, live, colour, slide, choose, tick, btn, number, addSide, sizeSide, putOf, view, at: (s) => { screen = s; }, prepare, sequence, shift, boxAt, paint, nameOf, pick, moveBy, shiftBox, boardOf, pieceSide, screenSide, wholeSide, changes, dropped, remove,
     get sel() { return sel; }, set drag(v) { drag = v; }, get drag() { return drag; },
     changedIn: (s) => ['all', ...(s.step === 'create' ? ['create'] : []), stepOf(s)].some((k) => { const p = data().screens?.[k]; return !!p && Object.keys(p).some((x) => x !== 'boxes' || Object.keys(p.boxes).some((b) => s.own.includes(b))); }),
     boxShift: (name) => merged()?.boxes[name] || [0, 0] };

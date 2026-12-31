@@ -1035,3 +1035,4 @@ a.button { display: inline-block; padding: 5px 12px; border: 1px solid var(--bor
 .look-shelf.over { outline: 2px dashed var(--accent); outline-offset: -3px; }
 .look-layers.whole > div { display: grid; gap: 8px; } .look-layers.whole .layer-list { height: min(56vh, 560px); max-height: none; }
 .look-layers.whole .side-buttons { flex-wrap: nowrap; } .look-layers.whole .side-buttons button { flex: 1 1 auto; padding: 4px 6px; }
+.look-jobs { display: grid; gap: 4px; margin: 8px 0; } .look-jobs h4 { margin: 0; } .look-job { display: flex; align-items: center; gap: 2px; } .look-job > span { flex: 1; min-width: 0; } .look-job button { min-width: 26px; padding: 2px 4px; }

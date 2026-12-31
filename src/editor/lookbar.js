@@ -91,17 +91,18 @@ export function buttonSide(r, t, put) {
 }
 /** (a page of the look's own is only there to turn to where there is one: `pages`, looktabs.js) */
 const paged = (k, pages = []) => { const m = /page-(\d)$/.exec(k); return !m || (pages.length > 0 && (m[1] === '0' || pages.some((p) => p.n === Number(m[1])))); }, pageName = (k, pages) => { const m = /page-(\d)$/.exec(k); return m && (m[1] === '0' ? 'the window as it is' : `your page “${pages.find((p) => p.n === Number(m[1])).name}”`); };
-export const doings = (isBar, pages) => DOES.filter((d) => d !== 'nothing' && !(isBar ? /^(tab-|page-|close)/ : /^$/).test(d) && paged(d, pages)).map((d) => [d, /^page-/.test(d) ? `Turns to ${pageName(d, pages)}` : DOES_NAMES[d] || d]);
+const high = (k) => Number(/tab-(\d+)$/.exec(k)?.[1]) > 6;   // (those only a job's skills are on)
+export const doings = (isBar, pages, now = null) => DOES.filter((d) => d !== 'nothing' && (!high(d) || d === now) && !(isBar ? /^(tab-|page-|close)/ : /^$/).test(d) && paged(d, pages)).map((d) => [d, /^page-/.test(d) ? `Turns to ${pageName(d, pages)}` : DOES_NAMES[d] || (high(d) ? 'The skills of its job' : d)]);
 /** The same rows by what they are about, for a list to choose from. */
 const sorted = (rows, of) => { const out = new Map(); for (const r of rows) { const g = of(r[0]); (out.get(g) || out.set(g, []).get(g)).push(r); } return [...out].flatMap(([g, all]) => (g ? [[g, all]] : all)); };
 const byDoing = (rows) => sorted(rows, (k) => (!k ? '' : /^(tab-|page-|close)/.test(k) ? 'In this window' : /^chat-/.test(k) ? 'The chat' : /^(menu|shortcut|slots|exp|quit|channel|cashshop|mts|report|nothing)$/.test(k) ? 'The game' : 'Opens a window'));
 const byWhen = (rows) => sorted(rows, (k) => (!k ? '' : /(tab|page)-/.test(k) ? 'This window' : /chat-/.test(k) ? 'The chat' : 'The bar'));
-const whens = (isBar, pages) => [['', 'Always'], ...byWhen(WHEN.filter((w) => (isBar ? !/tab-|page-/.test(w) : !/slots|typing|log/.test(w)) && paged(w, pages)).map((w) => [w, /page-/.test(w) ? `${pageName(w, pages)} is ${/^not/.test(w) ? 'not ' : ''}open` : WHEN_NAMES[w]]))];
+const whens = (isBar, pages, now = null) => [['', 'Always'], ...byWhen(WHEN.filter((w) => (!high(w) || w === now) && (isBar ? !/tab-|page-/.test(w) : !/slots|typing|log/.test(w)) && paged(w, pages)).map((w) => [w, /page-/.test(w) ? `${pageName(w, pages)} is ${/^not/.test(w) ? 'not ' : ''}open` : WHEN_NAMES[w] || `Its job’s skills are ${/^not/.test(w) ? 'not ' : ''}open`]))];
 
 /** The tools for what one of yours tells or does. `t`: { item(), put(k, v, plain), change, choose, number, btn, fileButton, picked, urlOf, isBar, keepCanvas, live }. */
 export function smartSide(i, t) {
   // (the picture of a tab that is open: a click on it is for that tab, whether it says so or not)
-  const lit = /^(tab-\d|page-\d|chat-\w+)$/.test(i.when || '') && DOES.includes(i.when) ? i.when : '', does = i.does === 'nothing' ? '' : i.does || lit;
+  const lit = /^(tab-\d+|page-\d|chat-\w+)$/.test(i.when || '') && DOES.includes(i.when) ? i.when : '', does = i.does === 'nothing' ? '' : i.does || lit;
   const text = typeof i.text === 'string', me = i.shows === 'me' || isIcon(i), opt = (all) => [['', 'Nothing'], ...all];
   const state = (k, name) => h('div', { class: 'phone-pic' }, h('span', null, name), i[k] ? h('img', { src: t.urlOf(Object.values(i[k])[0]), alt: '' }) : null, t.btn('Use a picture...', () => t.picked((f) => t.putAll(k, f))), t.fileButton('From a file...', (f) => t.putAll(k, f)), i[k] ? t.btn('×', () => t.putAll(k), { class: 'quiet', title: 'Without it', 'aria-label': `${name}: without it` }) : null);
   return h('section', { class: 'group look-smart' }, h('h3', null, 'What it does'),
@@ -110,10 +111,10 @@ export function smartSide(i, t) {
     text ? [t.choose('Its place is', i.align || '', [['', 'where it begins'], ['center', 'its middle'], ['right', 'its end']], (v) => t.put('align', v || undefined)), digitsSide(i, t)] : null,
     isIcon(i) ? h('div', { class: 'phone-pic' }, h('span', null, 'Shows'), t.btn(nameOfValue(i.shows), async () => { const r = await askValue('The picture of what?', ['icon']); if (r) t.change(() => { Object.assign(t.item(), { shows: `icon:${r.key}`, name: r.name }); }); }))
       : text || me ? null : h('div', { class: 'phone-pic' }, h('span', null, 'Fills up with'), t.btn(i.shows ? nameOfValue(i.shows) : 'Nothing: all of it shows', async () => { const r = await askValue('What does it fill up with?', ['bar']); if (r) t.put('shows', r.key); }), i.shows ? t.btn('×', () => t.put('shows', undefined), { class: 'quiet', title: 'All of it shows again', 'aria-label': 'Without it' }) : null),
-    t.choose('A click opens', does, opt(byDoing(doings(t.isBar, t.pages))), (v) => t.change(() => { for (const x of [t.item(), ...t.twins()]) if (v && v !== lit) x.does = v; else { if (!v && lit) x.does = 'nothing'; else delete x.does; delete x.over; delete x.down; } })),
+    t.choose('A click opens', does, opt(byDoing(doings(t.isBar, t.pages, does))), (v) => t.change(() => { for (const x of [t.item(), ...t.twins()]) if (v && v !== lit) x.does = v; else { if (!v && lit) x.does = 'nothing'; else delete x.does; delete x.over; delete x.down; } })),
     lit && does === lit ? h('p', { class: 'muted' }, 'This is how the tab looks while it is open. While it isn’t, another picture is in its place: the one without “open” in its name, in Layers.') : null,
     i.does && i.does !== 'nothing' && !text ? [state('over', 'Under the mouse'), state('down', 'Pressed')] : null,
-    t.choose('Shown', i.when || '', whens(t.isBar, t.pages), (v) => t.putAll('when', v || undefined)),
+    t.choose('Shown', i.when || '', whens(t.isBar, t.pages, i.when), (v) => t.putAll('when', v || undefined)),
     t.parts ? t.choose('In the', i.part || '', Array.isArray(t.parts) ? t.parts : [['', 'small and the wide window'], ['small', 'small window'], ['full', 'wide window']], (v) => t.put('part', v || undefined)) : null,
     t.isBar && !/^(menu|shortcut)$/.test(i.at) ? t.choose('Keeps to', i.hold || '', [...HOLDS, ...(text ? [] : [['across', 'Both edges: as wide as the screen']]), ['log', 'The top of the chat log'], ['line', 'The line the chat is typed in']], (v) => t.keepAt(v))
       : text || me ? null : t.tick('As wide as the window', i.hold === 'across', (v) => t.put('hold', v ? 'across' : undefined)));

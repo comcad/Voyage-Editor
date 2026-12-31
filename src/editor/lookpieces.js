@@ -7,11 +7,12 @@
 import { h, toast } from './ui.js';
 import { loginUi } from './loginscreens.js';
 import { LOGIN_STEPS } from './uilook.js';
-import { FACES, readPlaces, ruleFor, fontFor, wordsFor, isGround, versionFor, inArea, inSpot, inLayers, GROUPS } from './lookrules.js';
+import { FACES, readPlaces, ruleFor, fontFor, wordsFor, isGround, versionFor, inArea, inSpot, inLayers, GROUPS, jobLine } from './lookrules.js';
 import { spotsOf as spotsIn, KINDS, petPage, petScreen } from './lookspots.js';
 import { layBar, barParts, barSide, buttonSide, HOLD_NAMES } from './lookbar.js';
-import { askTab, pageBoard, pagesOf, plainTab, tabPicture, tabsOf, widthFor } from './looktabs.js';
-import { boxOf, isShown, menuMore, menuGone, menuRows } from './loginart.js';
+import { askTab, pageBoard, pagesOf, plainTab, tabOfItem, tabPicture, tabsOf, widthFor } from './looktabs.js';
+import { classRows, classesNow, drawnFor, jobNameOf, nextSays, putTabs, tabsOfClass } from './lookjobs.js';
+import { boxOf, isShown, tabStep, menuMore, menuGone, menuRows } from './loginart.js';
 
 const near = (a, b, d) => Math.abs(a - b) <= d, NAMES = { text: 'Text', box: 'Box', area: 'Area', spot: 'Slot or tab' };
 const GROUP_NAMES = { player1: 'First character', player2: 'Second character', player3: 'Third character', info: 'Character info, all of it',
@@ -22,22 +23,93 @@ const bodyOf = (o) => /^Character\//.test(o.p || '') || (o.group || '').includes
 
 /** `host` as loginUi's, with keysOf(pic): the pictures of a piece, and nameOf(pic). */
 export function windowUi(host) {
-  const UI = !host.login, base = loginUi({ ...host, ui: UI, shifted, sizesOf: (key) => (/^StatusBar(@|$)/.test(key) ? ['StatusBar', ...versions()] : []), versionOf: (s) => keyOf(s), zoomOf: () => (isBar() ? barAt().k : 1), edgeOf: () => (isBar() ? edgeAt() : undefined), isSo: (k) => barIs(k), menuOn, menuRow, menuGap, openPage: () => pageNow(), canTab: () => can() && !menuKey(screen), addTab, openTab: () => ({ 'quest.1': 2, 'userlist.party': 2, 'userlist.guild': 3, 'userlist.alliance': 4, 'userlist.blacklist': 5, inventory: 2, 'inventory.full': 2, 'equip.pets': 2 })[screen?.id] || 1, partOf: () => (isBar() || !screen ? undefined : spotsOf(screen)[0]?.part), partNames: () => (screen?.cls === 'EquipWin' ? [['', 'both pages'], ['worn', 'page of what is worn'], ['pet', 'page of the pets']] : null) }), pen = document.createElement('canvas').getContext('2d'), keys = new Map();
+  const UI = !host.login, base = loginUi({ ...host, ui: UI, shifted, sizesOf: (key) => (/^StatusBar(@|$)/.test(key) ? ['StatusBar', ...versions()] : []), versionOf: (s) => keyOf(s), zoomOf: () => (isBar() ? barAt().k : 1), edgeOf: () => (isBar() ? edgeAt() : undefined), isSo: (k) => barIs(k), menuOn, menuRow, menuGap, openPage: () => pageNow(), canTab: () => can() && !menuKey(screen), classView: () => classView(), dropTab: (job) => dropTab(job), addTab, openTab: () => (screen?.cls === 'SkillWin' ? classView().books.length : 0) || ({ 'quest.1': 2, 'userlist.party': 2, 'userlist.guild': 3, 'userlist.alliance': 4, 'userlist.blacklist': 5, inventory: 2, 'inventory.full': 2, 'equip.pets': 2 })[screen?.id] || 1, partOf: () => (isBar() || !screen ? undefined : spotsOf(screen)[0]?.part), partNames: () => (screen?.cls === 'EquipWin' ? [['', 'both pages'], ['worn', 'page of what is worn'], ['pet', 'page of the pets']] : null) }), pen = document.createElement('canvas').getContext('2d'), keys = new Map();
   let sel = null, screen = null, drag = null, ready = null, made = '', page = null, everyScreen = [];
   // ---------------------------------------------------------------- tabs of the look's own (looktabs.js)
   const pages = () => (UI && screen && !isBar() && !host.theirs() ? pagesOf(partOf(screen)?.pictures) : []);
   /** The page of yours that is open here, 0: the window as it is. */
   const pageNow = () => (page && screen && page.cls === screen.cls && !host.theirs() && pages().some((p) => p.n === page.n) ? page.n : 0);
   const loaded = (src) => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error('a picture of it didn’t load')); i.src = src; });
+  const tabArt = (kept = new Map()) => {
+    const frame = async (px, w, words, of) => { const k = `${of}:${w}:${words}`; if (!kept.has(k)) kept.set(k, host.keepCanvas(tabPicture(px, w, words))); return structuredClone(await kept.get(k)); };
+    const redrawn = async (frames, w, words) => { const all = {}; for (const [k, f] of Object.entries(frames)) all[k] = { ...(await frame(await loaded(host.urlOf(f)), w, words, f._canvas)), ...(f.delay ? { delay: f.delay } : null) }; return all; };
+    return { frame, redrawn };
+  };
+  // ---------------------------------------------------------------- the Skills window class by class (lookjobs.js)
+  let forClass = null;   // { name, keys }: the class whose window is shown, null: what all of them have
+  const jobsIn = () => base.data()?.places?.SkillWin?.jobs, classRowsNow = () => (forClass ? tabsOfClass(host.theirs() ? null : jobsIn(), forClass.keys[0]) : []);
+  /** What the tabs of the Skills window go by here (loginart.js, placeOfTab): the class's jobs, or the five there are for everyone. */
+  function classView() {
+    if (screen?.cls !== 'SkillWin') return {};
+    const line = forClass ? jobLine(forClass.keys[0]) : [-1, -2, -3, -4, -5], books = forClass ? classRowsNow().map((r) => r.job) : line;
+    return { books, line, tabs: books.length, step: tabStep(Object.values(base.has('SkillWin')?.pictures || {})) };
+  }
+  /** Changes the class's tabs (each class's, for a whole family): fn(rows) gives the new ones. A job no class has a tab for any more has no pictures either. */
+  function setRows(fn) {
+    const p = base.part('SkillWin'), was = Object.values(p.jobs || {}).flatMap((r) => Object.values(r)).map((r) => r.job);
+    let jobs = p.jobs;
+    for (const last of forClass.keys) jobs = putTabs(jobs, last, fn(tabsOfClass(jobs, last), last));
+    if (jobs) p.jobs = jobs; else delete p.jobs;
+    const left = new Set(Object.values(jobs || {}).flatMap((r) => Object.values(r)).map((r) => r.job));
+    for (const [id, i] of Object.entries(p.pictures || {})) if (i.jobs && was.includes(i.jobs[0]) && !left.has(i.jobs[0])) delete p.pictures[id];
+  }
+  const dropTab = (job) => { if (forClass) setRows((rows) => rows.filter((r) => r.job !== job)); }, changeRows = (fn) => { base.change(() => setRows(fn)); host.resized(true); };
+  /** A tab with a job's skills for the class: with tabs of the look's own two more pictures, made like those (the game's own are drawn by the game). */
+  async function addJobTab(job, says) {
+    const pics = base.has('SkillWin').pictures || {}, all = Object.entries(pics).filter(([, i]) => /^tab-/.test(tabOfItem(i) || '')), number = (i) => Number(tabOfItem(i).slice(4)), own = all.filter(([, i]) => !i.jobs), first = own.find(([, i]) => number(i) === 1)?.[1], out = [], n = classRowsNow().length + 1;
+    if (first) {
+      const { redrawn } = tabArt(), w = Object.values(first.frames)[0]._w, gap = Math.max(0, tabStep(Object.values(pics)) - w), end = sizeFor('')[0] - Math.max(4, first.x), fits = Math.floor((end - first.x + gap) / n - gap), wide = Math.max(12, Math.min(w, fits));
+      if (wide < w) for (const [id, was] of all) { const i = structuredClone(was); i.x = first.x + (number(i) - 1) * (wide + gap); for (const s of ['frames', 'over', 'down']) if (i[s]) i[s] = await redrawn(i[s], wide, null); out.push([id, i]); }
+      if (!all.some(([, i]) => i.jobs?.[0] === job)) {
+        const most = Math.max(...own.map(([, i]) => number(i)));
+        for (const [, was] of own.filter(([, i]) => number(i) === most)) {
+          const i = structuredClone(was), open = i.when === `tab-${most}`;
+          for (const s of ['frames', 'over', 'down']) if (i[s]) i[s] = await redrawn(i[s], wide, says);
+          Object.assign(i, { x: first.x + (n - 1) * (wide + gap), name: `${says} tab${open ? ', open' : ''}`, when: open ? `tab-${n}` : `not-tab-${n}`, jobs: [job] });
+          if (open) delete i.does; else i.does = `tab-${n}`;
+          out.push([null, i]);
+        }
+      }
+    }
+    base.change(() => {
+      setRows((rows) => (rows.some((r) => r.job === job) ? rows : [...rows, { job, says }]));
+      if (out.length) { const to = (base.part('SkillWin').pictures ??= {}); for (const [id, i] of out) to[id ?? Math.max(-1, ...Object.keys(to).map(Number)) + 1] = i; }
+    });
+    host.resized(true);
+    toast(`${forClass.name} has a tab with the skills of ${jobNameOf(job)} now.`);
+  }
+  /** The class to see the Skills window of, to choose above the window. */
+  function classBar(s) {
+    if (!UI || s?.id !== 'skill') return null;
+    const el = h('select', { class: 'look-class', 'aria-label': 'Which class’s window', title: 'Every class has a set of jobs of its own on this window' });
+    const draw = () => {
+      const groups = classRows(), key = String(forClass?.keys || '');
+      el.replaceChildren(h('option', { value: '' }, 'Every class'), ...groups.map(([label, rows]) => h('optgroup', { label }, rows.map((r) => h('option', { value: String(r.keys), selected: String(r.keys) === key }, r.name)))));
+      el.onchange = () => { forClass = groups.flatMap(([, r]) => r).find((r) => String(r.keys) === el.value) || null; base.pick(null); sel = null; many = []; tellClass(); host.resized(); };
+    };
+    draw(); classesNow().then(draw, () => {});
+    return el;
+  }
+  const tellClass = () => host.asClass?.(forClass ? forClass.keys[0] : 112);
+  /** The class's tabs, in the panel of the window. */
+  function classSide() {
+    if (!forClass) return h('div', { class: 'look-jobs' }, h('h4', null, 'Tabs by class'), h('p', { class: 'muted' }, 'Choose a class above the window to see its tabs, and to add one with the skills of another job.'));
+    const rows = classRowsNow(), line = jobLine(forClass.keys[0]), move = (i, by) => changeRows((r) => { const [x] = r.splice(i, 1); r.splice(i + by, 0, x); return r; });
+    return h('div', { class: 'look-jobs' }, h('h4', null, `Tabs for ${forClass.name}`), rows.map((r, i) => h('div', { class: 'look-job' }, h('span', null, forClass.keys.length > 1 && line.includes(r.job) ? ['Beginner', '1st job', '2nd job', '3rd job', '4th job'][line.indexOf(r.job)] || jobNameOf(r.job) : jobNameOf(r.job), r.says ? h('small', null, ` “${r.says}”`) : null),
+      base.btn('↑', () => move(i, -1), { class: 'quiet', disabled: i === 0, title: 'Further to the front' }), base.btn('↓', () => move(i, 1), { class: 'quiet', disabled: i === rows.length - 1, title: 'Further to the back' }), base.btn('×', () => changeRows((all) => all.filter((x, k) => (line.includes(r.job) ? k !== i : x.job !== r.job))), { class: 'quiet', disabled: rows.length === 1, title: 'Without this tab', 'aria-label': `Without ${jobNameOf(r.job)}` }))),
+      h('div', { class: 'side-buttons' }, base.btn('Add a tab...', () => addTab(), { class: 'primary' }), jobsIn() && forClass.keys.some((k) => jobsIn()[k]) ? base.btn('Back to the game’s', () => changeRows((_, last) => jobLine(last).map((job) => ({ job })))) : null),
+      h('p', { class: 'muted' }, 'A job shows once the player has it. One you added shows once they have the job before it.'));
+  }
   async function addTab() {
     const keys = isBar() ? ['StatusBar', ...versions()] : [keyOf()], first = keyOf(), have = tabsOf(base.has(first).pictures), used = [...have.values()].flat().map((t) => t.of), n = [1, 2, 3, 4].find((v) => !pages().some((p) => p.n === v));
     const count = { InventoryWin: 5, QuestWin: 3, UserListWin: 5, SkillWin: 5, EquipWin: 2 }[screen.cls] || 0, turns = isBar() ? [['chat-whisper', 'Only whispers'], ['chat-alliance', 'Only alliance'], ['chat-talk', 'Only what is said on the map'], ['chat-notice', 'Only notices'], ['chat-all', 'Everything'], ['chat-party', 'Only party'], ['chat-buddy', 'Only buddies'], ['chat-guild', 'Only guild']]
       : [...(n ? [[`page-${n}`, 'A new page of your own: you put on it what you like']] : []), ...pages().map((p) => [`page-${p.n}`, `Your page “${p.name}”`]), ...Array.from({ length: count }, (_, i) => [`tab-${i + 1}`, `This window’s tab ${i + 1}`])];
-    const t = await askTab(turns.sort((a, b) => used.includes(a[0]) - used.includes(b[0])));
+    turns.sort((a, b) => used.includes(a[0]) - used.includes(b[0]));
+    const cls = screen.cls !== 'SkillWin' ? undefined : forClass ? { name: forClass.name, have: classRowsNow().map((r) => r.job), says: nextSays(classRowsNow()) } : null, t = await askTab(turns, cls);
     if (!t) return;
+    if (t.job !== null) { try { await addJobTab(t.job, t.says || cls.says); } catch (e) { toast(`The tab could not be made: ${e.message}`, true); } return; }
     const says = t.says || { chat: turns.find(([v]) => v === t.to)[1].replace(/^Only /, ''), tab: `Tab ${t.to.slice(4)}`, page: `Page ${t.to.slice(5)}` }[t.to.split('-')[0]], fresh = !isBar() && t.to === `page-${n}`, kept = new Map(), out = [];
-    const frame = async (px, w, words, of) => { const k = `${of}:${w}:${words}`; if (!kept.has(k)) kept.set(k, host.keepCanvas(tabPicture(px, w, words))); return structuredClone(await kept.get(k)); };
-    const redrawn = async (frames, w, words) => { const all = {}; for (const [k, f] of Object.entries(frames)) all[k] = { ...(await frame(await loaded(host.urlOf(f)), w, words, f._canvas)), ...(f.delay ? { delay: f.delay } : null) }; return all; };
+    const { frame, redrawn } = tabArt(kept);
     try {
       for (const key of keys) {
         const pics = base.has(key).pictures || {}, rows = tabsOf(pics);
@@ -195,7 +267,7 @@ export function windowUi(host) {
     const names = new Set();
     return out.filter((m) => { const n = nameIn(m); if (no.has(n) || names.has(n)) return false; names.add(n); return true; });
   }
-  const moveMany = (dx, dy) => base.change(() => { for (const m of many) if (m.t) say(m.t, by(dx, dy)); base.shift(many.map((m) => m.key).filter(Boolean), dx, dy); });
+  const moveMany = (dx, dy) => base.change(() => { for (const m of many) if (m.t) say(m.t, by(dx, dy)); base.shiftMany(many.map((m) => m.key).filter(Boolean), dx, dy); });
   function dropMany() { const all = many; many = []; base.change(() => { for (const m of all) if (m.key) base.drop(m.key); else if (m.t.kind !== 'spot' && m.t.kind !== 'bar') writeAll(m.t, (r) => { r.hide = true; }); }); }
   /** The menu that is open with all that is in it. */
   const wholeMenu = () => { const k = menuKey(screen), out = []; if (k) for (const o of sequence(screen)) { const m = (o.k === 'own' ? o.item.at === k : IN_MENU.test(o.p || '')) && thingOf(o); if (m && !out.some((x) => nameIn(x) === nameIn(m))) out.push(m); } return out; };
@@ -257,6 +329,13 @@ export function windowUi(host) {
           h('div', { class: 'side-buttons' }, base.btn('Back as they were', () => base.change(() => { for (const s of list) { const id = idOf(spotRule(s)); if (id !== null) delete base.part(keyOf()).pieces[id]; } }), { disabled: !moved })));
       }));
   }
+  const classDrawn = { key: '', ops: null };
+  /** The Skills window as the class has it; the same drawings as long as nothing about it changes. */
+  function classOps(s) {
+    const rows = classRowsNow(), own = !host.theirs() && ownTabs(), key = JSON.stringify([rows, forClass.keys[0], own]);
+    if (classDrawn.key !== key) Object.assign(classDrawn, { key, ops: drawnFor(s.whole, rows, jobLine(forClass.keys[0]), (p) => host.sizeOf?.(p), own, () => { classDrawn.key = ''; host.redraw(); }) });
+    return classDrawn.ops;
+  }
   function sequence(s) {
     screen = s;
     const own = partOf(s), part = UI ? own : own?.pieces || own?.layers ? { pieces: own.pieces, layers: own.layers } : null, now = JSON.stringify([s.id, keyOf(s), part || null]);
@@ -266,6 +345,7 @@ export function windowUi(host) {
     if (s.pets) { const page = paged(); s.ops = page ? s.pets.page : s.pets.panel; s.w = page ? 175 : 352; }
     // (with tabs of the look's own, the game's button for the pets is gone)
     if (s.cls === 'EquipWin') { s.whole ??= s.ops; const all = s.pets ? s.ops : s.whole; s.ops = paged() && ownTabs() ? (s.bare ??= new Map()).get(all) || s.bare.set(all, all.filter((o) => !/BtPetEquip/.test(o.p || ''))).get(all) : all; }
+    if (s.cls === 'SkillWin' && s.id === 'skill') { s.whole ??= s.ops; s.ops = forClass ? classOps(s) : s.whole; }
     const all = host.theirs() ? base.sequence(s) : sorted(base.sequence(s)), open = UI ? pageNow() : 0;
     // (on a page of yours the window is only what it is on, and what is on another page isn't here)
     return !UI || host.theirs() ? all : all.filter((o) => (o.key ? !/^page-[1-9]$/.test(o.item?.when || '') || o.item.when === `page-${open}` : !open || (o.k === 'i' && (isGround(s, o.w, o.h) || /^UI\/Basic\.img\/BtClose\//.test(o.p)))));
@@ -466,6 +546,7 @@ export function windowUi(host) {
     return h('section', { class: 'group' }, h('h3', null, isBar() ? 'The bar' : 'This window'),
       tip ? null : base.slide('Size', Math.round(w.size || 100), 50, 300, '%', (v) => { set('size', 100)(v); host.resized(true); }), base.slide('Solid', Math.round((w.see ?? 1) * 100), 0, 100, '%', (v) => set('see', 1)(v / 100)),
       screen.cls === 'EquipWin' ? base.tick('The pets on a page of the window, not beside it', petPage(base.data()), petsOn) : null,
+      screen.cls === 'SkillWin' ? classSide() : null,
       base.choose('Font', w.face || '', [['', 'The game’s'], ...FACES.map((f) => [f, f])], (v) => base.change(() => set('face', '')(v))),
       tip ? h('p', { class: 'muted' }, 'A tooltip is as large as what is in it, so its pieces can’t be moved one by one.') : [
         changedHere()]);
@@ -515,7 +596,7 @@ export function windowUi(host) {
     }
     return [x, y, r - x, b - y].map(Math.round);
   }
-  return { ...base, prepare: (all) => { everyScreen = all; base.prepare(all); }, pageBar, asleep, chatLine: () => { const B = host.theirs() ? null : ready?.bar; return B?.chat ? barParts(B, edgeAt()).line : [0, 536, 566, 22]; }, onLine: (key) => partOf(screen)?.pictures?.[key.split(':').pop()]?.hold === 'line', sequence, ruleOf, rectOf, fontOf, wordsFor, seeAll, targetOf, selRects, tools, deleter, gone, doesSide, pieceSide, windowSide, spotSide, spotUnder, nameOf2: nameOf, spotsNow: () => (host.theirs() ? [] : spots().map((s) => ({ target: spotRule(s), name: s.name, kind: s.kind, box: seen(spotAt(s), putOf({ on: 'stage' })) }))), spotBox: (n) => spotAt(spots().find((s) => s.name === n)), spotNamed: (n) => { const s = spots().find((v) => v.name.toLowerCase() === String(n).toLowerCase()); return s ? spotRule(s) : null; }, placeSpot: (t, x, y) => base.change(() => write(t, (r) => { r.move = [Math.round(x - t.at[0]), Math.round(y - t.at[1])]; })), layersSide, groupOp, can, move, whole, pickThing,
+  return { ...base, prepare: (all) => { everyScreen = all; base.prepare(all); }, pageBar, classBar, tellClass, asleep, chatLine: () => { const B = host.theirs() ? null : ready?.bar; return B?.chat ? barParts(B, edgeAt()).line : [0, 536, 566, 22]; }, onLine: (key) => partOf(screen)?.pictures?.[key.split(':').pop()]?.hold === 'line', sequence, ruleOf, rectOf, fontOf, wordsFor, seeAll, targetOf, selRects, tools, deleter, gone, doesSide, pieceSide, windowSide, spotSide, spotUnder, nameOf2: nameOf, spotsNow: () => (host.theirs() ? [] : spots().map((s) => ({ target: spotRule(s), name: s.name, kind: s.kind, box: seen(spotAt(s), putOf({ on: 'stage' })) }))), spotBox: (n) => spotAt(spots().find((s) => s.name === n)), spotNamed: (n) => { const s = spots().find((v) => v.name.toLowerCase() === String(n).toLowerCase()); return s ? spotRule(s) : null; }, placeSpot: (t, x, y) => base.change(() => write(t, (r) => { r.move = [Math.round(x - t.at[0]), Math.round(y - t.at[1])]; })), layersSide, groupOp, can, move, whole, pickThing,
     at: (s) => { screen = s; base.at(s); }, pick: (e) => { sel = null; many = []; base.pick(e); }, get many() { return many; }, within, manySide, moveMany, dropMany,
     selectAll: (list, add, again = false) => { base.pick(null); sel = null; if (!add) many = []; addMany(list, again); }, thingOf, isFrame: (o) => !o.key && !!menuKey(screen) && o === menuBack(screen), goesWith: (m, o) => (m.key ? o.key === m.key : !o.key && goes(m.t, o)), groupOp, spotRect: (t) => { const s = spots().find((x) => same(spotRule(x), t)); return s ? seen(spotAt(s), putOf({ on: 'stage' })) : null; }, isPicked: (o) => same(sel, targetOf(o)),
     shift, putOf, sizeSide, keyOf, isBar, versionsOf: (cls) => Object.keys(base.data().places || {}).filter((k) => k === cls || k.startsWith(`${cls}@`)),

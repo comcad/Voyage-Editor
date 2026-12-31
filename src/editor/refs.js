@@ -202,6 +202,17 @@ export function refs(kind, rec) {
     if (p.like) add('pet', p.like, (n) => { p.like = n; }, 'Don’t have it wear that pet’s clothes', () => { p.like = 0; });
     for (let i = 1; i < 10; i++) { const at = `evol${i}`; if (info[at] !== undefined) val(info, at, 'pet', 'Don’t have it turn into that', () => { delete info[at]; delete info[`evolProb${i}`]; }); }
   }
+  // (a look: the classes whose Skills window has tabs of its own, and the jobs those are for)
+  const skills = kind === 'ui' ? tree['UI/CustomUI.img']?.places?.SkillWin : null;
+  if (isObj(skills?.jobs)) {
+    const off = 'Take its tab out of the Skills window', to = (v, n) => n + (v - classOf(v));
+    for (const last of Object.keys(skills.jobs)) {
+      const rows = skills.jobs[last];
+      for (const [k, r] of entries(rows)) madeJob(r, 'job', off, () => { delete rows[k]; holes.add(rows); });
+      if (isMadeJob(Number(last))) add('job', classOf(Number(last)), (n) => { delete skills.jobs[last]; skills.jobs[to(Number(last), n)] = rows; }, off, () => { delete skills.jobs[last]; });
+    }
+    for (const [k, i] of entries(skills.pictures)) if (Array.isArray(i?.jobs) && isMadeJob(i.jobs[0])) { const v = i.jobs[0]; add('job', classOf(v), (n) => { i.jobs = [to(v, n)]; }, off, () => { delete skills.pictures[k]; }); }
+  }
   if (kind === 'equip') {
     const off = 'Take it off the equip';
     // (the classes of yours that can wear it: wearrule.js)

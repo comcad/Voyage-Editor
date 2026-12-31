@@ -209,9 +209,19 @@ export function refs(kind, rec) {
     for (const last of Object.keys(skills.jobs)) {
       const rows = skills.jobs[last];
       for (const [k, r] of entries(rows)) madeJob(r, 'job', off, () => { delete rows[k]; holes.add(rows); });
-      if (isMadeJob(Number(last))) add('job', classOf(Number(last)), (n) => { delete skills.jobs[last]; skills.jobs[to(Number(last), n)] = rows; }, off, () => { delete skills.jobs[last]; });
+      if (isMadeJob(Number(last))) add('job', classOf(Number(last)), (n) => { if (skills.jobs[last] === rows) delete skills.jobs[last]; skills.jobs[to(Number(last), n)] = rows; }, off, () => { delete skills.jobs[last]; });
     }
     for (const [k, i] of entries(skills.pictures)) if (Array.isArray(i?.jobs) && isMadeJob(i.jobs[0])) { const v = i.jobs[0]; add('job', classOf(v), (n) => { i.jobs = [to(v, n)]; }, off, () => { delete skills.pictures[k]; }); }
+  }
+  // (what its texts, bars and pictures show of the game: {item.4000000.count}, icon:skill.41008001; the look works without, showing nothing there)
+  if (kind === 'ui') for (const [, place] of entries(tree['UI/CustomUI.img']?.places)) for (const [, i] of entries(place?.pictures)) for (const key of ['text', 'shows']) {
+    if (typeof i?.[key] !== 'string') continue;
+    const parts = i[key].split(key === 'text' ? /(?<=\{(?:item|skill|quest)\.)(\d+)/ : /(?<=^(?:icon:)?(?:item|skill|quest)\.)(\d+)/), first = out.length;
+    for (let n = 1; n < parts.length; n += 2) {
+      const what = /(\w+)\.$/.exec(parts[n - 1])[1], o = { get id() { return parts[n]; }, set id(v) { parts[n] = String(v); i[key] = parts.join(''); } };
+      if (what === 'skill') madeSkill(o, 'id', null, null); else val(o, 'id', what, null, null);
+    }
+    for (const r of out.slice(first)) r.soft = true;
   }
   if (kind === 'equip') {
     const off = 'Take it off the equip';

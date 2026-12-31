@@ -28,7 +28,7 @@ export async function makeZip(files) {
   const enc = new TextEncoder(), parts = [], central = [], { time, date } = dosTime(new Date());
   let offset = 0;
   for (const [name, data] of files) {
-    const nameBytes = enc.encode(name), crc = crc32(data), packed = await deflate(data);
+    const nameBytes = enc.encode(name), crc = crc32(data), packed = /\.(png|mp3)$/.test(name) ? null : await deflate(data);   // (pictures and music are packed as they are: once more is a wait for each, behind everything the page draws)
     const method = packed && packed.length < data.length ? 8 : 0, body = method ? packed : data;
     const local = new DataView(new ArrayBuffer(30));
     local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(6, 0x0800, true); local.setUint16(8, method, true);

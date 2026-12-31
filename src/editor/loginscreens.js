@@ -199,14 +199,31 @@ export function loginUi(host) {
   const first = (frames) => frames[0];
   function add(i, key = keyOf()) {
     let id = 0;
+    const menu = settle(i);
+    change(() => { id = store(i, key, menu); });
+    sel = { key: `own:${key}:${id}`, part: key, id: String(id) };
+    host.side();
+  }
+  /** Several at once, each where it says it is: the keys they have now. */
+  function addAll(list, key = keyOf()) { const out = []; change(() => { for (const i of list) out.push(`own:${key}:${store(i, key, settle(i))}`); }); return out; }
+  /** One that is new, on the page or in the menu that is open: the menu's name, if it is in one. */
+  function settle(i) {
     if (view().page && !i.when) { i.when = `page-${view().page}`; if (i.at !== 'sky') i.at = 'front'; }   // (put on the page that is open)
     const on = i.at === 'sky' ? null : view().on, menu = on && Object.keys(on)[0];
     if (menu && i.at === menu) Object.assign(i, host.menuRow());   // (another one like it)
     else if (menu) { i.at = menu; i.x -= on[menu][0]; i.y -= on[menu][1]; }
+    return menu;
+  }
+  function store(i, key, menu) {
+    let id = 0;
     // (in a menu of the bar it is there in every size of the bar)
-    change(() => { for (const k of menu ? new Set([key, ...host.sizesOf(key)]) : [key]) { const p = (part(k).pictures ??= {}), n = Math.max(-1, ...Object.keys(p).map(Number)) + 1; p[n] = k === key ? i : structuredClone(i); if (k === key) id = n; } });
-    sel = { key: `own:${key}:${id}`, part: key, id: String(id) };
-    host.side();
+    for (const k of menu ? new Set([key, ...host.sizesOf(key)]) : [key]) { const p = (part(k).pictures ??= {}), n = Math.max(-1, ...Object.keys(p).map(Number)) + 1; p[n] = k === key ? i : structuredClone(i); if (k === key) id = n; }
+    return id;
+  }
+  /** One of yours to copy, with where it is; a tab with both its pictures. */
+  function toCopy(key) {
+    const m = /^own:(.+):(\d+)$/.exec(key), all = m && has(m[1]).pictures;
+    return !all?.[m[2]] ? [] : [m[2], ...matesOf(all, m[2])].map((id) => [all[id], boxOf(probe, all[id], now(), view())]).filter(([, b]) => b).map(([i, b]) => ({ key: `own:${m[1]}:${Object.keys(all).find((n) => all[n] === i)}`, item: structuredClone(i), x: b.x, y: b.y, w: b.w, h: b.h, mine: true }));
   }
   /** Puts pictures behind a screen. One that moves is a picture of its own at the very back, as large as the screen. */
   function setBack(frames, key = keyOf()) {
@@ -420,7 +437,7 @@ export function loginUi(host) {
   /** For the Pictures tab: one of yours put on, one put in place of another of yours, and what a picture of yours is called. */
   const itemAt = (key) => { const m = /^own:(.+):(\d+)$/.exec(key || ''); return m ? data()[SCREENS]?.[m[1]]?.pictures?.[m[2]] : null; }, pictureOn = (key) => { const i = itemAt(key); return i?.frames ? nameOfItem(i) : null; };
   const swap = (key, f) => change(() => { itemAt(key).frames = { 0: f }; }), addPicture = (f, x = null, y = null) => { let at = [x, y]; if (x === null && UI) { const V = view(), n = Object.values(has().pictures || {}).filter((i) => Math.abs(i.y - Math.round(V.h / 2 - f._h / 2)) < 90).length; at = [V.w / 2, V.h / 2 + (n % 6) * 14]; } addFrames({ 0: f }, at[0], at[1]); };
-  return { pictureOn, swap, addPicture, addList, shiftMany, drop: (key) => { const m = /^own:(.+):(\d+)$/.exec(key); if (m) drop({ part: m[1], id: m[2] }); }, sky, hideItem: (key, id, v) => change(() => { const i = part(key).pictures[id]; if (v) i.hide = true; else delete i.hide; }), data, part, has, stepOf, change, live, colour, slide, choose, tick, btn, number, addSide, sizeSide, putOf, view, at: (s) => { screen = s; }, prepare, sequence, shift, boxAt, paint, nameOf, pick, moveBy, shiftBox, boardOf, pieceSide, screenSide, wholeSide, changes, dropped, remove,
+  return { pictureOn, swap, addPicture, addAll, toCopy, addList, shiftMany, drop: (key) => { const m = /^own:(.+):(\d+)$/.exec(key); if (m) drop({ part: m[1], id: m[2] }); }, sky, hideItem: (key, id, v) => change(() => { const i = part(key).pictures[id]; if (v) i.hide = true; else delete i.hide; }), data, part, has, stepOf, change, live, colour, slide, choose, tick, btn, number, addSide, sizeSide, putOf, view, at: (s) => { screen = s; }, prepare, sequence, shift, boxAt, paint, nameOf, pick, moveBy, shiftBox, boardOf, pieceSide, screenSide, wholeSide, changes, dropped, remove,
     get sel() { return sel; }, set drag(v) { drag = v; }, get drag() { return drag; },
     changedIn: (s) => ['all', ...(s.step === 'create' ? ['create'] : []), stepOf(s)].some((k) => { const p = data().screens?.[k]; return !!p && Object.keys(p).some((x) => x !== 'boxes' || Object.keys(p.boxes).some((b) => s.own.includes(b))); }),
     boxShift: (name) => merged()?.boxes[name] || [0, 0] };

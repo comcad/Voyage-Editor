@@ -1012,7 +1012,7 @@ a.button { display: inline-block; padding: 5px 12px; border: 1px solid var(--bor
 /* (a game that runs in one of these is out of sight, but still drawn: playkept.js) */
 .look-play[hidden]:has(.play-frame) { display: grid !important; } [hidden]:has(.play-frame):not(.look-play) { display: block !important; }
 [hidden]:has(.play-frame) { position: fixed; inset: 0; z-index: -1; visibility: hidden; pointer-events: none; overflow: hidden; }
-.look-add { font-weight: 600; } .add-list { max-height: 62vh; } .add-list button { display: grid; gap: 1px; } .add-list .muted { font-size: 12px; }
+.look-add { font-weight: 600; } .look-clip { display: flex; gap: 6px; } .add-list { max-height: 62vh; } .add-list button { display: grid; gap: 1px; } .add-list .muted { font-size: 12px; }
 
 /* Effects: the ready-made ones, and the parts one can have. */
 .fx-cards, .fx-parts { display: flex; flex-wrap: wrap; gap: 5px; }

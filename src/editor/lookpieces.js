@@ -276,11 +276,12 @@ export function windowUi(host) {
   function manySide(box) {
     const again = () => host.picked(), btn = base.btn;
     return h('section', { class: 'group look-piece' }, h('h3', null, many.length ? `${many.length} selected` : 'Select several'),
-      h('p', { class: 'muted' }, many.length ? 'Drag them to where they should be, or use the arrow keys (with Shift, 10 at a time): all of them go together. Shift and a click adds one or takes it off. A click beside them lets go.' : 'Drag a box around things to select them. Then drag them: all of them go together.'),
+      h('p', { class: 'muted' }, host.theirs() ? 'This is the game’s look. Copy takes what is selected along: Paste puts it on your own look, on this window or another.' : many.length ? 'Drag them to where they should be, or use the arrow keys (with Shift, 10 at a time): all of them go together. Shift and a click adds one or takes it off. A click beside them lets go.' : 'Drag a box around things to select them. Then drag them: all of them go together.'),
       !many.length ? (menuKey(screen) ? h('div', { class: 'side-buttons' }, btn('Select the whole menu', () => { many = wholeMenu(); host.toMove(); again(); })) : null) : [
-        box ? h('div', { class: 'look-move' }, base.number('Right', Math.round(box.x), (v) => { moveMany(v - Math.round(box.x), 0); host.fitted(); }), base.number('down', Math.round(box.y), (v) => { moveMany(0, v - Math.round(box.y)); host.fitted(); }), h('span', { class: 'muted' }, 'pixels')) : null,
+        h('div', { class: 'side-buttons' }, btn('Copy', () => host.copy(), { class: host.theirs() ? 'primary' : null, title: 'Ctrl and C does this too' })),
+        box && !host.theirs() ? h('div', { class: 'look-move' }, base.number('Right', Math.round(box.x), (v) => { moveMany(v - Math.round(box.x), 0); host.fitted(); }), base.number('down', Math.round(box.y), (v) => { moveMany(0, v - Math.round(box.y)); host.fitted(); }), h('span', { class: 'muted' }, 'pixels')) : null,
         h('div', { class: 'login-items' }, many.map((m) => btn(`${nameMany(m)}  ×`, () => { addMany([m], true); again(); }, { class: 'chip', title: 'Take it off the selection' }))),
-        h('div', { class: 'side-buttons' }, btn('Select nothing', () => { many = []; again(); }, { title: 'The Escape key does this too' }), btn('Delete all of them', () => { dropMany(); again(); }, { class: 'danger', title: 'The Delete key does this too' }))]);
+        h('div', { class: 'side-buttons' }, btn('Select nothing', () => { many = []; again(); }, { title: 'The Escape key does this too' }), host.theirs() ? null : btn('Delete all of them', () => { dropMany(); again(); }, { class: 'danger', title: 'The Delete key does this too' }))]);
   }
   /** What a drawing is, as a rule has it. */
   let before = null;   // (while a board is being moved: where its things were)

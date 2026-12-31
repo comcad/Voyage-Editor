@@ -7,9 +7,10 @@
 import { h, toast } from './ui.js';
 import { loginUi } from './loginscreens.js';
 import { LOGIN_STEPS } from './uilook.js';
-import { FACES, readPlaces, ruleFor, fontFor, wordsFor, isGround, versionFor, inArea, inLayers, GROUPS } from './lookrules.js';
+import { FACES, readPlaces, ruleFor, fontFor, wordsFor, isGround, versionFor, inArea, inSpot, inLayers, GROUPS } from './lookrules.js';
+import { spotsOf, KINDS } from './lookspots.js';
 
-const near = (a, b, d) => Math.abs(a - b) <= d, NAMES = { text: 'Text', box: 'Box', area: 'Area' };
+const near = (a, b, d) => Math.abs(a - b) <= d, NAMES = { text: 'Text', box: 'Box', area: 'Area', spot: 'Slot or tab' };
 const GROUP_NAMES = { player1: 'First character', player2: 'Second character', player3: 'Third character', info: 'Character info, all of it' };
 const bodyOf = (o) => /^Character\//.test(o.p || '');
 
@@ -26,7 +27,13 @@ export function windowUi(host) {
   function barAt() { const k = host.theirs() ? 1 : ready?.k || 1, w = bar[0] / k, side = w >= 955; return { k, side, x: Math.floor(side ? Math.min((w - 800) >> 1, w - 955) : (w - 800) >> 1), y: Math.ceil(bar[1] / k) - 600 }; }
   const isQuick = (o) => o.x >= 647 && o.y >= 449 && (o.k === 't' ? o.y : o.y + o.h) <= 529 && isBar();
   /** How far a drawing is from where it was recorded: with the board it is on, or beside the bar on a wide screen. */
-  const shift = (o) => (isBar() ? (isQuick(o) && barAt().side ? [155, 71] : [0, 0]) : base.shift(o));
+  const shift = (o) => (isBar() ? (isQuick(o) && barAt().side ? [155, 71] : [0, 0]) : UI ? grown(o) : base.shift(o));
+  /** The buttons that keep to a window's right edge, when a look's background is of another size: as the client places them. */
+  function grown(o) {
+    if (o.k !== 'i' || host.theirs() || !screen || !(/^UI\/Basic\.img\/BtClose\//.test(o.p) || (screen.cls === 'EquipWin' && /\/BtPetEquip/.test(o.p)) || (screen.cls === 'InventoryWin' && /\/Bt(Full|Small|Gather|Sort)\//.test(o.p)))) return [0, 0];
+    const bg = screen.ops.find((v) => v.k === 'i' && isGround(screen, v.w, v.h)), [dw, dh] = (bg && host.grownBy(bg.p)) || [0, 0];
+    return [dw, screen.cls === 'EquipWin' && /\/BtPetEquip/.test(o.p) ? dh : 0];
+  }
   const putOf = (o) => { if (!isBar()) return base.putOf(o); const { k, x, y } = barAt(); return { x: x * k, y: y * k, kx: k, ky: k }; };
   const keyOf = (s = screen) => (UI ? (isBar(s) ? versionFor(versions(), 'StatusBar', ...bar) : s.cls) : base.stepOf(s)), partOf = (s) => (UI ? base.data().places : base.data().screens)?.[keyOf(s)];
   const pieces = () => (screen && partOf(screen)?.pieces) || {};
@@ -39,28 +46,69 @@ export function windowUi(host) {
     before = null;
   }
   /** Which rule is for a thing ({ pic } or { kind, at }), or null. */
-  const idOf = (t) => Object.keys(pieces()).find((k) => { const r = pieces()[k]; return t.group || r.group ? t.group === r.group : t.pic ? r.pic === t.pic : r.kind === t.kind && near(r.at[0], t.at[0], t.kind === 'text' ? 6 : 1) && near(r.at[1], t.at[1], t.kind === 'text' ? 2 : 1) && (t.kind === 'text' || (near(r.at[2], t.at[2], 1) && near(r.at[3], t.at[3], 1))); }) ?? null;
+  const idOf = (t) => Object.keys(pieces()).find((k) => { const r = pieces()[k]; return t.group || r.group ? t.group === r.group : t.pic ? r.pic === t.pic : r.kind === t.kind && r.part === t.part && near(r.at[0], t.at[0], t.kind === 'text' ? 6 : 1) && near(r.at[1], t.at[1], t.kind === 'text' ? 2 : 1) && (t.kind === 'text' || (near(r.at[2], t.at[2], 1) && near(r.at[3], t.at[3], 1))); }) ?? null;
   const get = (t) => { const id = idOf(t); return id === null ? {} : pieces()[id]; };
   /** Writes to a thing's rule, made when there is none yet and gone when it says nothing. */
   function write(t, fn) {
     const all = (base.part(keyOf()).pieces ??= {});
     let id = idOf(t);
-    if (id === null) { id = String(Math.max(-1, ...Object.keys(all).map(Number)) + 1); all[id] = t.group ? { group: t.group } : t.pic ? { pic: t.pic } : { kind: t.kind, at: t.at.map(Math.round) }; }
+    if (id === null) { id = String(Math.max(-1, ...Object.keys(all).map(Number)) + 1); all[id] = t.group ? { group: t.group } : t.pic ? { pic: t.pic } : { kind: t.kind, at: t.at.map(Math.round), ...(t.part ? { part: t.part } : null) }; }
     const r = all[id];
     fn(r);
     if (r.move && !r.move[0] && !r.move[1]) delete r.move;
-    if (!Object.keys(r).some((k) => !['pic', 'kind', 'at', 'group'].includes(k))) delete all[id];
+    if (!Object.keys(r).some((k) => !['pic', 'kind', 'at', 'group', 'part'].includes(k))) delete all[id];
   }
   const put = (t, k, v) => base.change(() => write(t, (r) => { if (v === undefined) delete r[k]; else r[k] = v; }));
   const move = (t, dx, dy) => base.change(() => write(t, (r) => { r.move = [Math.round((r.move?.[0] || 0) + dx), Math.round((r.move?.[1] || 0) + dy)]; }));
   /** What a drawing is, as a rule has it. */
   let before = null;   // (while a board is being moved: where its things were)
   const targetOf = (o0) => { if (o0.k === 'group') return { group: o0.group }; const o = o0.k === 'i' ? o0 : before ? before(o0) : at(o0); return o.k === 'i' ? { pic: host.pieceOf(o.p) } : o.k === 't' ? { kind: 'text', at: [o.x, o.y] } : { kind: 'box', at: [o.x, o.y, o.w, o.h] }; };
-  const same = (a, b) => !!a && !!b && (a.group || b.group ? a.group === b.group : a.pic || b.pic ? a.pic === b.pic : a.kind === b.kind && a.at.every((v, i) => near(v, b.at[i], 1)));
+  const same = (a, b) => !!a && !!b && (a.group || b.group ? a.group === b.group : a.pic || b.pic ? a.pic === b.pic : a.kind === b.kind && a.part === b.part && a.at.every((v, i) => near(v, b.at[i], 1)));
+  // ---------------------------------------------------------------- slots, rows and tabs (lookspots.js)
+  const spots = () => (UI && can() ? spotsOf(screen) : []), spotRule = (s) => ({ kind: 'spot', at: s.at, ...(s.part ? { part: s.part } : null) });
+  const spotName = (t) => spots().find((s) => same(spotRule(s), t))?.name;
+  /** Where a slot or tab is now, from the window's corner. */
+  const spotAt = (s) => { const t = spotRule(s), m = (!host.theirs() && get(t).move) || [0, 0], d = drag && same(drag.target, t) ? drag : { dx: 0, dy: 0 }; return { x: s.at[0] + m[0] + d.dx, y: s.at[1] + m[1] + d.dy, w: s.at[2], h: s.at[3] }; };
+  /** The slot or tab at a point of the canvas, the one moved there before the ones that were there. */
+  function spotUnder(x, y) { const all = spots().filter((s) => { const b = seen(spotAt(s), putOf({ on: 'stage' })); return x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h; }), s = all.find((v) => idOf(spotRule(v)) !== null) || all[0]; return s ? spotRule(s) : null; }
+  /** Puts some of them at places: [[spot, x, y]]. */
+  const placeAll = (list) => base.change(() => { for (const [s, x, y] of list) write(spotRule(s), (r) => { r.move = [Math.round(x - s.at[0]), Math.round(y - s.at[1])]; }); });
+  const most = (l) => { const n = new Map(); for (const v of l) n.set(v, (n.get(v) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0; };
+  /** The grid most of them are in, whatever single ones were dragged away: { x, y, dx, dy, cols }. */
+  function gridOf(now, at = [0, 0, 32, 32]) {
+    let best = null;
+    for (let cols = now.length; cols >= 1; cols--) {
+      const dx = cols > 1 ? most(now.slice(1).map((b, i) => ((i + 1) % cols ? b.x - now[i].x : null)).filter((n) => n !== null)) : 0, dy = cols < now.length ? most(now.slice(cols).map((b, i) => b.y - now[i].y)) : 0;
+      const x = most(now.map((b, i) => b.x - (i % cols) * dx)), y = most(now.map((b, i) => b.y - Math.floor(i / cols) * dy)), n = now.filter((b, i) => Math.abs(b.x - x - (i % cols) * dx) < 2 && Math.abs(b.y - y - Math.floor(i / cols) * dy) < 2).length;
+      if (!best || n > best.n) best = { n, x, y, dx: cols > 1 ? dx : at[2] + 4, dy: cols < now.length ? dy : at[3] + 2, cols };
+    }
+    return best;
+  }
+  /** All the slots, the rows of one list or the tabs of a window laid out at once: where the first is, how far on the next, how many to a line. */
+  function spotSide() {
+    const all = spots();
+    if (!all.length) return null;
+    const sets = new Map();
+    for (const s of all) { const k = s.kind === 'row' ? s.name.replace(/ \d+$/, '') : s.kind; if (!sets.has(k)) sets.set(k, []); sets.get(k).push(s); }
+    return h('section', { class: 'group look-spots' }, h('h3', null, 'Slots and tabs'), h('p', { class: 'muted' }, 'With Move, drag a slot or a tab to where it should be: what is in it goes along, and it is clicked and dropped on there. Shown by dotted frames. The slots painted on the window are part of its background picture.'),
+      [...sets].map(([k, list]) => {
+        const kind = list[0].kind, now = list.map((s) => { const b = spotAt(s); return s.cap ? { ...b, x: b.x + s.cap } : b; }), free = k === 'slot' && screen.id === 'equip', full = screen.id === 'inventory.full', v = free ? null : full ? { ...gridOf(now.slice(0, 24)), gap: most(now.slice(24).map((b, i) => b.x - now[i].x)) } : gridOf(now, list[0].at);
+        const lay = () => placeAll(list.map((s, i) => { const b = full ? Math.floor(i / 24) : 0, j = full ? i % 24 : i; return [s, v.x - (s.cap || 0) + b * v.gap + (j % v.cols) * v.dx, v.y + Math.floor(j / v.cols) * v.dy]; }));
+        const num = (label, key) => base.number(label, v[key], (n) => { v[key] = key === 'cols' ? Math.max(1, Math.round(n)) : n; lay(); }), shiftAll = (dx, dy) => placeAll(list.map((s, i) => [s, now[i].x + dx, now[i].y + dy]));
+        const title = { slot: 'All slots', tab: 'All tabs' }[kind] || `${k}: all rows`, moved = list.some((s) => idOf(spotRule(s)) !== null);
+        const room = Math.max(...list.map((s) => get(spotRule(s)).room || 0));
+        return h('details', { open: kind !== 'row' || sets.size < 3 }, h('summary', null, `${title} (${list.length})`),
+          free ? h('div', { class: 'look-move' }, base.number('All of them right', 0, (n) => shiftAll(n, 0)), base.number('down', 0, (n) => shiftAll(0, n)))
+            : [h('div', { class: 'look-move' }, num('First one at', 'x'), num('down', 'y')), list.length < 2 ? null : h('div', { class: 'look-move' }, num('Step right', 'dx'), num('down', 'dy'), num('In a line', 'cols')), full ? h('div', { class: 'look-move' }, num('Next block at', 'gap')) : null],
+          kind === 'slot' ? h('div', { class: 'look-move' }, base.number('Room around each', room, (n) => base.change(() => { for (const s of list) write(spotRule(s), (r) => { if (n > 0) r.room = Math.round(n); else delete r.room; }); }))) : null,
+          h('div', { class: 'side-buttons' }, base.btn('Back as they were', () => base.change(() => { for (const s of list) { const id = idOf(spotRule(s)); if (id !== null) delete base.part(keyOf()).pieces[id]; } }), { disabled: !moved })));
+      }));
+  }
   function sequence(s) {
     screen = s;
     const own = partOf(s), part = UI ? own : own?.pieces || own?.layers ? { pieces: own.pieces, layers: own.layers } : null, now = JSON.stringify([s.id, keyOf(s), part || null]);
     if (now !== made) { made = now; ready = readPlaces(part, keysOf); }
+    if (ready) ready.part = UI ? spotsOf(s)[0]?.part : undefined;
     return host.theirs() ? base.sequence(s) : sorted(base.sequence(s));
   }
   // ---------------------------------------------------------------- the layers: what is over what
@@ -163,7 +211,7 @@ export function windowUi(host) {
     let r = ready ? ruleFor(ready, o.k === 'i' ? 'picture' : o.k === 't' ? 'text' : 'box', o.k === 't' ? o.t : o.p, o.x, o.y, o.k === 't' ? 0 : o.w, o.k === 't' ? 0 : o.h, g) : null;
     if (drag) {
       const t = drag.target, w = o.k === 't' ? 0 : o.w, hh = o.k === 't' ? 0 : o.h;
-      if (t.group ? t.group === o.group && !(o.lamp && get(t).apart) : t.kind === 'area' ? inArea(t.at, o.x, o.y, w, hh, g) : same(t, targetOf(o0))) r = { size: 1, see: 1, hide: false, ...r, dx: (r?.dx || 0) + drag.dx, dy: (r?.dy || 0) + drag.dy };
+      if (t.group ? t.group === o.group && !(o.lamp && get(t).apart) : t.kind === 'area' ? inArea(t.at, o.x, o.y, w, hh, g) : t.kind === 'spot' ? !g && inSpot(t.at, o.x, o.y, w, hh) : same(t, targetOf(o0))) r = { size: 1, see: 1, hide: false, ...r, dx: (r?.dx || 0) + drag.dx, dy: (r?.dy || 0) + drag.dy };
     }
     return r;
   }
@@ -186,16 +234,16 @@ export function windowUi(host) {
   /** Where what is picked is: its frame on the window (on the login as it is sized). */
   function selRects() {
     if (!sel) return [];
-    if (sel.kind === 'area') { const m = get(sel).move || [0, 0]; return [seen({ x: sel.at[0] + m[0] + (drag?.dx || 0), y: sel.at[1] + m[1] + (drag?.dy || 0), w: sel.at[2], h: sel.at[3] }, putOf({ on: 'stage' }))]; }
+    if (sel.kind === 'area' || sel.kind === 'spot') { const m = get(sel).move || [0, 0]; return [seen({ x: sel.at[0] + m[0] + (drag?.dx || 0), y: sel.at[1] + m[1] + (drag?.dy || 0), w: sel.at[2], h: sel.at[3] }, putOf({ on: 'stage' }))]; }
     if (sel.group) { const o = groupOp(sel.group); return o.ops.length ? [seen(rectOf(o), putOf(o))] : []; }
     return screen.ops.filter((o) => o.k !== 'i' && same(sel, targetOf(o))).map((o) => seen(rectOf(o), putOf(o)));
   }
   const words = (t) => screen.ops.find((o) => o.k === 't' && same(t, targetOf(o)));
-  const nameOf = (t) => (t.group ? GROUP_NAMES[t.group] : t.pic ? host.nameOf(t.pic) : t.kind === 'text' ? `“${(get(t).say || words(t)?.t || 'Text').trim().slice(0, 24)}”` : NAMES[t.kind]);
+  const nameOf = (t) => (t.group ? GROUP_NAMES[t.group] : t.pic ? host.nameOf(t.pic) : t.kind === 'text' ? `“${(get(t).say || words(t)?.t || 'Text').trim().slice(0, 24)}”` : t.kind === 'spot' ? spotName(t) || NAMES.spot : NAMES[t.kind]);
 
   /** The tools for one thing of the window; `more`: those a picture has already (moving it where every window has it). */
   function tools(t, { moves = true } = {}) {
-    const r = get(t), o = t.kind === 'text' ? words(t) : t.kind === 'box' ? screen.ops.find((x) => x.k === 'r' && same(t, targetOf(x))) : null, m = r.move || [0, 0], area = t.kind === 'area', set = (k, plain) => (v) => write(t, (x) => { if (v === plain) delete x[k]; else x[k] = v; });
+    const r = get(t), o = t.kind === 'text' ? words(t) : t.kind === 'box' ? screen.ops.find((x) => x.k === 'r' && same(t, targetOf(x))) : null, m = r.move || [0, 0], area = t.kind === 'area' || t.kind === 'spot', set = (k, plain) => (v) => write(t, (x) => { if (v === plain) delete x[k]; else x[k] = v; });
     const say = base.live((v) => write(t, (x) => { if (v === o?.t || !v) delete x.say; else x.say = v; }));
     return [
       moves ? h('div', { class: 'look-move' }, base.number('Moved right', m[0], (v) => move(t, v - m[0], 0)), base.number('down', m[1], (v) => move(t, 0, v - m[1])), h('span', { class: 'muted' }, 'pixels, or drag it with Move')) : null,
@@ -204,6 +252,7 @@ export function windowUi(host) {
         base.slide('Letters', Math.round(r.font || Number(/([\d.]+)px/.exec(o?.f || '')?.[1]) || 12), 6, 48, ' px', (v) => write(t, (x) => { x.font = v; })),
         base.choose('Font', r.face || '', [['', 'As it is'], ...FACES.map((f) => [f, f])], (v) => put(t, 'face', v || undefined)), base.tick('Bold', r.bold ?? /bold/.test(o?.f || ''), (v) => put(t, 'bold', v === /bold/.test(o?.f || '') ? undefined : v))] : null,
       t.kind === 'box' ? base.colour('Colour', r.ink || o?.c, (c) => write(t, (x) => { x.ink = c; }), r.ink ? () => put(t, 'ink') : null) : null,
+      t.kind === 'spot' ? h('div', { class: 'look-move' }, base.number('Room around it', r.room || 0, (v) => put(t, 'room', Math.max(0, Math.round(v)) || undefined)), h('span', { class: 'muted' }, 'pixels that take the mouse too')) : null,
       area || (t.pic && host.isSet(t.pic)) ? null : base.slide('Size', Math.round(r.size || 100), 25, 400, '%', set('size', 100)), base.slide('Solid', Math.round((r.see ?? 1) * 100), 0, 100, '%', (v) => set('see', 1)(v / 100)),
       t.pic && !host.isSet(t.pic) ? base.tick('Turned round', !!r.flip, (v) => put(t, 'flip', v || undefined)) : null,
       /^player/.test(t.group || '') ? base.tick('Its lamp stays where it is', !!r.apart, (v) => put(t, 'apart', v || undefined)) : null,
@@ -212,7 +261,7 @@ export function windowUi(host) {
   }
   function pieceSide() {
     if (!sel) return base.pieceSide();
-    return h('section', { class: 'group look-piece' }, h('h3', null, nameOf(sel)), h('p', { class: 'muted' }, sel.group ? sel.group === 'info' ? 'The scroll with all that is told of the character picked. It moves the same whichever is picked.' : 'Whoever stands in this place, on every page: the character with its name, its lights and its lamp. It is picked where you put it.' : sel.kind === 'area' ? 'Everything wholly inside the frame: pictures, text, icons, and where they are clicked. It goes for every page of it.' : sel.kind === 'text' ? UI ? 'What this window writes here, on every page of it.' : 'What the login writes here.' : UI ? 'A plain box this window fills with a colour.' : 'A plain box the login fills with a colour.'), tools(sel));
+    return h('section', { class: 'group look-piece' }, h('h3', null, nameOf(sel)), h('p', { class: 'muted' }, sel.group ? sel.group === 'info' ? 'The scroll with all that is told of the character picked. It moves the same whichever is picked.' : 'Whoever stands in this place, on every page: the character with its name, its lights and its lamp. It is picked where you put it.' : sel.kind === 'spot' ? `${{ slot: 'A slot: the item in it', row: 'A row: its icon and words', tab: 'A tab with its name' }[spots().find((s) => same(spotRule(s), sel))?.kind || 'slot']}, and where it is clicked${/Tab/.test(nameOf(sel)) ? '' : ' and dropped on'}.` : sel.kind === 'area' ? 'Everything wholly inside the frame: pictures, text, icons, and where they are clicked. It goes for every page of it.' : sel.kind === 'text' ? UI ? 'What this window writes here, on every page of it.' : 'What the login writes here.' : UI ? 'A plain box this window fills with a colour.' : 'A plain box the login fills with a colour.'), tools(sel));
   }
   /** The window itself: its size, how solid it is, its font, what is yours on it and what was changed in it. */
   /** The size of the screen the bar is shown on, and whether that size has a bar of its own. */
@@ -241,8 +290,8 @@ export function windowUi(host) {
         changedHere()]);
   }
   function changedHere() {
-    const rules = Object.values(pieces());
-    return rules.length ? h('div', { class: 'login-items' }, h('span', { class: 'muted' }, 'Moved or changed here'), rules.map((r) => base.btn(`${nameOf(r)}${r.hide ? ' (hidden)' : ''}`, () => { if (r.pic) host.pickPic(r.pic); else { pickThing(r.group ? { group: r.group } : { kind: r.kind, at: r.at }); host.picked(); } }))) : null;
+    const rules = Object.values(pieces()).filter((r) => r.kind !== 'spot');
+    return rules.length ? h('div', { class: 'login-items' }, h('span', { class: 'muted' }, 'Moved or changed here'), rules.map((r) => base.btn(`${nameOf(r)}${r.hide ? ' (hidden)' : ''}`, () => { if (r.pic) host.pickPic(r.pic); else { pickThing(r.group ? { group: r.group } : { kind: r.kind, at: r.at, ...(r.part ? { part: r.part } : null) }); host.picked(); } }))) : null;
   }
   function pickThing(t) { base.pick(null); sel = t; }
   /** An area drawn across a box takes in all of it, not the few of its nine small pictures that are inside: those would be torn off. */
@@ -266,7 +315,7 @@ export function windowUi(host) {
     }
     return [x, y, r - x, b - y].map(Math.round);
   }
-  return { ...base, sequence, ruleOf, rectOf, fontOf, wordsFor, seeAll, targetOf, selRects, tools, pieceSide, windowSide, layersSide, groupOp, can, move, whole, pickThing,
+  return { ...base, sequence, ruleOf, rectOf, fontOf, wordsFor, seeAll, targetOf, selRects, tools, pieceSide, windowSide, spotSide, spotUnder, nameOf2: nameOf, spotsNow: () => (host.theirs() ? [] : spots().map((s) => ({ target: spotRule(s), name: s.name, kind: s.kind, box: seen(spotAt(s), putOf({ on: 'stage' })) }))), spotBox: (n) => spotAt(spots().find((s) => s.name === n)), spotNamed: (n) => { const s = spots().find((v) => v.name.toLowerCase() === String(n).toLowerCase()); return s ? spotRule(s) : null; }, placeSpot: (t, x, y) => base.change(() => write(t, (r) => { r.move = [Math.round(x - t.at[0]), Math.round(y - t.at[1])]; })), layersSide, groupOp, can, move, whole, pickThing,
     at: (s) => { screen = s; base.at(s); }, pick: (e) => { sel = null; base.pick(e); }, isPicked: (o) => same(sel, targetOf(o)),
     shift, putOf, sizeSide, keyOf, isBar, versionsOf: (cls) => Object.keys(base.data().places || {}).filter((k) => k === cls || k.startsWith(`${cls}@`)),
     canvas: () => (isBar() ? { w: bar[0], h: bar[1] } : null),
@@ -285,7 +334,8 @@ export function windowUi(host) {
       for (const [cls, p] of Object.entries(all)) {
         const [name, size] = cls.split('@'), win = UI ? `${host.windowName(name)}${size ? `, ${size.replace('x', ' by ')}` : ''}` : LOGIN_STEPS[cls], take = (fn) => () => base.change(() => { fn(base.part(cls)); });
         if (UI) for (const [k, name] of [['size', 'its size'], ['see', 'how solid it is'], ['face', 'its font']]) if (p[k] !== undefined) out.push({ name: `${win}: ${name}`, take: take((x) => { delete x[k]; }) });
-        for (const [id, r] of Object.entries(p.pieces || {})) out.push({ name: `${win}: ${r.group ? GROUP_NAMES[r.group] : r.pic ? host.nameOf(r.pic) : r.say ? `“${r.say.slice(0, 24)}”` : NAMES[r.kind]}${r.hide ? ' (hidden)' : r.move ? ' (moved)' : ''}`, take: take((x) => { delete x.pieces[id]; }) });
+        if (Object.values(p.pieces || {}).some((r) => r.kind === 'spot')) out.push({ name: `${win}: where its slots and tabs are`, take: take((x) => { for (const [id, r] of Object.entries(x.pieces)) if (r.kind === 'spot') delete x.pieces[id]; }) });
+        for (const [id, r] of Object.entries(p.pieces || {})) if (r.kind !== 'spot') out.push({ name: `${win}: ${r.group ? GROUP_NAMES[r.group] : r.pic ? host.nameOf(r.pic) : r.say ? `“${r.say.slice(0, 24)}”` : NAMES[r.kind]}${r.hide ? ' (hidden)' : r.move ? ' (moved)' : ''}`, take: take((x) => { delete x.pieces[id]; }) });
         if (p.layers) out.push({ name: `${win}: the order of its layers`, take: take((x) => { delete x.layers; }) });
         if (UI) for (const [id, i] of Object.entries(p.pictures || {})) out.push({ name: `${win}: ${i.name || (i.text ? `“${i.text.slice(0, 24)}”` : 'Picture')}`, take: take((x) => { delete x.pictures[id]; }) });
       }

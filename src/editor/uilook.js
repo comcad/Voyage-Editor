@@ -127,7 +127,8 @@ const LOGIN_ITEM = {
 const fourth = (n) => [(v) => Array.isArray(v) && v.length === n && v.every(range(-4000, 4000)[0]), n === 2 ? 'two numbers: x and y' : 'four numbers: x, y, width and height'];
 /** What a rule for a thing in a window can say (lookrules.js). */
 const PIECE = {
-  pic: [(v) => typeof v === 'string' && /^[A-Za-z]+\/[^\s"<>]{3,300}$/.test(v) && !v.includes('..'), 'the place of a picture in the asset files, as "UI/UIWindow.img/Item/BtSort"'], kind: [(v) => ['text', 'box', 'area'].includes(v), 'text, box or area'], at: null, group: [(v) => Object.hasOwn(GROUPS, v), Object.keys(GROUPS).join(', ')], apart: truth(true),
+  pic: [(v) => typeof v === 'string' && /^[A-Za-z]+\/[^\s"<>]{3,300}$/.test(v) && !v.includes('..'), 'the place of a picture in the asset files, as "UI/UIWindow.img/Item/BtSort"'], kind: [(v) => ['text', 'box', 'area', 'spot'].includes(v), 'text, box, area or spot'], at: null, group: [(v) => Object.hasOwn(GROUPS, v), Object.keys(GROUPS).join(', ')], apart: truth(true),
+  part: [(v) => ['small', 'full'].includes(v), 'small or full'], room: whole(1, 40),
   move: pair(-2000, 2000), hide: truth(true), size: range(25, 400), see: range(0, 1), flip: truth(true), ink: colour, edge: colour, font: range(6, 72), bold: [(v) => typeof v === 'boolean', 'true or false'], face: LOGIN_ITEM.face, say: words(200),
 };
 const PLACE = { size: range(50, 300), see: range(0, 1), face: LOGIN_ITEM.face, pictures: null, pieces: null, layers: null };

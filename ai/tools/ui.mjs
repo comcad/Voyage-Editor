@@ -9,6 +9,7 @@ import { loadImage } from '@napi-rs/canvas';
 import { api, str, int, num, bool, one, arr, obj, wrong, isObj, idOf, open, save, called, nameOf, numberFor, slug, knownWords, RESTART } from '../kit.mjs';
 import { SOURCE, RECOLOUR, make, keep, sizeTo } from '../pics.mjs';
 import { ANIMATION, animation } from './art.mjs';
+import { spotsOf } from '../../src/editor/lookspots.js';
 import { canvasOf, dressing, drawScreen, screenList } from '../draw.mjs';
 import { publish, problemsOf } from './general.mjs';
 
@@ -18,6 +19,7 @@ const DOES = {
   replace_picture: `${WHAT}, picture; may have fit: "same" (made the size of the old one, the default), "keep" (as large as it is). A button’s other states are made from it, or give states { mouseOver, pressed, disabled }; for one of a set, all_of_set: true does all of them`,
   recolour: `recolour { hue | tint | preset ... }, with ${WHAT}, or all: "window" (everything in this window, its text and boxes too), "everything" (every window there is), or files ["UI/Basic.img"]`,
   move: `${WHAT}, dx, dy`, hide: WHAT, show: WHAT, resize: `${WHAT}, percent 25-400`, fade: `${WHAT}, see 0-1`, flip: WHAT, text: `${WHAT} (a text); may have say ({} is where the game’s words go), ink "#rrggbb", edge (an outline), font (pixels), bold, face`,
+  slot: 'slot (a slot, row or tab by its name in read_look: "Slot 1", "Tab 2"), x, y (where its corner goes in the window); it is clicked and dropped on there too',
   area: 'at [x, y, w, h] in the window, with dx, dy, percent, see or hide: everything inside it', layer: `${WHAT}, over (another of the list, or "bottom")`, reset: `${WHAT}, or all: true (this window as the game has it)`,
   add_picture: 'picture (or animation), x, y; may have percent, see, at (front, back, sky), name, link (login), bob [pixels, seconds], drift [right, down]', add_text: 'text, x, y; may have font, ink, edge, bold, face, at, name, link (login)', change_own: `${WHAT} (one that was added), values { x, y, size, text... }`, remove: `${WHAT} (one that was added)`,
   window: 'percent (all of the window), see, face (its font)', take_from: 'look (another of the person’s looks, or login screens: number or name): this window as that one has it', text_colours: 'colours { "#000000": "#ffffff" } in this window; every: true for all of them',
@@ -95,6 +97,7 @@ async function change(d, screen, actions, a) {
       else if (x.do === 'fade') { const r = find(x.what); rule(r, 'see', N(x.see, 'see')); said.push(`${own.nameOfRow(r)} faded to ${x.see}`); }
       else if (x.do === 'flip') { const r = find(x.what); rule(r, 'flip', true); said.push(`turned ${own.nameOfRow(r)} round`); }
       else if (x.do === 'text') { const r = find(x.what), mine = r.ops[0].k === 'own'; if (!mine && r.ops[0].k !== 't') wrong(`${own.nameOfRow(r)} is not a text.`); for (const k of ['ink', 'edge', 'font', 'bold', 'face', 'say']) if (x[k] !== undefined) { if (k === 'face' && !FACES.includes(x[k])) wrong(`face is one of ${FACES.join(', ')}.`); rule(r, mine && k === 'say' ? 'text' : k, x[k]); } said.push(`changed the text ${own.nameOfRow(r)}`); }
+      else if (x.do === 'slot') { const all = own.spotsNow(), t = own.spotNamed(x.slot ?? wrong('slot is needed.')); if (!t) wrong(all.length ? `There is no ${x.slot} in ${screen.name}. It has: ${all.map((s) => s.name).join(', ')}.` : `${screen.name} has no slots, rows or tabs to move.`); own.placeSpot(t, N(x.x, 'x'), N(x.y, 'y')); said.push(`${x.slot} at ${Math.round(x.x)}, ${Math.round(x.y)}`); }
       else if (x.do === 'area') { const at4 = (x.at || []).map(Number); if (at4.length !== 4 || !at4.every(Number.isFinite)) wrong('at is [x, y, w, h].'); const t = { kind: 'area', at: at4 }; if (x.dx || x.dy) own.put(t, 'move', [N(x.dx, 'dx', 0), N(x.dy, 'dy', 0)]); for (const [k, v] of [['size', x.percent], ['see', x.see], ['hide', x.hide || undefined]]) if (v !== undefined) own.put(t, k, v); said.push(`changed what is in [${at4.join(', ')}]`); }
       else if (x.do === 'layer') { const r = find(x.what), o = x.over === 'bottom' || x.over === '' ? '' : find(x.over ?? wrong('over is needed.')).ref; own.putOver(r.ref, o); said.push(`put ${own.nameOfRow(r)} ${o ? 'over' : 'under'} ${o ? own.nameOfRow(find(o)) : 'everything'}`); }
       else if (x.do === 'reset') {
@@ -148,6 +151,8 @@ export default [
       if (x.kind === 'ui' && isPhone(x.screen)) { await readPhone(x, rec, a); return; }
       const s = await drawScreen(await dressing(x.kind, rec, x.screen_size), x.screen, { labels: true });
       a.line(`${s.screen.name} (${s.screen.id}), ${x.id ? `with ${called(x.kind, rec.id, nameOf(x.kind, rec))}` : 'as the game has it'}. What is on it, the front first (x, y, size, from its top left corner):`, ...s.rows.map(row)).show(s.canvas);
+      const spots = x.kind === 'ui' ? spotsOf(s.screen) : [];
+      if (spots.length) a.line(`Slots, rows and tabs, for edit_look’s “slot” (where the game has them): ${spots.map((p) => `${p.name} at ${p.at.join(', ')}`).join('; ')}.`);
     },
   },
   {

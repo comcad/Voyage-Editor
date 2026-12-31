@@ -224,7 +224,7 @@ export function looksTab(host, kind = 'ui') {
   const pictureOf = (p) => ({ _canvas: `_custom/ui/${p.name}.png`, _w: p.w, _h: p.h });
   const own = windowUi({ login: LOG, rec: () => rec, theirs: () => theirs, keep: () => keep(), touched: () => touched(), redraw: () => redraw(), side: () => drawSide(), hidden: () => !stage.isConnected || !!host.closest('[hidden]') || document.hidden,
     picked: () => { piece = null; part = null; drawSide(); redraw(); }, resized: (light) => { fit(); redraw(); if (!light) drawSide(); },
-    keysOf: (pic) => { const rel = anyPlaceOf(pic)?.[0]; return rel ? art.paths(rel).filter((x) => x === pic || x.startsWith(`${pic}/`)) : [pic]; }, isPiece: (path) => !!placeOf(path), pieceOf, isSet, sized: () => { zoom = 0; piece = part = null; drawBar(); fit(); redraw(); drawSide(); marks(); }, nameOf: (pic) => { if (isSet(pic)) return nameOf(pic); const x = placeOf(pic) ? art.paths(placeOf(pic)[0]).find((y) => y === pic || y.startsWith(`${pic}/`)) : null; return x ? art.piece(x).name : 'Icon'; },
+    keysOf: (pic) => { const rel = anyPlaceOf(pic)?.[0]; return rel ? art.paths(rel).filter((x) => x === pic || x.startsWith(`${pic}/`)) : [pic]; }, isPiece: (path) => !!placeOf(path), grownBy: (path) => { const a = art.node(path, true), b = art.node(path, false); return a && b ? [b._w - a._w, b._h - a._h] : [0, 0]; }, pieceOf, isSet, sized: () => { zoom = 0; piece = part = null; drawBar(); fit(); redraw(); drawSide(); marks(); }, nameOf: (pic) => { if (isSet(pic)) return nameOf(pic); const x = placeOf(pic) ? art.paths(placeOf(pic)[0]).find((y) => y === pic || y.startsWith(`${pic}/`)) : null; return x ? art.piece(x).name : 'Icon'; },
     picPicked: () => (piece && part ? pieceOf(part) : null), thumbOf: (p) => { const n = art.node(p, theirs); return n ? h('img', { src: art.urlOf(p, n), alt: '', loading: 'lazy', draggable: false }) : null; }, pointAt: (o) => { over = o; redraw(); },
     pickPic: (pic) => { if (!pic) { piece = part = null; return; } const o = screen?.ops.find((x) => x.k === 'i' && placeOf(x.p) && pieceOf(x.p) === pic); if (o) pick(o.p); else toast('It isn’t on the page that is open here.'); }, windowName: (cls) => screens.find((s) => s.cls === cls)?.name || cls, image: (url) => art.image(url), settled: (url) => art.settled(url), urlOf: (n) => (n ? art.urlOf('UI/', n) : ''), keepCanvas: (c) => art.keep(c, true),
     pickPicture: async () => { const p = await picturesWindow('ui', { pick: true, folder: null }); return p ? pictureOf(p) : null; }, bringFile: async (file) => (await bring(file)).value });
@@ -363,7 +363,8 @@ export function looksTab(host, kind = 'ui') {
     let x0 = 0, y0 = 0, x1 = screen.w, y1 = screen.h;
     if (!full) for (const o of screen.ops) if (o.k === 'i' && placeOf(o.p)) { x0 = Math.min(x0, o.x); y0 = Math.min(y0, o.y); x1 = Math.max(x1, o.x + o.w); y1 = Math.max(y1, o.y + o.h); }
     // (what is yours or was moved can be off the window: it is shown there too)
-    if (win && !full && !theirs) for (const o of all) { const d = o.key ? own.boxAt(o) : win.ruleOf(o) ? win.rectOf(o) : null; if (d) { x0 = Math.min(x0, Math.max(-400, d.x)); y0 = Math.min(y0, Math.max(-400, d.y)); x1 = Math.max(x1, Math.min(screen.w + 400, d.x + d.w)); y1 = Math.max(y1, Math.min(screen.h + 400, d.y + d.h)); } }
+    if (win && !full && !theirs) for (const o of all) { const d = o.key ? own.boxAt(o) : o.k === 'i' ? placed(o) : win.ruleOf(o) ? win.rectOf(o) : null; if (d) { x0 = Math.min(x0, Math.max(-400, d.x)); y0 = Math.min(y0, Math.max(-400, d.y)); x1 = Math.max(x1, Math.min(screen.w + 400, d.x + d.w)); y1 = Math.max(y1, Math.min(screen.h + 400, d.y + d.h)); } }
+    if (win?.spotsNow && !full && !theirs) for (const { target: t, name } of win.spotsNow()) { const b = win.spotBox(name); if (b.x !== t.at[0] || b.y !== t.at[1]) { x0 = Math.min(x0, Math.max(-400, b.x)); y0 = Math.min(y0, Math.max(-400, b.y)); x1 = Math.max(x1, Math.min(screen.w + 400, b.x + b.w)); y1 = Math.max(y1, Math.min(screen.h + 400, b.y + b.h)); } }
     if (screen.cls === 'StatusBar') y0 = Math.max(0, Math.min(...screen.ops.map((o) => (o.k === 't' ? o.y : o.y))) - 12);
     const m = full ? 0 : 8;
     under.classList.toggle('full', full);
@@ -456,6 +457,7 @@ export function looksTab(host, kind = 'ui') {
     const dash = (d, strong) => { for (const [c, off] of [['#fff', 0], ['#d6246e', 3]]) { g.strokeStyle = c; g.setLineDash([3, 3]); g.lineDashOffset = off; g.globalAlpha = strong ? 1 : 0.55; g.strokeRect(d.x - 0.5, d.y - 0.5, d.w + 1, d.h + 1); } g.setLineDash([]); g.globalAlpha = 1; };
     for (const [d, strong] of sel) dash(d, strong);
     if (win?.sel?.thing) for (const d of win.selRects()) dash(d, true);
+    if (win?.spotsNow && mode === 'move' && screen) for (const s of win.spotsNow()) { const on = spotOver && s.name === spotOver; g.strokeStyle = on ? '#1f66bd' : 'rgba(31, 102, 189, 0.55)'; g.setLineDash(on ? [] : [2, 2]); g.strokeRect(s.box.x + 0.5, s.box.y + 0.5, s.box.w - 1, s.box.h - 1); g.setLineDash([]); if (on) { g.fillStyle = 'rgba(31, 102, 189, 0.16)'; g.fillRect(s.box.x, s.box.y, s.box.w, s.box.h); } }
     if (marquee) dash(marquee, true);
     if (own?.sel && mode !== 'try') { const e = all.find((o) => o.key === own.sel.key), d = e && own.boxAt(e); if (d) dash(seen(d, putOf(e)), true); }
     if (mode !== 'try' && over) { const at = over.key || over.k === 'i' ? placed(over) : win.rectOf(over), d = at && seen(at, putOf(over)); if (d) { g.strokeStyle = 'rgba(31, 102, 189, 0.9)'; g.fillStyle = 'rgba(31, 102, 189, 0.16)'; g.fillRect(d.x, d.y, d.w, d.h); g.strokeRect(d.x - 0.5, d.y - 0.5, d.w + 1, d.h + 1); } }
@@ -483,11 +485,17 @@ export function looksTab(host, kind = 'ui') {
     }
     return [...solid, ...clear.filter((o) => !solid.includes(o))];
   }
+  /** The slot or tab at a point, unless a button or something of yours is over it. */
+  let spotOver = null;
+  function spotHere(x, y) { const t = win.can() ? win.spotUnder(x, y) : null, top = t && under2(x, y)[0]; return t && !(top?.key || (top?.k === 'i' && /\/Bt[^/]*\//.test(top.p))) ? t : null; }
   stage.addEventListener('pointermove', (e) => {
     if (!rec || !screen) return;
     const [x, y] = where(e);
     if (marquee) { marquee = { ...marquee, x: Math.min(x, marquee.x0), y: Math.min(y, marquee.y0), w: Math.abs(x - marquee.x0), h: Math.abs(y - marquee.y0) }; redraw(); return; }
     if (drag) { drag.dx = Math.round((x - drag.x) / (drag.k || 1)); drag.dy = Math.round((y - drag.y) / (drag.k || 1)); drag.on ||= Math.abs(drag.dx) + Math.abs(drag.dy) > 1; if (drag.own) own.drag = drag.on ? { ...drag.own, dx: drag.dx, dy: drag.dy } : null; redraw(); return; }
+    const spot = mode === 'move' && win?.spotUnder && !theirs ? spotHere(x, y) : null, spotName = spot && win.nameOf2(spot);
+    if ((spotName || null) !== spotOver) { spotOver = spotName || null; redraw(); }
+    if (spot) { if (over) { over = null; redraw(); } stage.style.cursor = 'move'; stage.title = spotName; return; }
     const all = under2(x, y), hit = mode === 'try' ? all.find((o) => !o.key && o.k === 'i' && stateOf(o, 'mouseOver') !== o.p) : mode === 'move' ? all.find((o) => canDrag(o)) : all[0];
     if (hit !== over) { over = hit || null; stage.style.cursor = hit ? (mode === 'move' || hit.key ? 'move' : 'pointer') : ''; stage.title = hit && mode !== 'try' ? (hit.key || hit.k !== 'i' ? own.nameOf(hit) : art.piece(hit.p).name) : ''; redraw(); }
   });
@@ -502,6 +510,8 @@ export function looksTab(host, kind = 'ui') {
     // (the one picked is what is dragged, whatever is over it; clicked and not dragged, what is there is picked as ever)
     if (win?.sel?.thing && win.selRects().some((b) => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h) && (mode === 'move' || win.sel.kind !== 'area')) { grab({ target: win.sel }); if (mode !== 'move') drag.click = () => pickAt(x, y, all, null); return; }
     if (win && mode === 'move' && win.can()) {
+      const spot = win.spotUnder && !theirs ? spotHere(x, y) : null;
+      if (spot) { pick(null); win.pickThing(spot); drawSide(); redraw(); grab({ target: spot }); return; }
       const o = all.find((v) => canDrag(v));
       if (o?.key) { mine(o); return; }
       if (o && o.k !== 'i') { choose(o); grab({ target: win.targetOf(o) }); return; }
@@ -561,7 +571,7 @@ export function looksTab(host, kind = 'ui') {
     if (!rec) return;
     own?.at(screen);
     const at = side.scrollTop;
-    if (onPhone) fill(side, phone.side(), wholeSide()); else fill(side, win && screen ? win.layersSide() : null, own?.sel ? own.pieceSide() : piece ? pieceSide() : h('p', { class: 'muted' }, screen ? LOG ? 'Click a piece to change it. Click again in the same place to get at what is under it. A picture can be dropped right on it.' : 'Click a piece of the window to change it. Click again in the same place to get at what is under it. A picture can be dropped right on a piece.' : 'Click a picture to change it.'), win && screen && piece ? h('section', { class: 'group' }, h('h3', null, LOG ? 'On this screen' : 'In this window', isSet(pieceOf(part)) ? h('span', { class: 'muted' }, ' (the whole box)') : null), win.can() ? win.tools({ pic: pieceOf(part) }, { moves: !own.boardOf(piece.base) && !own.boardOf(part) && byRule(piece) }) : h('p', { class: 'muted' }, 'A tooltip’s pieces go where what is in it puts them.')) : null, screen && own.isBar() ? own.sizeSide() : null, screen ? win.windowSide() : null, screen && !own.isBar() ? [own.sizeSide(), own.screenSide()] : null, screen ? windowSide() : null, LOG ? own.wholeSide() : null, wholeSide());
+    if (onPhone) fill(side, phone.side(), wholeSide()); else fill(side, win && screen ? win.layersSide() : null, own?.sel ? own.pieceSide() : piece ? pieceSide() : h('p', { class: 'muted' }, screen ? LOG ? 'Click a piece to change it. Click again in the same place to get at what is under it. A picture can be dropped right on it.' : 'Click a piece of the window to change it. Click again in the same place to get at what is under it. A picture can be dropped right on a piece.' : 'Click a picture to change it.'), win && screen && piece ? h('section', { class: 'group' }, h('h3', null, LOG ? 'On this screen' : 'In this window', isSet(pieceOf(part)) ? h('span', { class: 'muted' }, ' (the whole box)') : null), win.can() ? win.tools({ pic: pieceOf(part) }, { moves: !own.boardOf(piece.base) && !own.boardOf(part) && byRule(piece) }) : h('p', { class: 'muted' }, 'A tooltip’s pieces go where what is in it puts them.')) : null, screen && own.isBar() ? own.sizeSide() : null, screen ? win.windowSide() : null, screen && win?.spotSide ? win.spotSide() : null, screen && !own.isBar() ? [own.sizeSide(), own.screenSide()] : null, screen ? windowSide() : null, LOG ? own.wholeSide() : null, wholeSide());
     side.scrollTop = at;
   }
   const btn = (text, fn, props = {}) => h('button', { type: 'button', onclick: fn, ...props }, text);

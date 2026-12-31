@@ -260,6 +260,7 @@ A **look** is what you change of the game's UI. The **UI** tab opens on what pla
 | Change the colour of text | **Text colours**, for this window or for every window |
 | Move anything | **Move** and drag it, or use the arrow keys: buttons, pictures, text and boxes. It is clicked where it is seen |
 | Move many things at once | With **Move**, drag across the background: everything inside the frame moves together |
+| Move item slots, rows and tabs | With **Move**, drag one, or set them all under **Slots and tabs**: where the first goes, the step to the next, and how much around each can be clicked |
 | Hide, resize, fade or turn a piece | Its panel, under **In this window**. That goes for this window only, even when others have the same button |
 | Change words | Click the text: other words (`{}` is where the game's go), colour, outline, font and size |
 | Add your own | **Add a picture...** or **Add text** on the window: behind everything or in front, still, drifting or floating |

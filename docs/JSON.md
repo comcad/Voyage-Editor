@@ -1379,6 +1379,9 @@ A window has `size` (50 to 300 percent), `see` (how solid, `0` to `1`), `face` (
 | A text | `"kind": "text"` with `at`: `[across, down]`, where the game writes it |
 | A plain box | `"kind": "box"` with `at`: `[across, down, width, height]` |
 | Everything inside a frame | `"kind": "area"` with `at`: `[across, down, width, height]` |
+| A slot, a row of a list or a tab | `"kind": "spot"` with `at`: `[across, down, width, height]`. It is clicked and dropped on where you move it, empty or not. `room`: how many pixels around it take the mouse too, `1` to `40` |
+
+An area or a slot can have `part`: `"small"` or `"full"`, for the inventory's two sizes. Without it, the rule is for both.
 
 `at` is always where the game has it, from the window's top left corner, not where you moved it to.
 

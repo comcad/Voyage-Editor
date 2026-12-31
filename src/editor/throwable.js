@@ -25,7 +25,7 @@ import { sellPanel } from './petextras.js';
 import { lookOf, model } from './playerstage.js';
 import { iconFrom } from './chair.js';
 import { plainEffect } from './effectitems.js';
-import { LEAST_UNIT, THROWN, UNIT_PRICE, recharges, setRecharges, sortsFor, staysApart, thrownKind } from './throwables.js';
+import { LEAST_UNIT, THROWN, UNIT_PRICE, fullPrice, recharges, setRecharges, sortsFor, staysApart, thrownKind, unitFor, unitPrice } from './throwables.js';
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), isPic = (v) => isObj(v) && typeof v._canvas === 'string';
 const numbered = (o) => Object.keys(isObj(o) ? o : {}).filter((k) => /^\d+$/.test(k)).sort((a, b) => a - b);
@@ -249,7 +249,16 @@ export function throwableEditor(c) {
     const now = recharges(rec.id, info);
     return h('div', { class: 'form-group' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: now, 'data-key': 'rechargeable', onchange: (ev) => { setRecharges(rec.id, info, ev.target.checked); did(); } }), 'Rechargeable'),
       h('p', { class: 'muted' }, `${now ? 'On: a stack that runs out stays in the inventory, and any shop fills it up again.' : 'Off: a stack that runs out is gone, and shops can’t fill it up.'} ${staysApart(rec.id, info) ? 'Two stacks never merge into one, on or off.' : 'Stacks of the game’s own arrows merge, as they always did.'}`),
-      now ? num(info, 'unitPrice', 'Filling up, each', 'What a shop asks for each one it fills up. The game counts it in 1/32 of a meso', 'mesos', UNIT_PRICE, 'any') : null);
+      now ? pricePanel() : null);
+  }
+  /** What a shop asks to fill it up: for the whole stack, or each; they are one value, and go together. */
+  function pricePanel() {
+    const most = Number(info.slotMax) || 1, whole = fullPrice(info), n = (v) => Number(v).toLocaleString('en');
+    const field = (key, label, hint, value, take, step) => h('label', { class: 'field', title: hint }, h('span', null, label), h('input', { type: 'number', min: 0, max: 2000000000, step, 'data-key': key, value, onchange: (ev) => { const v = Number(ev.target.value); if (ev.target.value !== '' && v > 0) take(v); did(); draw(); } }), h('span', { class: 'muted' }, 'mesos'));
+    return [h('div', { class: 'fields' },
+      field('fullPrice', 'Recharge price', `What a shop asks to fill an empty stack of ${n(most)}`, whole, (v) => { info.unitPrice = unitFor(info, v); if (Math.abs(fullPrice(info) - v) >= 1) toast(`The nearest the game can count is ${n(fullPrice(info))} mesos.`); }, 1),
+      field('unitPrice', 'That is, each', 'The same price for one of them. The game counts it in 1/32 of a meso', unitPrice(info), (v) => { info.unitPrice = v; }, 'any')),
+    h('p', { class: 'muted' }, `A shop asks ${n(whole)} mesos to fill an empty stack of ${n(most)}, and ${n(Math.ceil(unitPrice(info) * Math.ceil(most / 2)))} for half of one: players pay for what is missing.`)];
   }
   function draw() {
     const at = side.scrollTop, best = framesOf(t.bullet)[part === 'bullet' && frame !== null ? frame : 0];

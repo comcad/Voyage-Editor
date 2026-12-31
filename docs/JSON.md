@@ -435,7 +435,7 @@ This one heals 50 HP and gives 5 weapon attack for 3 minutes. `icon` is the pict
 | Field | What it does |
 |---|---|
 | `price` | What it sells for |
-| `unitPrice` | What each one of a stack of stars or bullets costs to recharge |
+| `unitPrice` | What each one of a stack that can be recharged costs to fill up. The game counts it in 1/32 of a meso; an empty stack costs this times `slotMax` |
 | `slotMax` | How many fit in a slot |
 | `cash` | `1`: a Cash item |
 | `quest` | `1`: a quest item |

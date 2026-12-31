@@ -27,6 +27,10 @@ export const recharges = (id, info) => (THROWN[thrownKind(id)]?.cover ? false : 
 export const staysApart = (id, info) => rechargesAnyway(id) || Number(id) % 1000 >= 100 || info?.rechargeable !== undefined;
 /** What one costs to fill up when nobody has said, and the least the game counts (it goes by 1/32 of a meso). */
 export const UNIT_PRICE = 0.3, LEAST_UNIT = 1 / 32;
+/** What one costs to fill up as the game counts it, what a whole stack from empty then costs, and the price each for a stack to cost `mesos`. */
+export const unitPrice = (info) => Math.round((Number(info?.unitPrice) || 0) * 32) / 32;
+export const fullPrice = (info) => Math.ceil(unitPrice(info) * (Number(info?.slotMax) || 1));
+export const unitFor = (info, mesos) => Math.max(LEAST_UNIT, Math.round((mesos / (Number(info?.slotMax) || 1)) * 32) / 32);
 /** Says whether it can be: what is as usual isn't written down. */
 export function setRecharges(id, info, on) {
   if (on === rechargesAnyway(id)) delete info.rechargeable; else info.rechargeable = on ? 1 : 0;

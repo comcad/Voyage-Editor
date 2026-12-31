@@ -9,8 +9,8 @@ import { loginUi } from './loginscreens.js';
 import { LOGIN_STEPS } from './uilook.js';
 import { FACES, readPlaces, ruleFor, fontFor, wordsFor, isGround, versionFor, inArea, inSpot, inLayers, GROUPS } from './lookrules.js';
 import { spotsOf as spotsIn, KINDS, petPage, petScreen } from './lookspots.js';
-import { layBar, barParts, barSide, HOLD_NAMES } from './lookbar.js';
-import { boxOf } from './loginart.js';
+import { layBar, barParts, barSide, buttonSide, HOLD_NAMES } from './lookbar.js';
+import { boxOf, isShown } from './loginart.js';
 
 const near = (a, b, d) => Math.abs(a - b) <= d, NAMES = { text: 'Text', box: 'Box', area: 'Area', spot: 'Slot or tab' };
 const GROUP_NAMES = { player1: 'First character', player2: 'Second character', player3: 'Third character', info: 'Character info, all of it' };
@@ -130,7 +130,7 @@ export function windowUi(host) {
   function sequence(s) {
     screen = s;
     const own = partOf(s), part = UI ? own : own?.pieces || own?.layers ? { pieces: own.pieces, layers: own.layers } : null, now = JSON.stringify([s.id, keyOf(s), part || null]);
-    if (now !== made) { made = now; ready = readPlaces(part, keysOf); }
+    if (now !== made) { made = now; ready = readPlaces(part, keysOf); if (ready) ready.shown = (w) => isShown({ when: w }, base.view()); }
     if (ready) { ready.part = UI ? spotsOf(s)[0]?.part : undefined; ready.edge = isBar(s) ? edgeAt() : undefined; }
     if (isBar(s)) lay(s);
     if (s.pets) { const page = paged(); s.ops = page ? s.pets.page : s.pets.panel; s.w = page ? 175 : 352; }
@@ -288,7 +288,7 @@ export function windowUi(host) {
         base.choose('Font', r.face || '', [['', 'As it is'], ...FACES.map((f) => [f, f])], (v) => put(t, 'face', v || undefined)), base.tick('Bold', r.bold ?? /bold/.test(o?.f || ''), (v) => put(t, 'bold', v === /bold/.test(o?.f || '') ? undefined : v))] : null,
       t.kind === 'box' ? base.colour('Colour', r.ink || o?.c, (c) => write(t, (x) => { x.ink = c; }), r.ink ? () => put(t, 'ink') : null) : null,
       t.kind === 'area' ? tints(t, r) : null,
-      isBar() ? base.choose('Keep to', r.hold || '', HOLD_NAMES, (v) => put(t, 'hold', v || undefined)) : null,
+      isBar() && !(t.pic && host.isButton(t.pic)) ? base.choose('Keep to', r.hold || '', HOLD_NAMES, (v) => put(t, 'hold', v || undefined)) : null,
       t.kind === 'spot' ? h('div', { class: 'look-move' }, base.number('Room around it', r.room || 0, (v) => put(t, 'room', Math.max(0, Math.round(v)) || undefined)), h('span', { class: 'muted' }, 'pixels that take the mouse too')) : null,
       area || (t.pic && host.isSet(t.pic)) ? null : base.slide('Size', Math.round(r.size || 100), 25, 400, '%', set('size', 100)), base.slide('Solid', Math.round((r.see ?? 1) * 100), 0, 100, '%', (v) => set('see', 1)(v / 100)),
       t.pic && !host.isSet(t.pic) ? base.tick('Turned round', !!r.flip, (v) => put(t, 'flip', v || undefined)) : null,
@@ -335,11 +335,14 @@ export function windowUi(host) {
   }
   /** Deletes a piece of the game's: a look can only leave it out, so it can always be put back. */
   /** Left out (or not) of the window; of the bar in each of its sizes, or it would still be there on another screen. */
-  const leaveOut = (t, v) => base.change(() => {
+  const leaveOut = (t, v) => putAll(t, 'hide', v);
+  const putAll = (t, k, v) => base.change(() => {
     const was = bar;
-    for (const size of isBar() ? [[800, 600], ...versions().map((k) => k.split('@')[1].split('x').map(Number))] : [bar]) { bar = size; write(t, (r) => { if (v) r.hide = true; else delete r.hide; }); }
+    for (const size of isBar() ? [[800, 600], ...versions().map((x) => x.split('@')[1].split('x').map(Number))] : [bar]) { bar = size; write(t, (r) => { if (v === undefined) delete r[k]; else r[k] = v; }); }
     bar = was;
   });
+  /** What a button of the game's does, when it is shown and where it keeps to; `states`: the rows of its other pictures. */
+  const doesSide = (t, states) => (UI && can() && t.pic && host.isButton(t.pic) ? buttonSide(get(t), { choose: base.choose, isBar: isBar(), states }, (k, v) => (k === 'hold' ? put : putAll)(t, k, v)) : null);
   const deleter = (t, area = false) => (get(t).hide ? base.btn('Put it back', () => leaveOut(t, undefined), { class: 'primary' })
     : base.btn(area ? 'Delete all that is in it' : 'Delete', () => gone(t), { class: 'danger', title: 'Players don’t have it any more here, to see or to click (the Delete key does this too)' }));
   function gone(t) {
@@ -373,7 +376,7 @@ export function windowUi(host) {
     }
     return [x, y, r - x, b - y].map(Math.round);
   }
-  return { ...base, sequence, ruleOf, rectOf, fontOf, wordsFor, seeAll, targetOf, selRects, tools, deleter, gone, pieceSide, windowSide, spotSide, spotUnder, nameOf2: nameOf, spotsNow: () => (host.theirs() ? [] : spots().map((s) => ({ target: spotRule(s), name: s.name, kind: s.kind, box: seen(spotAt(s), putOf({ on: 'stage' })) }))), spotBox: (n) => spotAt(spots().find((s) => s.name === n)), spotNamed: (n) => { const s = spots().find((v) => v.name.toLowerCase() === String(n).toLowerCase()); return s ? spotRule(s) : null; }, placeSpot: (t, x, y) => base.change(() => write(t, (r) => { r.move = [Math.round(x - t.at[0]), Math.round(y - t.at[1])]; })), layersSide, groupOp, can, move, whole, pickThing,
+  return { ...base, sequence, ruleOf, rectOf, fontOf, wordsFor, seeAll, targetOf, selRects, tools, deleter, gone, doesSide, pieceSide, windowSide, spotSide, spotUnder, nameOf2: nameOf, spotsNow: () => (host.theirs() ? [] : spots().map((s) => ({ target: spotRule(s), name: s.name, kind: s.kind, box: seen(spotAt(s), putOf({ on: 'stage' })) }))), spotBox: (n) => spotAt(spots().find((s) => s.name === n)), spotNamed: (n) => { const s = spots().find((v) => v.name.toLowerCase() === String(n).toLowerCase()); return s ? spotRule(s) : null; }, placeSpot: (t, x, y) => base.change(() => write(t, (r) => { r.move = [Math.round(x - t.at[0]), Math.round(y - t.at[1])]; })), layersSide, groupOp, can, move, whole, pickThing,
     at: (s) => { screen = s; base.at(s); }, pick: (e) => { sel = null; base.pick(e); }, isPicked: (o) => same(sel, targetOf(o)),
     shift, putOf, sizeSide, keyOf, isBar, versionsOf: (cls) => Object.keys(base.data().places || {}).filter((k) => k === cls || k.startsWith(`${cls}@`)),
     canvas: () => (isBar() ? { w: bar[0], h: bar[1] } : null),

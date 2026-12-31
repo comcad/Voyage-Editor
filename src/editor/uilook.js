@@ -127,14 +127,14 @@ const LOGIN_ITEM = {
 };
 const fourth = (n) => [(v) => Array.isArray(v) && v.length === n && v.every(range(-4000, 4000)[0]), n === 2 ? 'two numbers: x and y' : 'four numbers: x, y, width and height'];
 /** What a rule for a thing in a window can say (lookrules.js). */
+const one = (list) => [(v) => list.includes(v), `one of ${list.join(', ')}`];
 const PIECE = {
   pic: [(v) => typeof v === 'string' && /^[A-Za-z]+\/[^\s"<>]{3,300}$/.test(v) && !v.includes('..'), 'the place of a picture in the asset files, as "UI/UIWindow.img/Item/BtSort"'], kind: [(v) => ['text', 'box', 'area', 'spot'].includes(v), 'text, box, area or spot'], at: null, group: [(v) => Object.hasOwn(GROUPS, v), Object.keys(GROUPS).join(', ')], apart: truth(true),
   part: [(v) => ['small', 'full', 'worn', 'pet'].includes(v), 'small, full, worn or pet'], room: whole(1, 40),
   tint: [(v) => isObj(v) && Object.keys(v).length > 0 && Object.entries(v).every(([k, c]) => /^#[0-9a-f]{6}$/.test(k) && colour[0](c)), 'colours by what they were: { "#000000": "#ffffff" }'],
-  hold: [(v) => ['left', 'right'].includes(v), 'left or right'],
+  hold: [(v) => ['left', 'right'].includes(v), 'left or right'], does: one(DOES), when: one(WHEN),
   move: pair(-2000, 2000), hide: truth(true), size: range(25, 400), see: range(0, 1), flip: truth(true), ink: colour, edge: colour, font: range(6, 72), bold: [(v) => typeof v === 'boolean', 'true or false'], face: LOGIN_ITEM.face, align: [(v) => ['left', 'center', 'right'].includes(v), 'left, center or right'], say: words(200),
 };
-const one = (list) => [(v) => list.includes(v), `one of ${list.join(', ')}`];
 /** What a picture or a text of yours can be on a window, beside what it can on a login screen (loginart.js). */
 const SMART = { frames: LOGIN_ITEM.frames, over: LOGIN_ITEM.frames, down: LOGIN_ITEM.frames, does: one(DOES), when: one(WHEN), hold: one(['left', 'right', 'across', 'log', 'line']), align: one(['center', 'right']), shows: one(['hp', 'mp', 'exp', 'me']), gap: whole(-20, 40), part: one(['small', 'full', 'worn', 'pet']),
   glyphs: [(v) => isObj(v) && Object.keys(v).length > 0 && Object.entries(v).every(([k, f]) => /^(?:[A-Za-z0-9]|slash|dot|percent|open|close|comma|space)$/.test(k) && picture[0](f)), '{ "0": a picture of yours, "1": ..., "slash", "dot", "percent", "open", "close", "comma", "space" }'] };
@@ -157,7 +157,7 @@ function eachProblem(list, has, at, more) {
 const piecesProblem = (list, at) => eachProblem(list, PIECE, at, (r, here) => {
   if ([r.pic, r.kind, r.group].filter((v) => v !== undefined).length !== 1) return `${here} has to have one of pic, kind and group, to say what it is for.`;
   const four = r.kind && fourth(r.kind === 'text' ? 2 : 4);
-  return four && !four[0](r.at) ? `${here} / at has to be ${four[1]}.` : null;
+  return four && !four[0](r.at) ? `${here} / at has to be ${four[1]}.` : (r.does || r.when) && !r.pic ? `${here}: only a button (pic) has does or when.` : null;
 });
 function placesProblem(all) {
   const { link, ...PLAIN } = LOGIN_ITEM, ITEM = { ...PLAIN, ...SMART };

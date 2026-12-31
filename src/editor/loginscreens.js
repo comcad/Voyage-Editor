@@ -251,7 +251,7 @@ export function loginUi(host) {
       choose('Where it is', layerOf(i), UI ? [['sky', 'Behind the window'], ['back', 'On its background'], ['front', 'In front of everything']] : [['sky', 'Behind the signs'], ['back', 'Behind the buttons'], ['front', 'In front of everything']], (v) => { change(() => { unlayer(); if (v === 'back') delete item().at; else item().at = v; }); }),
       slide('Drifts right', drift[0], -200, 200, '', (v) => { const d = [v, (item().drift || [0, 0])[1]]; if (d[0] || d[1]) item().drift = d; else delete item().drift; }), slide('Drifts down', drift[1], -200, 200, '', (v) => { const d = [(item().drift || [0, 0])[0], v]; if (d[0] || d[1]) item().drift = d; else delete item().drift; }),
       slide('Floats', i.bob ? bob[0] : 0, 0, 60, ' px', (v) => { if (v) item().bob = [v, (item().bob || bob)[1] || 3]; else delete item().bob; }),
-      UI ? smartSide(i, { item, put, change, choose, number, tick, btn, fileButton, picked, urlOf: (f) => host.urlOf(f), isBar: !!host.edgeOf?.(), keepCanvas: host.keepCanvas, keepAt, parts: host.partOf?.() && (host.partNames?.() || true) }) : null,
+      UI ? smartSide(i, { item, put, change, choose, number, tick, btn, fileButton, picked, putAll, twins, urlOf: (f) => host.urlOf(f), isBar: !!host.edgeOf?.(), keepCanvas: host.keepCanvas, keepAt, parts: host.partOf?.() && (host.partNames?.() || true) }) : null,
       i.text === undefined ? tick('Turned round', !!i.flip, (v) => put('flip', v, false)) : null,
       UI ? null : h('label', { class: 'look-word' }, 'Opens a page when clicked', h('input', { type: 'url', placeholder: 'https://', value: i.link || '', onchange: (e) => { const v = e.target.value.trim(); if (v && !/^https?:\/\/[^\s"<>]{3,300}$/.test(v)) { toast('It has to begin with https:// or http://', true); return; } put('link', v || undefined); } })),
       h('label', { class: 'look-word' }, 'Its name here', h('input', { type: 'text', maxLength: 60, value: i.name || '', onchange: (e) => put('name', e.target.value.trim() || undefined) })),
@@ -259,6 +259,14 @@ export function loginUi(host) {
   }
   const likeness = (i) => JSON.stringify([i?.name, i?.does, i?.text, Object.values(i?.frames || {})[0]?._canvas]);
   /** Deletes the one picked; on the bar the same one from its other sizes too (it would still be there on another screen). */
+  /** On the bar: the one picked as it is in its other sizes. */
+  function twins() {
+    if (!item()) return [];
+    const me = likeness(item());
+    return (host.sizesOf?.(sel.part) || []).filter((k) => k !== sel.part).map((k) => { const all = data()[SCREENS]?.[k]?.pictures || {}; return likeness(all[sel.id]) === me ? all[sel.id] : Object.values(all).find((x) => likeness(x) === me); }).filter(Boolean);
+  }
+  /** What it does rather than where it is: said for every size of the bar. */
+  const putAll = (k, v) => change(() => { for (const i of [item(), ...twins()]) if (v === undefined) delete i[k]; else i[k] = structuredClone(v); });
   function remove() {
     if (!item()) return;
     const s = sel, me = likeness(item());

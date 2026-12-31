@@ -1,6 +1,7 @@
 /** The game's own look: its bar, windows and buttons (UI looks), and its login (login screens). */
 import { COLOURS, LOGIN, MADE_PIC, UI_FILES, LOGIN_FILES, LOGIN_STEPS, filesOfLook } from '../../src/editor/uilook.js';
 import { putAt, takeAt, stateFrom, recolourText, placeOf } from '../../src/editor/uiart.js';
+import { DOES as CLICKS } from '../../src/editor/loginart.js';
 import { FACES, versionFor } from '../../src/editor/lookrules.js';
 import { PHONE_DOES, changePhone, isPhone, phonePictureOf, phoneScreens, readPhone } from './phone.mjs';
 import { recolourPixels, printOf, PLAIN, PRESETS } from '../../src/editor/recolour.js';
@@ -20,6 +21,7 @@ const DOES = {
   recolour: `recolour { hue | tint | preset ... }, with ${WHAT}, or all: "window" (everything in this window, its text and boxes too), "everything" (every window there is), or files ["UI/Basic.img"]`,
   move: `${WHAT}, dx, dy`, hide: WHAT, show: WHAT, resize: `${WHAT}, percent 25-400`, fade: `${WHAT}, see 0-1`, flip: WHAT, text: `${WHAT} (a text); may have say ({} is where the game’s words go), ink "#rrggbb", edge (an outline), font (pixels), bold, face`,
   slot: 'slot (a slot, row or tab by its name in read_look: "Slot 1", "Tab 2"), x, y (where its corner goes in the window); it is clicked and dropped on there too',
+  does: `${WHAT} (a button of the game’s, or a picture or text that was added), does: what a click on it does, one of ${CLICKS.join(', ')}; null: what it did by itself. nothing makes it do nothing`,
   area: 'at [x, y, w, h] in the window, with dx, dy, percent, see or hide: everything inside it', layer: `${WHAT}, over (another of the list, or "bottom")`, reset: `${WHAT}, or all: true (this window as the game has it)`,
   add_picture: 'picture (or animation), x, y; may have percent, see, at (front, back, sky), name, link (login), bob [pixels, seconds], drift [right, down]', add_text: 'text, x, y; may have font, ink, edge, bold, face, at, name, link (login)', change_own: `${WHAT} (one that was added), values { x, y, size, text... }`, remove: `${WHAT} (one that was added)`,
   window: 'percent (all of the window), see, face (its font)', take_from: 'look (another of the person’s looks, or login screens: number or name): this window as that one has it', text_colours: 'colours { "#000000": "#ffffff" } in this window; every: true for all of them',
@@ -95,6 +97,12 @@ async function change(d, screen, actions, a) {
       else if (x.do === 'hide' || x.do === 'show') { const r = find(x.what), n = own.nameOfRow(r); if (r.ops[0].k === 'box') wrong(`${n} can’t be hidden.`); own.hideRow(r, x.do === 'hide'); said.push(`${x.do === 'hide' ? 'hid' : 'showed'} ${n}`); }
       else if (x.do === 'resize') { const r = find(x.what); rule(r, 'size', N(x.percent, 'percent')); said.push(`${own.nameOfRow(r)} at ${x.percent}%`); }
       else if (x.do === 'fade') { const r = find(x.what); rule(r, 'see', N(x.see, 'see')); said.push(`${own.nameOfRow(r)} faded to ${x.see}`); }
+      else if (x.do === 'does') {
+        const r = find(x.what), p = r.ops[0]; if (LOG) wrong('On a login screen, give a picture a link instead.');
+        if (x.does !== null && !CLICKS.includes(x.does)) wrong(`does is one of ${CLICKS.join(', ')}.`);
+        if (p.k !== 'own' && !/\/(normal|mouseOver|pressed|disabled)\/\d+$/.test(p.p || '')) wrong(`${own.nameOfRow(r)} isn’t a button. Put a picture of your own over it (add_picture) and give that does.`);
+        rule(r, 'does', x.does ?? undefined); said.push(x.does ? `a click on ${own.nameOfRow(r)} does ${x.does}` : `${own.nameOfRow(r)} does what it did`);
+      }
       else if (x.do === 'flip') { const r = find(x.what); rule(r, 'flip', true); said.push(`turned ${own.nameOfRow(r)} round`); }
       else if (x.do === 'text') { const r = find(x.what), mine = r.ops[0].k === 'own'; if (!mine && r.ops[0].k !== 't') wrong(`${own.nameOfRow(r)} is not a text.`); for (const k of ['ink', 'edge', 'font', 'bold', 'face', 'align', 'say']) if (x[k] !== undefined) { if (k === 'face' && !FACES.includes(x[k])) wrong(`face is one of ${FACES.join(', ')}.`); rule(r, mine && k === 'say' ? 'text' : k, x[k]); } said.push(`changed the text ${own.nameOfRow(r)}`); }
       else if (x.do === 'slot') { const all = own.spotsNow(), t = own.spotNamed(x.slot ?? wrong('slot is needed.')); if (!t) wrong(all.length ? `There is no ${x.slot} in ${screen.name}. It has: ${all.map((s) => s.name).join(', ')}.` : `${screen.name} has no slots, rows or tabs to move.`); own.placeSpot(t, N(x.x, 'x'), N(x.y, 'y')); said.push(`${x.slot} at ${Math.round(x.x)}, ${Math.round(x.y)}`); }
@@ -102,7 +110,7 @@ async function change(d, screen, actions, a) {
       else if (x.do === 'layer') { const r = find(x.what), o = x.over === 'bottom' || x.over === '' ? '' : find(x.over ?? wrong('over is needed.')).ref; own.putOver(r.ref, o); said.push(`put ${own.nameOfRow(r)} ${o ? 'over' : 'under'} ${o ? own.nameOfRow(find(o)) : 'everything'}`); }
       else if (x.do === 'reset') {
         if (x.all) { const seen = new Set(screen.ops.filter((o) => o.k === 'i' && placeOf(o.p)).map((o) => art.piece(o.p)).filter(Boolean)); for (const e of seen) for (const q of e.parts) takeAt(rec.tree, q.path); const p = own.partNow(); for (const k of Object.keys(p)) delete p[k]; if (!LOG && file.windows) delete file.windows[screen.cls]; said.push(`${screen.name} is as the game has it`); }
-        else { const r = find(x.what), t = own.targetOfRow(r); for (const o of r.ops) if (o.k === 'i' && placeOf(o.p)) for (const q of art.piece(o.p).parts) takeAt(rec.tree, q.path); if (t) for (const k of ['move', 'hide', 'size', 'see', 'flip', 'ink', 'edge', 'font', 'bold', 'face', 'align', 'say']) own.put(t, k, undefined); said.push(`${own.nameOfRow(r)} is as the game has it`); }
+        else { const r = find(x.what), t = own.targetOfRow(r); for (const o of r.ops) if (o.k === 'i' && placeOf(o.p)) for (const q of art.piece(o.p).parts) takeAt(rec.tree, q.path); if (t) for (const k of ['move', 'hide', 'size', 'see', 'flip', 'does', 'ink', 'edge', 'font', 'bold', 'face', 'align', 'say']) own.put(t, k, undefined); said.push(`${own.nameOfRow(r)} is as the game has it`); }
       } else if (x.do === 'add_picture' || x.do === 'add_text') {
         const p = LOG ? step(x.on) : own.partNow(), l = (p.pictures ??= {}), id = String(Object.keys(l).reduce((m, k) => Math.max(m, Number(k) + 1), 0)), item = { x: Math.round(N(x.x, 'x')), y: Math.round(N(x.y, 'y')), at: x.at || 'front' };
         if (x.name) item.name = String(x.name).slice(0, 60);

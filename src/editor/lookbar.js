@@ -72,22 +72,36 @@ export function layBar(raw, B, edge, sizeOf, menuAt) {
 }
 
 // ---------------------------------------------------------------- beside it
-const DOES_NAMES = { inventory: 'Item window', equip: 'Equipment', stat: 'Stats', skill: 'Skills', quest: 'Quests', questalarm: 'Quest helper', userlist: 'Friends window', friends: 'Buddies', party: 'Party', guild: 'Guild', monsterbook: 'Monster Book', messenger: 'Messenger', medal: 'Medals', worldmap: 'World map', minimap: 'Minimap', keyconfig: 'Key settings', gameopt: 'Game options', sysopt: 'System options', channel: 'Change channel', cashshop: 'Cash Shop', mts: 'MTS (trade)', report: 'Report', menu: 'The menu (channel, options, quit)', shortcut: 'The shortcut menu', slots: 'Quick slots, shown or hidden', exp: 'Use the stored EXP', quit: 'Leave the game', 'chat-all': 'Chat: everything', 'chat-party': 'Chat: only party', 'chat-buddy': 'Chat: only buddies', 'chat-guild': 'Chat: only guild', ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`tab-${n}`, `This window’s tab ${n}`])) };
+const DOES_NAMES = { inventory: 'Item window', equip: 'Equipment', stat: 'Stats', skill: 'Skills', quest: 'Quests', questalarm: 'Quest helper', userlist: 'Friends window', friends: 'Buddies', party: 'Party', guild: 'Guild', monsterbook: 'Monster Book', messenger: 'Messenger', medal: 'Medals', close: 'Closes the window', worldmap: 'World map', minimap: 'Minimap', keyconfig: 'Key settings', gameopt: 'Game options', sysopt: 'System options', channel: 'Change channel', cashshop: 'Cash Shop', mts: 'MTS (trade)', report: 'Report', menu: 'The menu (channel, options, quit)', shortcut: 'The shortcut menu', slots: 'Quick slots, shown or hidden', exp: 'Use the stored EXP', quit: 'Leave the game', 'chat-all': 'Chat: everything', 'chat-party': 'Chat: only party', 'chat-buddy': 'Chat: only buddies', 'chat-guild': 'Chat: only guild', ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`tab-${n}`, `This window’s tab ${n}`])) };
 const WHEN_NAMES = { typing: 'The chat line is open', log: 'The chat log is open', slots: 'The quick slots are shown', noslots: 'The quick slots are hidden', 'chat-all': 'Chat shows everything', 'chat-party': 'Chat shows only party', 'chat-buddy': 'Chat shows only buddies', 'chat-guild': 'Chat shows only guild', 'not-chat-all': 'Chat does not show everything', 'not-chat-party': 'Chat is not on party', 'not-chat-buddy': 'Chat is not on buddies', 'not-chat-guild': 'Chat is not on guild', ...Object.fromEntries([1, 2, 3, 4, 5, 6].flatMap((n) => [[`tab-${n}`, `Tab ${n} is open`], [`not-tab-${n}`, `Tab ${n} is not open`]])) };
 const HOLDS = [['', 'The middle, with the bar'], ['left', 'The left edge of the screen'], ['right', 'The right edge of the screen']], WORD_NAMES = { name: 'Name', level: 'Level', job: 'Job', guild: 'Guild', alliance: 'Alliance', fame: 'Fame', hp: 'HP', maxhp: 'Most HP', mp: 'MP', maxmp: 'Most MP', exp: 'EXP', maxexp: 'EXP for the level', 'exp%': 'EXP in percent', str: 'STR', dex: 'DEX', int: 'INT', luk: 'LUK', ap: 'Ability points', mesos: 'Mesos', channel: 'Channel', slots: 'Items on the open tab', maxslots: 'Slots of the open tab' };
 export const HOLD_NAMES = HOLDS;
 
+/**
+ * The same for a button of the game's: `r` its rule, `put(key, value)`; `t`: { choose, isBar, parts, states: the rows of its
+ * other pictures (looks.js) }. Left alone it does what it does in the game.
+ */
+export function buttonSide(r, t, put) {
+  return h('section', { class: 'group look-smart' }, h('h3', null, 'What it does'),
+    t.choose('A click opens', r.does || '', [['', 'What it does in the game'], ...doings(t.isBar), ['nothing', 'Nothing at all']], (v) => put('does', v || undefined)),
+    t.states,
+    t.choose('Shown', r.when || '', whens(t.isBar), (v) => put('when', v || undefined)),
+    t.isBar ? t.choose('Keeps to', r.hold || '', HOLDS, (v) => put('hold', v || undefined)) : null);
+}
+const doings = (isBar) => DOES.filter((d) => d !== 'nothing' && !(isBar ? /^(tab-|close)/ : /^$/).test(d)).map((d) => [d, DOES_NAMES[d] || d]);
+const whens = (isBar) => [['', 'Always'], ...WHEN.filter((w) => (isBar ? !/tab-/.test(w) : !/slots|typing|log/.test(w))).map((w) => [w, `When: ${WHEN_NAMES[w]}`])];
+
 /** The tools for what one of yours tells or does. `t`: { item(), put(k, v, plain), change, choose, number, btn, fileButton, picked, urlOf, isBar, keepCanvas, live }. */
 export function smartSide(i, t) {
   const text = typeof i.text === 'string', me = i.shows === 'me', opt = (all) => [['', 'Nothing'], ...all];
-  const state = (k, name) => h('div', { class: 'phone-pic' }, h('span', null, name), i[k] ? h('img', { src: t.urlOf(Object.values(i[k])[0]), alt: '' }) : null, t.btn('Use a picture...', () => t.picked((f) => t.put(k, f))), t.fileButton('From a file...', (f) => t.put(k, f)), i[k] ? t.btn('×', () => t.put(k), { class: 'quiet', title: 'Without it', 'aria-label': `${name}: without it` }) : null);
+  const state = (k, name) => h('div', { class: 'phone-pic' }, h('span', null, name), i[k] ? h('img', { src: t.urlOf(Object.values(i[k])[0]), alt: '' }) : null, t.btn('Use a picture...', () => t.picked((f) => t.putAll(k, f))), t.fileButton('From a file...', (f) => t.putAll(k, f)), i[k] ? t.btn('×', () => t.putAll(k), { class: 'quiet', title: 'Without it', 'aria-label': `${name}: without it` }) : null);
   return h('section', { class: 'group look-smart' }, h('h3', null, 'What it does'),
     text ? h('label', { class: 'phone-fit' }, 'Put in', h('select', { onchange: (e) => { const w = e.target.value; e.target.value = ''; if (w) t.change(() => { const v = t.item(); v.text = `${v.text === 'Text' ? '' : v.text}{${w}}`; }); } }, [['', 'Something that is kept up to date...'], ...Object.entries(WORD_NAMES)].map(([v, n]) => h('option', { value: v }, n)))) : null,
     text ? [t.choose('Its place is', i.align || '', [['', 'where it begins'], ['center', 'its middle'], ['right', 'its end']], (v) => t.put('align', v || undefined)), digitsSide(i, t)] : null,
     text || me ? null : t.choose('Fills up with', i.shows || '', [['', 'Nothing: all of it shows'], ['hp', 'HP'], ['mp', 'MP'], ['exp', 'EXP']], (v) => t.put('shows', v || undefined)),
-    t.choose('A click opens', i.does || '', opt(DOES.filter((d) => !t.isBar || !/^tab-/.test(d)).map((d) => [d, DOES_NAMES[d] || d])), (v) => t.change(() => { const x = t.item(); if (v) x.does = v; else { delete x.does; delete x.over; delete x.down; } })),
+    t.choose('A click opens', i.does || '', opt(doings(t.isBar)), (v) => t.change(() => { for (const x of [t.item(), ...t.twins()]) if (v) x.does = v; else { delete x.does; delete x.over; delete x.down; } })),
     i.does && !text ? [state('over', 'Under the mouse'), state('down', 'Pressed')] : null,
-    t.choose('Shown', i.when || '', [['', 'Always'], ...WHEN.filter((w) => t.isBar ? !/tab-/.test(w) : !/slots|typing|log/.test(w)).map((w) => [w, `When: ${WHEN_NAMES[w]}`])], (v) => t.put('when', v || undefined)),
+    t.choose('Shown', i.when || '', whens(t.isBar), (v) => t.putAll('when', v || undefined)),
     t.parts ? t.choose('In the', i.part || '', Array.isArray(t.parts) ? t.parts : [['', 'small and the wide window'], ['small', 'small window'], ['full', 'wide window']], (v) => t.put('part', v || undefined)) : null,
     t.isBar ? t.choose('Keeps to', i.hold || '', [...HOLDS, ...(text ? [] : [['across', 'Both edges: as wide as the screen']]), ['log', 'The top of the chat log'], ['line', 'The line the chat is typed in']], (v) => t.keepAt(v))
       : text || me ? null : t.tick('As wide as the window', i.hold === 'across', (v) => t.put('hold', v ? 'across' : undefined)));

@@ -48,7 +48,7 @@ export default [
     name: 'make_style', title: 'Make hair, a face or a skin colour', idempotent: false,
     description: 'Makes a hair, a face or a skin colour of the person’s own for players to wear, or changes one (give its id). Begin with one of the game’s (like): then give it colours, and pictures of its own. The other colours are made from the one it is drawn in; a hair has up to ten, a face up to ten eye colours. A skin is one of the game’s in another colour, the whole body in every pose. Players get it at a beauty parlour (set_salon) or from a coupon (make_coupon). Look at what comes back: it is shown on a character.',
     input: obj({
-      kind: one(['hair', 'face', 'skin'], 'What it is'), id: int('The one to change. Left out: a new one'), name: str('Its name, without its colour'), like: str('Begin with this one of the game’s: number or name (skin: 0 light, 1 tanned, 2 dark, 3 pale...). search finds them'),
+      kind: one(['hair', 'face', 'skin'], 'What it is'), id: int('The one to change: one of the person’s, or one of the game’s (published, it is worn in place of the game’s own by everyone who has it; unpublished, that is back). Left out: a new one'), name: str('Its name, without its colour'), like: str('Begin with this one of the game’s: number or name (skin: 0 light, 1 tanned, 2 dark, 3 pale...). search finds them'),
       colours: arr(obj({ name: str('What it is called: "Teal"'), colour: str('The colour, as #20c0a0. Left out: the game’s own of that place, where it has one'), place: int('Which of the ten (0 black, 1 red, 2 orange, 3 blonde, 4 green, 5 blue, 6 purple, 7 brown for hair)', { minimum: 0, maximum: 9 }), shade: int('How strong its shadows are, in percent (100)', { minimum: 0, maximum: 300 }) }, []), 'The colours it comes in, all of them. The one it is drawn in stays', { maxItems: 10 }),
       colour: str('For a skin: its colour, as #7a9ad0'), shade: int('For a skin: how strong its shadows are, in percent (100)', { minimum: 0, maximum: 300 }),
       parts: arr(obj({ part: one(Object.keys(HAIR_PARTS), Object.entries(HAIR_PARTS).map(([k, p]) => `${k}: ${p.name.toLowerCase()}`).join('; ')), picture: SOURCE, width: int('How wide, in pixels (as wide as the one it takes the place of; a head is about 40)', { minimum: 1, maximum: 200 }), move: arr(int(), 'And moved [right, down]', { minItems: 2, maxItems: 2 }), remove: bool('Take that part off') }, ['part']), 'For a hair: pictures of its own for its parts, in the colour it is drawn in. With only move, a part it has is moved'),
@@ -60,7 +60,6 @@ export default [
     async run(x, a) {
       const k = x.kind;
       if (x.who && k === 'skin') wrong('who is for hair and faces: a skin colour is for everyone. A coupon or a parlour can offer it to men or women only.');
-      if (x.id !== undefined && !isOwn(k, styleOf(k, x.id).id)) wrong(`${x.id} is one of the game’s, which stay as they are: make one of the person’s own with like.`);
       let rec = x.id === undefined ? null : await open(k, styleOf(k, x.id).id);
       const fresh = !rec;
       if (fresh) {

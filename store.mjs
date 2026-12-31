@@ -158,6 +158,11 @@ function pngSize(buf) {
   return w > 0 && h > 0 && w <= 8192 && h <= 8192 ? { w, h } : null;
 }
 
+/** A map's NPCs, monsters and reactors are named by text of digits alone, as the game's own are, however they were typed. */
+function tidyMap(tree) {
+  for (const part of ['life', 'reactor']) for (const n of Object.values(tree[part] || {})) if (n && typeof n === 'object' && !Array.isArray(n) && n.id !== undefined) n.id = String(n.id).trim();
+}
+
 export class CustomStore {
   constructor(assetsDir, dataDir) {
     this.assets = assetsDir; this.dir = dataDir; originals = path.resolve(assetsDir);
@@ -233,7 +238,7 @@ export class CustomStore {
   /** The assets' own: { tree, words, folder }, or null when they have none. */
   fromAssets(k, id) {
     if (MADE.has(k)) return null;
-    if (isStyle(k)) return this.packOf(k, id) ? this.styleFrom(k, this.packNumbers(k, id)[0]) : null;
+    if (isStyle(k)) { const n = this.packOf(k, id) ? this.packNumbers(k, id)[0] : this.gameFirst(k, id); return n === null ? null : this.styleFrom(k, n); }
     if (k === 'cash') { const tree = this.gameShop().items.get(id); return tree ? { tree: structuredClone(tree), words: {} } : null; }
     if (k === 'gjob') { const icon = this.bigJson(bookFile(id)).info?.icon; return this.inAssets(k, id) ? { tree: { info: icon ? { icon } : {}, level: gameLevel(id), quests: {} }, words: this.wordsOf(k, id) } : null; }
     if (k === 'mobskill') { const node = this.gameMobSkill(id); return node ? { tree: structuredClone(node), words: this.wordsOf(k, id) } : null; }
@@ -273,6 +278,7 @@ export class CustomStore {
     if (k === 'gskill') return !!this.bigJson(bookFile(gameBook(id))).skill?.[pad(id, 7)];
     if (k === 'mobskill') return !!this.gameMobSkill(id);
     if (k === 'equip') return !!this.folderOf(id);
+    if (isStyle(k) && this.gameFirst(k, id) !== null) return true;
     const p = this.place(k, id);
     if (!p.node) return fs.existsSync(this.baseFile(p.rel));
     this.groups ??= new Map();
@@ -298,6 +304,7 @@ export class CustomStore {
     if (!body?.tree || typeof body.tree !== 'object' || Array.isArray(body.tree)) throw bad('That is not something to save.');
     if (k === 'cash') { this.keepEntry(id, body.tree, ORIGIN.test(body.origin || '') && body.origin !== this.originOf(k, id) ? body.origin : this.originKept(k, id)); return this.state(k, id); }
     this.checkStyle(k, id); body.tree = this.cleanPlayer(k, id, body.tree);
+    if (k === 'map') tidyMap(body.tree);
     const why = isLook(k) ? lookProblem(body.tree, k) : k === 'worldmap' ? pageProblem(body.tree) : null;
     if (why) throw bad(why);
     let folder;

@@ -57,15 +57,15 @@ export function playerTab(host) {
     try {
       // (an imported one you changed is listed once, as yours of it)
       const mine = (await loadOwn())[k].filter((r) => (r.pack ? showGame !== 'game' : isWhose(r, showGame)) && (!q || String(r.id).startsWith(q) || r.name.toLowerCase().includes(q.toLowerCase())));
-      rows = [...mine, ...(showGame === 'mine' ? [] : (await api(`/player/game/${k}?of=${showGame === 'all' ? '' : showGame}&q=${encodeURIComponent(q)}`)).filter((r) => !r.pack || !own[k].some((m) => m.id === r.id)).map((r) => ({ ...r, theirs: true })))];
+      rows = [...mine, ...(showGame === 'mine' ? [] : (await api(`/player/game/${k}?of=${showGame === 'all' ? '' : showGame}&q=${encodeURIComponent(q)}`)).filter((r) => !(r.pack ? own[k] : mine).some((m) => m.id === r.id && !!m.pack === !!r.pack)).map((r) => ({ ...r, theirs: true })))];
     } catch (e) { fail(e); }
     if (k !== kind) return;
-    const isOn = (r) => (r.theirs && !r.pack ? game?.kind === k && styleOf(k, game.id).id === r.id : rec?.kind === k && rec.id === r.id);
+    const isOn = (r) => (r.shared ? game?.kind === k && styleOf(k, game.id).id === r.id : rec?.kind === k && rec.id === r.id);
     fill(list, rows.length ? rows.map((r) => btn([styleThumb(k, r.theirs ? r.colours[0] : inColourNo(k, r.id, r.colours[0]?.[0] || 0), 58, r.gender), h('span', null, h('strong', null, r.name || '(no name)'), h('small', { class: 'muted' }, `${r.id}${k !== 'skin' && r.colours.length > 1 ? ` · ${r.colours.length} colours` : ''}${r.gender >= 0 ? ` · ${r.gender ? 'women' : 'men'} only` : ''}`)),
-      r.live ? h('span', { class: `chip${r.waits ? ' warn' : ' on'}` }, r.waits ? 'changed' : 'published') : r.draft ? h('span', { class: 'chip' }, 'draft') : null], () => (r.theirs && !r.pack ? lookAt(k, r) : open(k, r.id)), { class: isOn(r) ? 'on' : null }))
-      : h('p', { class: 'empty' }, noneWords(showGame, q) || `You have made none yet. Make one with New..., or look at the game’s and copy one.`));
+      r.live ? h('span', { class: `chip${r.waits ? ' warn' : ' on'}` }, r.waits ? 'changed' : 'published') : r.draft ? h('span', { class: 'chip' }, 'draft') : null], () => (r.shared ? lookAt(k, r) : open(k, r.id)), { class: isOn(r) ? 'on' : null }))
+      : h('p', { class: 'empty' }, noneWords(showGame, q) || `You have made none yet. Make one with New..., or open one of the game’s and change it.`));
   });
-  async function loadOwn() { const l = await api('/player'); changedExpressions(l.changes); own = { ...l, expressions: await Promise.all(l.expressions.map(async (x) => ({ ...x, face: ready4((await api(`/c/item/${x.id}`)).tree.own?.face) }))) }; for (const k of ['hair', 'face']) changedStyles(k, own[k].filter((r) => r.pack).map((r) => r.id)); stage.lists(); return own; }
+  async function loadOwn() { const l = await api('/player'); changedExpressions(l.changes); own = { ...l, expressions: await Promise.all(l.expressions.map(async (x) => ({ ...x, face: ready4((await api(`/c/item/${x.id}`)).tree.own?.face) }))) }; for (const k of ['hair', 'face']) changedStyles(k, own[k].map((r) => r.id)); changedStyles('skin', own.skin.map((r) => r.id)); stage.lists(); return own; }
   /** An expression's frames as its item has them, ready to draw. */
   function ready4(face) { if (!face) return null; const n = structuredClone(face); for (const [f, v] of Object.entries(n)) if (isCanvas(v?.face)) Object.assign(v.face, { _kind: 'expr', _part: `${f}/face` }); return prepare(n, 'Item'); }
   const find = h('input', { type: 'search', placeholder: 'Number or name', 'aria-label': 'Find by number or name', oninput: (e) => lookup(e.target.value) });
@@ -82,17 +82,17 @@ export function playerTab(host) {
   const leave = async () => !changed || ask('It has changes that aren’t saved. Leave them?', 'Leave them');
   async function open(k, id) {
     if (!await leave()) return;
-    try { const r = await api(`/c/${k}/${id}`); show(r); if (r.state.pack && k === 'face') { await findEyes(); if (rec === r) draw(); } } catch (e) { fail(e); }
+    try { const r = await api(`/c/${k}/${id}`); show(r); if (r.from === 'assets' && k === 'face') { await findEyes(); if (rec === r) draw(); } } catch (e) { fail(e); }
   }
   function show(next, isNew = false) {
     if (rec) forgetStyle(rec.kind, rec.id);
     rec = next; game = null; changed = isNew; at = null; live = null; group = rec.kind === 'face' ? 'default' : null; undo.length = redo.length = 0; last = snap();
     colour = rec.kind === 'hair' || rec.kind === 'face' ? rec.tree.own.base : 0;
-    kind = sectionOf(rec); if ((showGame === 'pack' && !rec.state.pack && !rec.origin) || (showGame === 'game' && !emoteOf(rec.kind, rec.id) && rec.kind !== 'hits')) showGame = 'all'; stage.pick(null); stage.under(null); stage.setExpr(kind === 'expr' ? exprKey(rec) : ''); stage.hold(null);
+    kind = sectionOf(rec); if ((showGame === 'pack' && !rec.state.pack && !rec.origin) || (showGame === 'game' && !emoteOf(rec.kind, rec.id) && rec.kind !== 'hits' && !theirs())) showGame = 'all'; stage.pick(null); stage.under(null); stage.setExpr(kind === 'expr' ? exprKey(rec) : ''); stage.hold(null);
     if (isStyle(rec.kind)) keepStyle(rec.kind, rec.id); else sell.opened();
     draw(); lookup(find.value = '');
   }
-  /** One of the game's, to look at. */
+  /** One of the game's that an imported one shares its number with, to look at. */
   async function lookAt(k, r) {
     if (!await leave()) return;
     if (rec) forgetStyle(rec.kind, rec.id);
@@ -311,6 +311,8 @@ export function playerTab(host) {
   const body = () => ({ tree: rec.tree, words: rec.words });
   /** Whether it is an imported one with nothing of yours in it: publishing it puts it in the game as it came. */
   const asCame = () => !!rec.state.pack && !changed && !rec.state.draft && !rec.state.live;
+  /** Whether it is one of the game's own under its own number: what is published of it is in the original's place. */
+  const theirs = () => isStyle(rec.kind) && !rec.state.pack && !!rec.state.assets;
   /** Whether players have it: published, or imported and not taken out. */
   const inGame = () => !!rec.state.live || (!!rec.state.pack && !rec.state.off);
   /** An imported one as it came: without your changes, and in the game. */
@@ -334,6 +336,7 @@ export function playerTab(host) {
       if (!with2) return;
       rec.state = await api(`/c/${rec.kind}/${rec.id}/publish`, { method: 'POST', body: asCame() ? {} : body() }); changed = false; drawHead(); lookup(find.value);
       if (!isStyle(rec.kind)) { sell.published(with2); return; }
+      if (theirs()) { restartNotice(`${rec.words.name} is published to the customs folder: everyone who has it wears yours now, in place of the game’s own. Unpublish brings that back.`); return; }
       restartNotice(`${rec.words.name} is published to the customs folder. Nobody gets it by itself: offer it in a beauty parlour, or sell a coupon for it.`);
     } catch (e) { fail(e); }
   }
@@ -368,7 +371,7 @@ export function playerTab(host) {
       try { rec.state = await api(`/c/${rec.kind}/${rec.id}/live`, { method: 'DELETE' }); if (!rec.state.draft) await save(); drawHead(); lookup(find.value); toast('It is unpublished. Your draft is still here.'); } catch (e) { fail(e); }
       return;
     }
-    if (!await ask(`Take it out of the game? Characters who have it look plain until it is published again: ${rec.kind === 'skin' ? 'the first skin' : `the first ${rec.kind}`} of the game’s is shown in its place.${await usedBy()}`, 'Unpublish')) return;
+    if (!await ask(theirs() ? 'Take the change out of the game? The game’s own is shown again.' : `Take it out of the game? Characters who have it look plain until it is published again: ${rec.kind === 'skin' ? 'the first skin' : `the first ${rec.kind}`} of the game’s is shown in its place.${await usedBy()}`, 'Unpublish')) return;
     try { rec.state = await api(`/c/${rec.kind}/${rec.id}/live`, { method: 'DELETE' }); if (!rec.state.draft && !rec.state.pack) { await save(); } drawHead(); lookup(find.value); restartNotice(`${rec.words.name || NAMES[rec.kind]} is unpublished. ${rec.state.pack ? 'It is still here, under Imported: Publish puts it back.' : 'Your draft is still here.'}`); } catch (e) { fail(e); }
   }
   async function discard() {
@@ -377,14 +380,14 @@ export function playerTab(host) {
       const { kind: k, id, state } = rec;
       if (state.draft) await api(`/c/${k}/${id}/draft`, { method: 'DELETE' });
       forgetStyle(k, id); changed = false; rec = null;
-      if (state.live || state.pack) await open(k, id); else { draw(); lookup(find.value); }
-      toast(state.live ? 'Your draft is gone. This is what is published.' : state.pack ? 'Your draft is gone. This is how it was imported.' : 'It is gone.');
+      if (state.live || state.pack || state.assets) await open(k, id); else { draw(); lookup(find.value); }
+      toast(state.live ? 'Your draft is gone. This is what is published.' : state.pack ? 'Your draft is gone. This is how it was imported.' : state.assets ? 'Your draft is gone. This is the game’s own.' : 'It is gone.');
     } catch (e) { fail(e); }
   }
   /** Rid of it altogether: out of the game, and its draft too. */
   async function remove() {
     const { kind: k, id, state } = rec, name = (k === 'salon' ? sell.npcName() : rec.words?.name) || gameName(k, id) || nameOfKind(rec);
-    if (!await ask(`Delete ${name} (${id})? ${state.live ? `It is taken out of the game and your draft goes too.${gameName(k, id) ? ' The game’s own is shown again.' : ''}` : 'It is not in the game; what you made is gone then.'} This can’t be undone.${state.live && isStyle(k) ? `\nCharacters who have it get the first ${k === 'skin' ? 'skin' : k} of the game’s in its place.` : ''}${isStyle(k) ? await usedBy() : ''}`, 'Delete it', true)) return;
+    if (!await ask(`Delete ${name} (${id})? ${state.live ? `It is taken out of the game and your draft goes too.${gameName(k, id) || theirs() ? ' The game’s own is shown again.' : ''}` : 'It is not in the game; what you made is gone then.'} This can’t be undone.${state.live && isStyle(k) && !theirs() ? `\nCharacters who have it get the first ${k === 'skin' ? 'skin' : k} of the game’s in its place.` : ''}${isStyle(k) && !theirs() ? await usedBy() : ''}`, 'Delete it', true)) return;
     try {
       if (state.live) await api(`/c/${k}/${id}/live`, { method: 'DELETE' });
       if ((await api(`/c/${k}/${id}/state`)).draft) await api(`/c/${k}/${id}/draft`, { method: 'DELETE' });
@@ -406,10 +409,10 @@ export function playerTab(host) {
     if (game) { own(`${game.name || NAMES[game.kind]} (${game.id})`, 'The game’s own', 'Copy into one of my own', copyGame); return; }
     if (!rec) { topBar(head, { open: false }); return; }
     topBar(head, { name: `${(rec.kind === 'salon' ? sell.npcName() : rec.words?.name) || gameName(rec.kind, rec.id) || nameOfKind(rec)}${rec.kind === 'emote' || rec.kind === 'hits' ? '' : ` (${rec.id})`}`,
-      about: [h('span', { class: `chip${changed ? ' warn' : ''}` }, changed ? 'Unsaved changes' : rec.state.draft ? 'Draft saved' : 'No changes'), h('span', { class: `chip${inGame() ? ' on' : ''}` }, inGame() ? 'Published' : rec.state.pack ? 'Imported, not in the game yet' : 'Not in the game yet')],
+      about: [h('span', { class: `chip${changed ? ' warn' : ''}` }, changed ? 'Unsaved changes' : rec.state.draft ? 'Draft saved' : 'No changes'), h('span', { class: `chip${inGame() ? ' on' : ''}` }, inGame() ? 'Published' : rec.state.pack ? 'Imported, not in the game yet' : theirs() ? 'The game’s own' : 'Not in the game yet')],
       undo: { can: undo.length, run: () => step(undo, redo) }, redo: { can: redo.length, run: () => step(redo, undo) },
       pictures, exportZip, gif, json: openJson, save, publish,
-      more: [rec.state.pack ? ['Copy into one of my own', copyGame] : isStyle(rec.kind) ? ['Change number...', changeNumber] : null, ['Unpublish', unpublish, !inGame()], rec.state.pack ? ['Put it back as imported', asImported, asCame(), 'Without your changes'] : null, [rec.state.draft ? 'Throw my draft away' : 'Undo my changes', discard, !rec.state.draft && !changed], rec.state.pack ? null : ['Delete', remove, false, 'Be rid of it: out of the game, and your draft too', 'danger']] });
+      more: [rec.state.pack || theirs() ? ['Copy into one of my own', copyGame] : isStyle(rec.kind) ? ['Change number...', changeNumber] : null, ['Unpublish', unpublish, !inGame()], rec.state.pack ? ['Put it back as imported', asImported, asCame(), 'Without your changes'] : null, [rec.state.draft ? 'Throw my draft away' : 'Undo my changes', discard, !rec.state.draft && !changed], rec.state.pack || (theirs() && !rec.state.draft && !rec.state.live) ? null : ['Delete', remove, false, 'Be rid of it: out of the game, and your draft too', 'danger']] });
   }
 
   // ---------------------------------------------------------------- the panel
@@ -554,7 +557,7 @@ export function playerTab(host) {
     if (game.kind === 'hits') return sell.hits.gamePanel();
     if (game.emote) return [h('p', null, `${game.name}: ${game.emote.how}. This is how the game has it, on the face the character wears.`), h('p', { class: 'muted' }, 'Every face of the game has its own pictures for it. Change it, then say who shows it: every face, only some, or every face with its own pictures and other times.'), btn('Change it', () => startChange(game.emote), { class: 'primary' }), h('p', { class: 'muted' }, 'It starts from the face the character wears now: put on another below, if you want to start from that.')];
     const { kind: k, colours: l } = game;
-    return [h('p', null, 'This is one of the game’s own: it stays as it is. Copy it to change it.'), l.length > 1 ? group2(k === 'face' ? 'Its eye colours' : 'Its colours', h('div', { class: 'pl-colours' }, l.map((n) => btn([h('span', { class: 'pl-dot', style: { background: coloursFor(k)[styleOf(k, n).colour]?.[1] || '#888' } }), coloursFor(k)[styleOf(k, n).colour]?.[0] || n], () => { game.id = n; draw(); }, { class: n === game.id ? 'on' : null, 'aria-pressed': n === game.id })))) : null, btn('Copy into one of my own', copyGame, { class: 'primary' })];
+    return [h('p', null, 'An imported one has this number too, so this one stays as it is. Copy it to change it.'), l.length > 1 ? group2(k === 'face' ? 'Its eye colours' : 'Its colours', h('div', { class: 'pl-colours' }, l.map((n) => btn([h('span', { class: 'pl-dot', style: { background: coloursFor(k)[styleOf(k, n).colour]?.[1] || '#888' } }), coloursFor(k)[styleOf(k, n).colour]?.[0] || n], () => { game.id = n; draw(); }, { class: n === game.id ? 'on' : null, 'aria-pressed': n === game.id })))) : null, btn('Copy into one of my own', copyGame, { class: 'primary' })];
   }
   function panel(typing = false) {
     const top = side.scrollTop;

@@ -651,7 +651,7 @@ Each pet that can wear it has its animations here, by the pet's number, with a p
 
 ## Hair, faces and skin colours
 
-**Number:** hair 35000 to 39990, by tens; faces 22050 to 29099, the last two digits 50 to 99; skin colours 20 to 99. **Name page:** `name`, without the colour. A colour of a hair is its number plus 0 to 9, one of a face its number plus 0 to 900 by hundreds.
+**Number:** hair 35000 to 39990, by tens; faces 22050 to 29099, the last two digits 50 to 99; skin colours 20 to 99. **Name page:** `name`, without the colour. A colour of a hair is its number plus 0 to 9, one of a face its number plus 0 to 900 by hundreds. One of the game's own keeps its number: published, it takes the place of the game's file in the customs folder, and a colour nothing was done to stays the game's; unpublished, the game's own is back.
 
 ```json
 {

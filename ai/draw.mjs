@@ -97,9 +97,9 @@ export async function putOwn(k, id, tree) {
   }
   for (const f of made.files) a.jsonCache.set(f.rel, Promise.resolve(prepare(f.tree, 'Character')));
 }
-/** The person's own among what a character is. */
+/** The person's own among what a character is, and the game's own they changed. */
 async function ownStyles(look) {
-  for (const k of ['hair', 'face', 'skin']) { const n = look[k]; if (n === undefined || !isOwn(k, styleOf(k, n).id)) continue; const { id } = styleOf(k, n), r = await recordOf(k, id); if (r) await putOwn(k, id, r.tree); }
+  for (const k of ['hair', 'face', 'skin']) { const n = look[k]; if (n === undefined) continue; const { id } = styleOf(k, n), r = await recordOf(k, id); if (r && (isOwn(k, id) || r.state?.draft || r.state?.live)) await putOwn(k, id, r.tree); }
 }
 /** A character put together: { skin, hair, face, equips, gender }; `worn`: equips not saved yet, by number. */
 export async function character(look, worn = null) {

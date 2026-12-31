@@ -348,7 +348,7 @@ export class MapDoc {
     const out = [], t = this.tree, fhs = this.footholds(), ids = new Set(fhs.map((f) => f.id));
     if (!t.info || typeof t.info !== 'object') out.push({ bad: true, text: 'The map has no info.' });
     if (!fhs.length) out.push({ bad: true, text: 'There is no ground: the map needs at least one foothold.' });
-    if (!t.portal || !entries(t.portal).some(([, p]) => p.pt === 0)) out.push({ bad: true, text: 'There is no place to arrive: add a portal of type 0 (sp).' });
+    if (!t.portal || !entries(t.portal).some(([, p]) => p.pt === 0)) out.push({ bad: true, text: 'There is no place to arrive: add a portal of type 0 (sp). Without one nobody can get in.' });
     if (t.info && !Number.isFinite(t.info.returnMap)) out.push({ bad: true, text: 'info has no returnMap.' });
     if (!t.miniMap && !(Number.isFinite(t.info?.VRLeft) && t.info.VRRight > t.info.VRLeft)) out.push({ bad: false, text: 'The map has neither view limits (VRLeft, VRRight, VRTop, VRBottom) nor a minimap, so the server can’t tell how big it is.' });
     const dup = new Set();
@@ -358,10 +358,11 @@ export class MapDoc {
       for (const k of ['prev', 'next']) if (f.n[k] && !ids.has(f.n[k])) out.push({ bad: false, text: `Foothold ${f.id}’s ${k} is ${f.n[k]}, which isn’t there.`, path: f.path });
     }
     for (const [k, n] of entries(t.life)) {
-      if (!/^\d+$/.test(String(n.id))) out.push({ bad: true, text: `Life ${k} has no id.`, path: ['life', k] });
+      if (!/^\d+$/.test(String(n.id).trim())) out.push({ bad: true, text: `Life ${k} has no id.`, path: ['life', k] });
       if (!ids.has(n.fh)) out.push({ bad: false, text: `${n.type === 'm' ? 'Monster' : 'NPC'} ${n.id} (life ${k}) stands on no foothold.`, path: ['life', k] });
       for (const f of ['x', 'y', 'cy', 'fh', 'rx0', 'rx1']) if (!Number.isFinite(n[f])) { out.push({ bad: true, text: `Life ${k} has no ${f}: the server needs it.`, path: ['life', k] }); break; }
     }
+    for (const [k, n] of entries(t.reactor)) if (!/^\d+$/.test(String(n.id).trim())) out.push({ bad: true, text: `Reactor ${k} has no number (Which one): the map comes without it.`, path: ['reactor', k] });
     const names = new Map();
     for (const [k, p] of entries(t.portal)) {
       if (p.pt !== 0 && p.pt !== 6) { if (names.has(p.pn)) out.push({ bad: false, text: `Two portals are named ${p.pn}.`, path: ['portal', k] }); names.set(p.pn, k); }

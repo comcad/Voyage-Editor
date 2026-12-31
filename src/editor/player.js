@@ -217,6 +217,11 @@ export function sourcesOf(k, tree) {
 }
 export const GAME_SKINS = { 0: 'Light', 1: 'Tanned', 2: 'Dark', 3: 'Pale', 4: 'Blue', 5: 'Green', 9: 'White', 10: 'Pink', 11: 'Brown' };
 const skinLike = (own) => (Object.hasOwn(GAME_SKINS, own?.like) ? Number(own.like) : 0);
+/** Whether what a style's colours have in common is still as this file of the game's has it. */
+function sameShape(k, tree, first) {
+  const plain = (t) => { const o = structuredClone(t); delete o.own; return JSON.stringify(k === 'hair' ? foldPoses(o) : o, (key, v) => (key === '_at' ? undefined : v)); };
+  return plain(tree) === plain(first);
+}
 /**
  * All a style is in the game: { files: [{ rel, tree, colour }], paints } (see inColour()). `file(rel)` gives a file of
  * the game's; `colours`: only these.
@@ -237,8 +242,12 @@ export function makeStyle(k, id, tree, file, colours = null) {
     }
     return { files, paints };
   }
-  for (const [c] of coloursOf(tree)) {
+  // (one of the game's, changed under its own number: a colour nothing was done to is the game's file as it is)
+  const like = Number(tree.own?.like) || 0, first = like && styleOf(k, like).id === id ? file(styleFile(k, inColourNo(k, id, tree.own.base || 0))) : null, asIs = !!first && sameShape(k, tree, first);
+  for (const [c, set] of coloursOf(tree)) {
     if (colours && !colours.includes(c)) continue;
+    const theirs = asIs && Number(set.game) === inColourNo(k, id, c) && !set.paint && !Object.keys(set.pics || {}).length ? file(styleFile(k, Number(set.game))) : null;
+    if (theirs) { files.push({ rel: styleFile(k, inColourNo(k, id, c)), tree: structuredClone(theirs), colour: c }); continue; }
     const made = inColour(k, tree, c, file);
     files.push({ rel: styleFile(k, inColourNo(k, id, c)), tree: made.tree, colour: c });
     paints.push(...made.paints);

@@ -23,12 +23,19 @@ export function addPlayer(CustomStore, { readJson, bad }) {
   const stamp = (file) => { try { const s = fs.statSync(file); return `${Math.round(s.mtimeMs).toString(36)}.${s.size}`; } catch { return '0'; } };
   Object.assign(CustomStore.prototype, {
     /** Refuses a number a style of yours can't have. */
-    checkStyle(k, id) { if (isStyle(k) && !isOwn(k, id) && !(this.packOf(k, id) && styleOf(k, id).id === id)) throw bad(NUMBERS[k]); },
+    checkStyle(k, id) { if (isStyle(k) && !isOwn(k, id) && !(styleOf(k, id).id === id && (this.packOf(k, id) || this.gameFirst(k, id) !== null))) throw bad(NUMBERS[k]); },
+    /** The number of the first colour the game itself has of a style, or null when it isn't one of the game's. */
+    gameFirst(k, id) {
+      if (k === 'skin') return Object.hasOwn(GAME_SKINS, id) ? id : null;
+      if (isOwn(k, id)) return null;
+      for (let c = 0; c < 10; c++) if (fs.existsSync(path.join(this.assets, `${styleFile(k, inColourNo(k, id, c))}.json`))) return inColourNo(k, id, c);
+      return null;
+    },
     /** What is kept of a style, a salon or a coupon's item, made safe. */
     cleanPlayer(k, id, tree) {
       if (isStyle(k)) {
         // (an imported one can't take the number of one of the game's colours of the same face)
-        if (!isOwn(k, id)) for (const c of Object.keys(tree.own?.colours || {})) if (fs.existsSync(path.join(this.assets, `${styleFile(k, inColourNo(k, id, c))}.json`))) throw bad(`The game has ${k} ${inColourNo(k, id, c)} itself: that colour can’t be added here.`);
+        if (!isOwn(k, id) && this.packOf(k, id)) for (const c of Object.keys(tree.own?.colours || {})) if (fs.existsSync(path.join(this.assets, `${styleFile(k, inColourNo(k, id, c))}.json`))) throw bad(`The game has ${k} ${inColourNo(k, id, c)} itself: that colour can’t be added here.`);
         return cleanStyle(k, tree);
       }
       if (k === 'salon') return cleanSalon(tree);
@@ -55,7 +62,7 @@ export function addPlayer(CustomStore, { readJson, bad }) {
         if (!Number.isInteger(no) || isOwn(k, styleOf(k, no).id) || (of && (of === 'pack') !== !!came?.has(no))) continue;
         const { id } = styleOf(k, no), pack = !!came?.has(no), key2 = `${id}${pack ? ' pack' : ''}`, name = String(n?.name || ''), row = out.get(key2);
         const plain = k === 'hair' ? name.replace(/^(black|red|orange|blonde?|yellow|green|blue|purple|brown)\s+/i, '').trim() : name.replace(/\s*\([^)]*\)\s*$/, '');
-        if (row) { row.colours.push(no); if (!row.hit && (key.startsWith(words) || name.toLowerCase().includes(words))) row.hit = true; } else out.set(key2, { id, name: plain || name, ...(pack ? { pack: true, live: !this.packOff(k, id) } : {}), colours: [no], hit: !words || key.startsWith(words) || name.toLowerCase().includes(words) });
+        if (row) { row.colours.push(no); if (!row.hit && (key.startsWith(words) || name.toLowerCase().includes(words))) row.hit = true; } else out.set(key2, { id, name: plain || name, ...(pack ? { pack: true, live: !this.packOff(k, id) } : this.packOf(k, id) ? { shared: true } : {}), colours: [no], hit: !words || key.startsWith(words) || name.toLowerCase().includes(words) });
       }
       return [...out.values()].filter((r) => r.hit && fs.existsSync(this.baseFile(styleFile(k, Math.min(...r.colours))))).sort((a, b) => a.id - b.id).slice(0, limit).map(({ hit, ...r }) => ({ ...r, colours: r.colours.sort((a, b) => a - b) }));
     },

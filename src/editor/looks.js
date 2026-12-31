@@ -5,7 +5,6 @@
  * shows is under All the pictures. The phone's UI has screens of its own (looksphone.js). One look at a time is in the
  * game. With no look open, it is the game's own UI, to look through: what is changed there begins a look.
  */
-import { seeNow, whenSeen } from './see.js';
 import { petScreen } from './lookspots.js';
 import { h, fill, toast, dialog, settled, restartNotice, askedToOpen, download } from './ui.js';
 import { filesMoved } from './filebar.js';
@@ -318,7 +317,7 @@ export function looksTab(host, kind = 'ui') {
     const has = new Set([...changedNow()].map((p) => art.piece(p)?.base)), in2 = new Set([...has].flatMap((b) => users.get(b) || [])), c = rec.tree[EXTRA]?.windows || {};
     for (const b of places.querySelectorAll('[data-screen]')) { const s = screens.find((x) => x.id === b.dataset.screen), on = in2.has(s) || !!Object.keys(c[s.cls] || {}).length || !!own?.changedIn(s); b.lastChild.textContent = on ? '●' : ''; b.lastChild.title = on ? 'Changed' : ''; }
   }
-  function go(s) { own?.pick(null); screen = s; gallery = null; piece = null; part = null; art.live = null; if (scope === 'piece' && !isPlain(filter)) filter = { ...PLAIN }; if (using && !LOG && picking) { using = picking = false; } if (using && !LOG) play.open(s.id); drawPlaces(); drawMain(); }
+  function go(s) { own?.pick(null); screen = s; gallery = null; piece = null; part = null; art.live = null; if (scope === 'piece' && !isPlain(filter)) filter = { ...PLAIN }; if (using && picking) { using = picking = false; } if (using) play.open(LOG ? stepIn(s) : s.id); drawPlaces(); drawMain(); }
   function goGallery(g) { using = picking = false; own?.pick(null); gallery = g; screen = null; piece = null; part = null; art.live = null; drawPlaces(); drawMain(); }
   /** Shows a piece where it is: in a window that has it, else among all the pictures. */
   function jump(e) {
@@ -345,7 +344,7 @@ export function looksTab(host, kind = 'ui') {
     if (!rec) return;
     // (the running interface stays where it is: a frame that is moved starts again)
     if (work.parentNode !== main || side.parentNode !== main) fill(main, work, side);
-    const playing = using && !LOG;
+    const playing = using;
     main.classList.toggle('using', playing); under.hidden = playing;
     drawBar();
     if (play) play.show(playing && !main.closest('[hidden]'), onPhone);
@@ -355,16 +354,20 @@ export function looksTab(host, kind = 'ui') {
     drawSide();
   }
   // ---------------------------------------------------------------- the interface working
-  let using = !LOG, picking = false;   // using: the game's own interface runs here; picking: a click in it says what to edit
+  let using = true, picking = false;   // using: the game's own interface runs here; picking: a click in it says what to edit
   let gameAt = null;
-  const play = LOG ? null : lookPlay({ art, address: () => gameAt || `${location.protocol}//${location.hostname}:3000`, tree: () => (theirs || !rec ? {} : rec.tree), picked: (m) => editPicked(m),
+  /** Where the running login begins to show this screen: those further in are reached from the characters. */
+  const stepIn = (s) => (['title', 'world'].includes(s?.step) ? s.step : 'char');
+  const play = lookPlay({ art, login: LOG,
+    step: (id) => { if (!using || !LOG || screen?.step === id) return; const s = screens?.find((x) => x.step === id); if (s) { screen = s; drawPlaces(); } },
+    address: () => gameAt || `${location.protocol}//${location.hostname}:3000`, tree: () => (theirs || !rec ? {} : rec.tree), picked: (m) => editPicked(m),
     failed: (id) => { const s = screens.find((x) => x.id === id); if (using && s && s === screen) { toast(`${s.name} can’t be opened by itself in the running interface: here it is to edit.`); edit(); } } });
-  if (!LOG) api('/session').then((v) => { gameAt = v.game || null; }, () => {});
+  api('/session').then((v) => { gameAt = v.game || null; }, () => {});
   const work = h('div', { class: 'look-work' }, bar, under, play?.el);
   function edit() { using = false; picking = false; drawPlaces(); drawMain(); }
   /** Which of the windows in the list this is, for what the running interface says is open. */
   function screenOf(m, has = () => false) {
-    const all = screens.filter((s) => s.cls === m.cls);
+    const step = LOG && screens.find((s) => s.id === m.id)?.step, all = screens.filter((s) => s.cls === m.cls).sort((a, b) => (b.step === step) - (a.step === step));   // (on the login: those of the same step first)
     const TABS = { UserListWin: ['userlist.friend', 'userlist.party', 'userlist.guild', 'userlist.alliance', 'userlist.blacklist'], QuestWin: ['quest', 'quest.1'] };
     const want = m.cls === 'StatusBar' ? (m.menu === 'GameMenu' ? 'bar.menu' : m.menu === 'ShortCut' ? 'bar.shortcut' : m.target ? 'bar.target' : 'bar.main')
       : m.cls === 'EquipWin' ? (m.part === 'pet' ? 'equip.pets' : 'equip') : m.cls === 'InventoryWin' ? (m.full ? 'inventory.full' : 'inventory') : m.cls === 'StatWin' ? (m.detail ? 'stat.detail' : 'stat') : m.cls === 'SkillWin' ? (m.macro ? 'skill.macro' : 'skill') : TABS[m.cls]?.[m.tab] || m.id;
@@ -391,6 +394,9 @@ export function looksTab(host, kind = 'ui') {
       toast('That isn’t part of the interface (an item, a character): here is the window it is on.');
       return;
     }
+    own.at(s);
+    const said = own.sequence(s).find((x) => x.key && x.item?.text !== undefined && String(x.item.text).split('\n').includes(m.text));
+    if (said) { own.pick(said); drawSide(); redraw(); return; }
     const words = s.ops.filter((o) => o.k === 't'), o = nearest(words.filter((x) => x.t === m.text)) || nearest(words.filter((x) => Math.hypot(x.x - m.dx, x.y - m.dy) < 40));
     if (o && win.can()) choose(o);
   }
@@ -409,19 +415,18 @@ export function looksTab(host, kind = 'ui') {
     await dialog(`Add to ${on}`, (close) => h('div', { class: 'pick-list add-list' }, own.addList(at).map(([name, about, fn]) => h('button', { type: 'button', onclick: () => { close(true); pick(null); fn(); } }, h('strong', null, name), about ? h('span', { class: 'muted' }, about) : null))));
   }
   function drawBar() {
-    if (LOG) { drawBar2(null); return; }
-    const uses = h('div', { class: 'segmented look-uses', role: 'group', 'aria-label': 'Use it or edit it' }, [['use', 'Use it', 'The interface working, as players have it'], ['edit', 'Edit', using ? 'Then click the piece you want to change' : 'One window taken apart, to change its pieces']].map(([m, name, tip]) => { const on = using ? (picking ? m === 'edit' : m === 'use') : m === 'edit'; return h('button', { type: 'button', class: on ? 'on' : null, 'aria-pressed': on, title: tip, onclick: () => {
-      if (m === 'use') { const was = using; using = true; picking = false; if (!was && gallery) { gallery = null; screen = screens[0]; } if (!was && !onPhone) play.open(screen.id); drawPlaces(); drawMain(); } else if (using && !onPhone) { picking = true; drawBar(); play.pick(true); } else if (using) edit();
+    const uses = h('div', { class: 'segmented look-uses', role: 'group', 'aria-label': 'Try it or edit it' }, [['use', 'Try it', LOG ? 'The login working, from the title to the characters' : 'The interface working, as players have it'], ['edit', 'Edit', using ? 'Then click the piece you want to change' : `One ${LOG ? 'screen' : 'window'} taken apart, to change its pieces`]].map(([m, name, tip]) => { const on = using ? (picking ? m === 'edit' : m === 'use') : m === 'edit'; return h('button', { type: 'button', class: on ? 'on' : null, 'aria-pressed': on, title: tip, onclick: () => {
+      if (m === 'use') { const was = using; using = true; picking = false; if (!was && gallery) { gallery = null; screen = screens[0]; } if (!was && !onPhone) play.open(LOG ? stepIn(screen) : screen.id); drawPlaces(); drawMain(); } else if (using && !onPhone) { picking = true; drawBar(); play.pick(true); } else if (using) edit();
     } }, name); }));
     if (!using) { drawBar2(uses); return; }
-    fill(bar, uses, onPhone ? null : h('button', { type: 'button', class: 'look-add', onclick: addOne, title: 'A picture, text, a button that opens something, a bar: on the window that is open' }, '+ Add'),
+    fill(bar, uses, onPhone ? null : h('button', { type: 'button', class: 'look-add', onclick: addOne, title: LOG ? 'A picture or text on the screen that is open' : 'A picture, text, a button that opens something, a bar: on the window that is open' }, '+ Add'),
       picking ? h('span', { class: 'chip on' }, 'Click the piece you want to change') : null,
       h('div', { class: 'segmented', role: 'group', 'aria-label': 'Which look to show' }, [[false, 'Yours'], [true, 'The game’s']].map(([v, name]) => h('button', { type: 'button', class: v === theirs ? 'on' : null, 'aria-pressed': v === theirs, onclick: () => { theirs = v; drawBar(); play.touched(); } }, name))),
       h('select', { 'aria-label': 'The player’s window', title: 'How large the player’s window is', onchange: (e) => { play.size = e.target.value; } }, (onPhone ? PHONES : SIZES).map(([v, name]) => h('option', { value: v, selected: v === play.size }, name))),
-      h('span', { class: 'spacer' }), h('button', { type: 'button', onclick: () => play.closeAll() }, 'Close all windows'));
+      h('span', { class: 'spacer' }), LOG ? h('button', { type: 'button', onclick: () => play.again(), title: 'From the title, with the first characters again' }, 'Start again') : h('button', { type: 'button', onclick: () => play.closeAll() }, 'Close all windows'));
   }
   function drawBar2(uses) {
-    const screened = screen || onPhone, modes = [['pick', 'Pick', 'Click a piece to change it'], ['move', 'Move', LOG ? 'Drag anything to another place, or across the background to take in all that is there' : 'Drag anything to another place, or across the background to take in all that is there'], ['try', 'Try it', onPhone ? 'Press the buttons to see how they look held down' : 'Point at buttons and press them, as in the game']];
+    const screened = screen || onPhone, modes = [['pick', 'Pick', 'Click a piece to change it'], ['move', 'Move', 'Drag anything to another place, or across the background to take in all that is there']];
     fill(bar, uses, screen && !onPhone ? h('button', { type: 'button', class: 'look-add', onclick: addOne, title: LOG ? 'A picture or text on this screen' : 'A picture, text, a button that opens something, a bar: on this window, on the piece that is picked' }, '+ Add') : null,
       screened ? h('div', { class: 'segmented', role: 'group', 'aria-label': 'What the mouse does' }, modes.map(([m, name, tip]) => h('button', { type: 'button', class: m === mode ? 'on' : null, 'aria-pressed': m === mode, title: tip, onclick: () => { mode = m; over = null; drawBar(); redraw(); if (onPhone) phone.marks(); } }, name))) : h('strong', null, gallery ? `${gallery.under ? nameOf(`${gallery.rel}/${gallery.under}`) : FILES[gallery.rel]}` : ''),
       h('div', { class: 'segmented', role: 'group', 'aria-label': 'Which look to show' }, [[false, 'Yours'], [true, 'The game’s']].map(([v, name]) => h('button', { type: 'button', class: v === theirs ? 'on' : null, 'aria-pressed': v === theirs, onclick: () => { theirs = v; drawBar(); redraw(); if (onPhone) phone.dress(); else if (gallery) drawGallery(); } }, name))),
@@ -534,7 +539,6 @@ export function looksTab(host, kind = 'ui') {
     for (const [d, strong] of sel) dash(d, strong);
     if (win?.sel?.thing) for (const d of win.selRects()) dash(d, true);
     // (pieces with nothing on them to see: a line around where they are)
-    if (seeNow().edges && mode !== 'try') { g.strokeStyle = '#ff2fa0'; g.setLineDash([2, 2]); for (const o of all) { const d = !o.key && o.k === 'i' && placed(o); if (!d?.node || d.hide || !clearAll(o, d)) continue; const b = seen(d, putOf(o)); g.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); } g.setLineDash([]); }
     if (win?.spotsNow && mode === 'move' && screen) for (const s of win.spotsNow()) { const on = spotOver && s.name === spotOver; g.strokeStyle = on ? '#1f66bd' : 'rgba(31, 102, 189, 0.55)'; g.setLineDash(on ? [] : [2, 2]); g.strokeRect(s.box.x + 0.5, s.box.y + 0.5, s.box.w - 1, s.box.h - 1); g.setLineDash([]); if (on) { g.fillStyle = 'rgba(31, 102, 189, 0.16)'; g.fillRect(s.box.x, s.box.y, s.box.w, s.box.h); } }
     if (marquee) dash(marquee, true);
     if (own?.sel && mode !== 'try') { const e = all.find((o) => o.key === own.sel.key), d = e && own.boxAt(e); if (d) dash(seen(d, putOf(e)), true); }
@@ -546,18 +550,6 @@ export function looksTab(host, kind = 'ui') {
   const probe = canvasOf(1, 1).getContext('2d', { willReadFrequently: true });
   /** A colour as the game's canvas says it, which a rule's tint goes by. */
   function solid(c) { probe.fillStyle = '#000'; probe.fillStyle = c; return probe.fillStyle; }
-  const clears = new Map();
-  /** Whether a piece's picture is see-through (or as good as) all over. */
-  function clearAll(o, d) {
-    if (clears.has(d.url)) return clears.get(d.url);
-    const img = art.image(d.url);
-    if (!img) return false;
-    const c = canvasOf(d.node._w, d.node._h), x = c.getContext('2d'); x.drawImage(img, 0, 0);
-    const a = x.getImageData(0, 0, c.width, c.height).data; let is = true;
-    for (let i = 3; i < a.length; i += 4) if (a[i] > 24) { is = false; break; }
-    clears.set(d.url, is); return is;
-  }
-  whenSeen(() => redraw());
   /** The pieces under a point, the one on top first; one that is see-through there comes after those that aren't. */
   function under2(sx, sy) {
     const solid = [], clear = [], add = (list, o) => { if (o.group) { const g = win.groupOp(o.group); if (!solid.includes(g)) list.push(g); } if (o.k !== 'i' || placeOf(o.p)) list.push(o); };   // (a character comes before the pieces it is of)

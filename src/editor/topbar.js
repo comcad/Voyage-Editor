@@ -1,11 +1,10 @@
 /**
  * The bar over what is open, the same on every tab: its name on the left, and on the right, always in the same places,
- * Pictures, Export zip, Download GIF, JSON, Save, Publish, See-through (how see-through pictures are shown) and More. One that can't do anything here is greyed out and
+ * Pictures, Export zip, Download GIF, JSON, Save, Publish, and More. One that can't do anything here is greyed out and
  * says why; it is never left out, so that none of the others move. What only some tabs have (Undo, Music) stands before
  * them. Under it: the ways to look at it, and how it stands (saved, published).
  */
 import { h, fill, menuInView } from './ui.js';
-import { seeRows } from './see.js';
 
 const NONE = 'Open something first';
 const button = (label, fn, title, more = {}) => h('button', { type: 'button', disabled: !fn, title: title || null, onclick: fn || null, ...more }, label);
@@ -41,7 +40,6 @@ export function topActions(o) {
     button('JSON...', o.json, tell('json', 'Change it by hand, as JSON')),
     button('Save', o.save, tell('save', 'Keep it as your draft (Ctrl+S)'), { class: 'primary' }),
     button('Publish', o.publish, tell('publish', 'Put it in the game (the customs folder): players get it after a restart')),
-    menuButton('See-through', seeRows),
     menuButton('More', o.more || [], o.more ? '' : why('more')));
 }
 

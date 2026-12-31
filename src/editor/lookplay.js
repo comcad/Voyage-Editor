@@ -1,18 +1,20 @@
 /**
- * The UI tab's "Use it": the game's own interface in a frame, run by Voyage-Client itself (its page with ?ui: no sign-in,
+ * The UI tab's "Try it": the game's own interface in a frame, run by Voyage-Client itself (its page with ?ui: no sign-in,
  * a character made up there), with the look being made on it. Everything in it works as it does for a player. What is said
- * to it and what it answers is at the top of the client's src/app/tryui.js.
+ * to it and what it answers is at the top of the client's src/app/tryui.js. The Login screens tab's "Try it" is the same with
+ * ?ui=login: the login from its title to the characters (src/app/trylogin.js).
  */
 import { lookPictures } from './api.js';
 import { h, fill } from './ui.js';
 
-const EXTRA = 'UI/CustomUI.img', PIC = /^_custom\/ui\/(.+)\.png$/;
+const PIC = /^_custom\/ui\/(.+)\.png$/;
 /** How large the player's window is taken to be: 0 for the room there is. */
 export const SIZES = [['0', 'As large as fits'], ['800x600', '800×600'], ['1024x768', '1024×768'], ['1280x720', '1280×720'], ['1366x768', '1366×768'], ['1920x1080', '1920×1080']];
 export const PHONES = [['844x390', 'Phone, 844×390'], ['667x375', 'Small phone, 667×375'], ['1024x768', 'Tablet, 1024×768']];
 
-/** `t`: { address(), art, tree(): the look's tree (or {} for the game's own), picked(m), failed(id) }. */
+/** `t`: { address(), art, tree(): the look's tree (or {} for the game's own), picked(m), failed(id), login, step(id) }. */
 export function lookPlay(t) {
+  const EXTRA = t.login ? 'UI/CustomLogin.img' : 'UI/CustomUI.img', what = t.login ? 'login' : 'interface';
   const note = h('div', { class: 'play-note', role: 'status' }), hold = h('div', { class: 'play-hold' }), el = h('div', { class: 'look-play', hidden: true }, hold, note);
   let frame = null, ready = false, phone = false, size = '0', last = null, open = [], worn = null, pick = false, timer = 0, late = 0, ask = null;
   const kept = new Map();   // pictures as they were fetched, by name
@@ -24,7 +26,7 @@ export function lookPlay(t) {
   async function look(custom = []) {
     const tree = t.tree(), out = {}, names = new Set();
     for (const rel of new Set([...Object.keys(tree), ...custom])) {
-      if (!rel.startsWith('UI/')) continue;
+      if (!t.login && !rel.startsWith('UI/')) continue;
       if (rel === EXTRA) { if (tree[rel]) out[rel] = tree[rel]; continue; }
       if (!t.art.base.has(rel)) continue;
       out[rel] = tree[rel] ? t.art.merged(rel, tree[rel]) : t.art.base.get(rel);
@@ -35,7 +37,7 @@ export function lookPlay(t) {
     for (const [n, bytes] of await lookPictures(ask2)) { kept.set(n, new Blob([bytes], { type: 'image/png' })); pictures[n] = kept.get(n); }
     return { tree: out, pictures };
   }
-  let custom = [];
+  let custom = [], begun = null;   // begun: the login's step it was started at
   addEventListener('message', async (e) => {
     if (!frame || e.source !== frame.contentWindow || !e.data?.ui) return;
     const m = e.data;
@@ -43,10 +45,11 @@ export function lookPlay(t) {
       clearTimeout(late); custom = m.custom || [];
       say('Putting your look on...');
       const p = print();
-      try { const l = await look(custom); worn = p; post({ ui: 'look', ...l, open }); } catch (err) { say(`The look could not be put on: ${err.message}`); }
-    } else if (m.ui === 'ready') { ready = true; say(''); if (last && !open.some(([k]) => k === last)) post({ ui: 'open', id: last }); if (pick) post({ ui: 'pick', on: true }); if (worn !== print()) wear(); }
+      try { const l = await look(custom); worn = p; post({ ui: 'look', ...l, open: t.login ? [begun = last] : open }); } catch (err) { say(`The look could not be put on: ${err.message}`); }
+    } else if (m.ui === 'ready') { ready = true; say(''); if (t.login && last && last !== begun) post({ ui: 'open', id: last }); if (last && !t.login && !open.some(([k]) => k === last)) post({ ui: 'open', id: last }); if (pick) post({ ui: 'pick', on: true }); if (worn !== print()) wear(); }
     else if (m.ui === 'worn') say('');
-    else if (m.ui === 'again') { open = m.open || []; start(); }
+    else if (m.ui === 'again') { open = m.open || []; if (t.login) last = open[0]; start(); }
+    else if (m.ui === 'step') t.step?.(m.id);
     else if (m.ui === 'opened') { if (!m.ok) { last = null; t.failed(m.id); } }
     else if (m.ui === 'top') { ask?.(m); ask = null; }
     else if (m.ui === 'picked') t.picked(m);
@@ -54,9 +57,9 @@ export function lookPlay(t) {
   function start() {
     ready = false; worn = null;
     frame?.remove();
-    frame = h('iframe', { class: 'play-frame', title: 'The game’s interface, working', src: `${t.address()}/?ui${phone ? '&phone' : ''}`, allow: 'autoplay' });
+    frame = h('iframe', { class: 'play-frame', title: `The game’s ${what}, working`, src: `${t.address()}/?ui${t.login ? '=login' : phone ? '&phone' : ''}`, allow: 'autoplay' });
     fill(hold, frame);
-    fit(); say('Starting the interface...');
+    fit(); say(`Starting the ${what}...`);
     clearTimeout(late);
     late = setTimeout(() => say(h('span', null, `The game doesn’t answer at ${t.address()}. Is Voyage-Client running and up to date? If players open it at another address, put that in Editor.GameUrl in conf/editor.conf.`)), 15000);
   }
@@ -87,6 +90,8 @@ export function lookPlay(t) {
       if (onPhone !== phone) { phone = onPhone; size = phone ? PHONES[0][0] : '0'; last = null; open = []; start(); } else if (!frame?.isConnected) start(); else { fit(); wear(); }
     },
     touched() { clearTimeout(timer); timer = setTimeout(wear, 350); },
+    /** Starts it again, from the beginning. */
+    again() { last = null; open = []; start(); },
     open(id) { last = id; if (ready) post({ ui: 'open', id }); },
     closeAll() { last = null; post({ ui: 'close' }); },
     pick(on) { pick = on; if (ready) post({ ui: 'pick', on }); },

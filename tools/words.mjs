@@ -49,9 +49,11 @@ for (const [r, s] of files(path.join(client, 'src'), '.js')) {
   if (/^(?:debug|ui\/gm|net|app\/(?:try|build|config)|data\/locale|social\/emoji|ui\/kit\/look)/.test(r)) continue;
   for (const t of textsIn(s)) {
     if (t.same || t.by.some((b, i) => i < 2 && DEAF.test(b))) continue;
-    const v = t.text;
+    let n = 0;   // (what the client puts in the place of a %s or a %d is one more thing that changes)
+    const v = /%[sd]/.test(t.text) && !/\{\d+\}/.test(t.text) ? t.text.replace(/%[sd]/g, () => `{${++n}}`) : t.text;
+    if (/<svg|<path|<rect|viewport-fit|gradient\(|\bopacity=|^\((?:pointer|orientation|display-mode)|\d+ ?px |\}px |^\[assets\]/.test(v)) continue;
     if (/\.img|\.(?:png|js|json|mp3)\b|^[a-z]+[A-Z(]|\bpx\b|sans-serif|rgba?\(|^#[0-9a-f]{3,8}$|^\/|https?:|\bmh-|Max-Age|^Tahoma$|^[\w-]+\/[\w/{}.-]*$|[{};]\s*$|^[.#@][a-z-]+[ .:>{]|^--|=>/.test(v.replace(/\{\d+\}/g, 'X'))) continue;
-    for (const l of linesIn(v)) {
+    for (const l of (/<\w+[^>]*>/.test(v) ? v.split(/<\/?\w+[^>]*>/) : [v]).flatMap(linesIn)) {
       const phrase = /\p{L}{2,}[^\p{L}{}]*\s+\p{L}/u.test(l) || (/\{\d+\}/.test(l) && /\s/.test(l)), said = t.by.some((b) => DRAWN.test(b)) || KEYS.test(t.key);
       // (words in small letters alone are classes and ids; one word by itself has to be drawn, or called a text)
       if (phrase ? /[A-Z.!?,:%]/.test(l) || said : said && /^[A-Z][A-Za-z.!?' ]+[:.!?]?$/.test(l) && !/^[A-Z]?[a-z]+[A-Z]/.test(l)) if (!/^[a-z][\w-]*(?: [a-z][\w-]*)*$/.test(l) && !/^(?:Arial|Bt[A-Z]|Escape|Enter|Shift|Control|Tab|Backspace|Arrow\w+|Key[A-Z]|Digit\d|Space)/.test(l)) drawn.add(l, r.slice(0, -3));

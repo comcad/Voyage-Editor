@@ -24,7 +24,7 @@
  */
 import { SELECTOR, PICTURE } from './mobilecss.js';
 import { GROUPS } from './lookrules.js';
-import { DOES, WHEN } from './loginart.js';
+import { DOES, WHEN, MENUS } from './loginart.js';
 
 export const COLOURS = 'UI/CustomUI.img';
 /** What the client adds to the bar, the emoji button: its own pictures, in no assets. */
@@ -118,16 +118,16 @@ const RULE = {
 const whole = (lo, hi) => [(v) => Number.isInteger(v) && v >= lo && v <= hi, `a whole number from ${lo} to ${hi}`], words = (most) => [(v) => typeof v === 'string' && v.length <= most, `text, up to ${most} letters`], truth = (v) => [(x) => x === v, String(v)];
 const pair = (lo, hi) => [(v) => Array.isArray(v) && v.length === 2 && v.every(range(lo, hi)[0]), 'two numbers: right and down'], FITS = [(v) => ['stretch', 'cover', 'whole', 'tile'].includes(v), 'stretch, cover, whole or tile'];
 /** What a login screen's file can say. */
+const one = (list) => [(v) => list.includes(v), `one of ${list.join(', ')}`];
 const LOGIN_ITEM = {
   name: words(60), frames: [(v) => isObj(v) && Object.keys(v).length > 0 && Object.values(v).every((f) => picture[0](f) && (f.delay === undefined || range(10, 60000)[0](f.delay))), '{ "0": a picture of yours with its delay in ms, "1": ... }'],
   text: words(500), ink: colour, edge: colour, font: whole(6, 120), bold: truth(true), face: [(v) => ['Arial', 'Tahoma', 'Georgia', 'Verdana', 'Courier New', 'Impact', 'Comic Sans MS'].includes(v), 'Arial, Tahoma, Georgia, Verdana, Courier New, Impact or Comic Sans MS'],
-  x: whole(-4000, 4000), y: whole(-4000, 4000), size: range(5, 1000), see: range(0, 1), flip: truth(true), at: [(v) => ['sky', 'back', 'front'].includes(v), 'sky, back or front'], drift: pair(-1000, 1000), bob: pair(0, 1000),
+  x: whole(-4000, 4000), y: whole(-4000, 4000), size: range(5, 1000), see: range(0, 1), flip: truth(true), at: one(['sky', 'back', 'front']), drift: pair(-1000, 1000), bob: pair(0, 1000),
   hide: truth(true),
   link: [(v) => typeof v === 'string' && /^https?:\/\/[^\s"<>]{3,300}$/.test(v), 'an address that begins with https:// or http://'],
 };
 const fourth = (n) => [(v) => Array.isArray(v) && v.length === n && v.every(range(-4000, 4000)[0]), n === 2 ? 'two numbers: x and y' : 'four numbers: x, y, width and height'];
 /** What a rule for a thing in a window can say (lookrules.js). */
-const one = (list) => [(v) => list.includes(v), `one of ${list.join(', ')}`];
 const PIECE = {
   pic: [(v) => typeof v === 'string' && /^[A-Za-z]+\/[^\s"<>]{3,300}$/.test(v) && !v.includes('..'), 'the place of a picture in the asset files, as "UI/UIWindow.img/Item/BtSort"'], kind: [(v) => ['text', 'box', 'area', 'spot'].includes(v), 'text, box, area or spot'], at: null, group: [(v) => Object.hasOwn(GROUPS, v), Object.keys(GROUPS).join(', ')], apart: truth(true),
   part: [(v) => ['small', 'full', 'worn', 'pet'].includes(v), 'small, full, worn or pet'], room: whole(1, 40),
@@ -136,7 +136,7 @@ const PIECE = {
   move: pair(-2000, 2000), hide: truth(true), size: range(25, 400), see: range(0, 1), flip: truth(true), ink: colour, edge: colour, font: range(6, 72), bold: [(v) => typeof v === 'boolean', 'true or false'], face: LOGIN_ITEM.face, align: [(v) => ['left', 'center', 'right'].includes(v), 'left, center or right'], say: words(200),
 };
 /** What a picture or a text of yours can be on a window, beside what it can on a login screen (loginart.js). */
-const SMART = { frames: LOGIN_ITEM.frames, over: LOGIN_ITEM.frames, down: LOGIN_ITEM.frames, does: one(DOES), when: one(WHEN), hold: one(['left', 'right', 'across', 'log', 'line']), align: one(['center', 'right']), shows: one(['hp', 'mp', 'exp', 'me']), gap: whole(-20, 40), part: one(['small', 'full', 'worn', 'pet']),
+const SMART = { at: one(['sky', 'back', 'front', ...MENUS]), frames: LOGIN_ITEM.frames, over: LOGIN_ITEM.frames, down: LOGIN_ITEM.frames, does: one(DOES), when: one(WHEN), hold: one(['left', 'right', 'across', 'log', 'line']), align: one(['center', 'right']), shows: one(['hp', 'mp', 'exp', 'me']), gap: whole(-20, 40), part: one(['small', 'full', 'worn', 'pet']),
   glyphs: [(v) => isObj(v) && Object.keys(v).length > 0 && Object.entries(v).every(([k, f]) => /^(?:[A-Za-z0-9]|slash|dot|percent|open|close|comma|space)$/.test(k) && picture[0](f)), '{ "0": a picture of yours, "1": ..., "slash", "dot", "percent", "open", "close", "comma", "space" }'] };
 /** What the bar as a whole can be told (lookrules.js: readBar). */
 const HOLD = one(['left', 'right']), BAR = { own: truth(true), slots: null, chat: null }, BAR_SLOTS = { at: pair(-4000, 4000), step: pair(16, 200), panels: whole(1, 4), hold: HOLD }, BAR_CHAT = { at: pair(-4000, 4000), w: whole(300, 900), h: whole(26, 507), hold: HOLD, back: colour };

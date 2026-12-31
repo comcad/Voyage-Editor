@@ -8,9 +8,9 @@
  */
 import { h, fill, toast, dialog } from './ui.js';
 import { COLOURS, LOGIN, LOGIN_STEPS } from './uilook.js';
-import { W, H, screenOf, hasSky, hasScenery, drawBehind, drawItem, boxOf, layerOf, moves, viewOf } from './loginart.js';
+import { W, H, screenOf, hasSky, hasScenery, drawBehind, drawItem, boxOf, layerOf, moves, viewOf, MENUS } from './loginart.js';
 import { isGround } from './lookrules.js';
-import { smartSide, READY, SAMPLE, drawFigure } from './lookbar.js';
+import { smartSide, READY, SAMPLE, drawFigure, doings, menuButton } from './lookbar.js';
 import { partsOfColour, withAlpha } from './uiart.js';
 import { musicList, importTrack, playButton, trackLength } from './music.js';
 import { readGif } from './gif.js';
@@ -32,7 +32,7 @@ export function loginUi(host) {
   const data = () => (isObj(host.rec()?.tree[FILE]) ? host.rec().tree[FILE] : {}), file = () => (host.rec().tree[FILE] ??= {});
   /** The screen as it is sized. */
   const told = { ...SAMPLE, me: drawFigure, hot: (i) => host.hotOf?.(i), when: (k) => host.isSo?.(k) ?? true };
-  const view = () => (UI ? { w: screen?.w || W, h: screen?.h || H, z: host.zoomOf?.() || 1, ox: 0, oy: 0, plain: true, edge: host.edgeOf?.(), part: host.partOf?.(), tab: host.openTab?.() ?? 1, live: told } : viewOf(host.theirs() ? null : data()));
+  const view = () => (UI ? { w: screen?.w || W, h: screen?.h || H, z: host.zoomOf?.() || 1, ox: 0, oy: 0, plain: true, edge: host.edgeOf?.(), part: host.partOf?.(), tab: host.openTab?.() ?? 1, on: host.menuOn?.(), live: told } : viewOf(host.theirs() ? null : data()));
   const stepOf = (s) => (UI ? winKey(s) : s.step === 'create' ? RACE[s.id.split('.')[2]] || 'explorer' : s.step);
   const image = (n) => (n?._canvas ? host.image(host.urlOf(n)) : null), now = () => performance.now() - t0;
   /**
@@ -59,7 +59,10 @@ export function loginUi(host) {
     for (const k of [SCREENS, 'around', 'colours']) if (t[k] && !Object.keys(t[k]).length) delete t[k];
     if (!Object.keys(t).length) delete host.rec().tree[FILE];
   }
-  const change = (fn) => { host.keep(); fn(); tidy(); host.touched(); };
+  const change = (fn) => { const same = alikes(); host.keep(); fn(); alike(same); tidy(); host.touched(); };
+  /** What is in one of the bar's menus is the same in every size of the bar: the others of the one picked, and making them like it. */
+  const alikes = () => (UI && MENUS.includes(item()?.at) ? twins() : []);
+  function alike(others) { const i = others.length ? item() : null; if (i) for (const o of others) { for (const k of Object.keys(o)) delete o[k]; Object.assign(o, structuredClone(i)); } }
 
   /** Marks what a recorded screen's drawings are: the sky, a sign, or on which board and box. */
   function prepare(screens) {
@@ -102,7 +105,7 @@ export function loginUi(host) {
   function sequence(s) {
     screen = s;
     const m = merged(s), out = [], items = [];
-    if (m) for (const key of UI ? [winKey(s)] : ['all', ...(s.step === 'create' ? ['create'] : []), stepOf(s)]) for (const id of Object.keys(has(key).pictures || {}).sort((a, b) => a - b)) { const e = entry(`own:${key}:${id}`, { k: 'own', part: key, id }); e.item = has(key).pictures[id]; items.push(e); }
+    if (m) for (const key of UI ? [winKey(s)] : ['all', ...(s.step === 'create' ? ['create'] : []), stepOf(s)]) for (const id of Object.keys(has(key).pictures || {}).sort((a, b) => a - b)) { const e = entry(`own:${key}:${id}`, { k: 'own', part: key, id }); e.item = has(key).pictures[id]; if (!MENUS.includes(e.item.at) || view().on?.[e.item.at]) items.push(e); }
     const put = (layer) => out.push(...items.filter((e) => layerOf(e.item) === layer));
     s.ops.forEach((o, i) => {
       if (UI && i === 0) put('sky');
@@ -115,6 +118,7 @@ export function loginUi(host) {
     });
     if (UI && s.ui >= s.ops.length) put('back');
     if (s.front >= s.ops.length) put('front');
+    for (const k of MENUS) put(k);
     for (const name of s.own) if (['id', 'pw', 'check', 'name', 'who'].includes(name)) out.push(entry(`box:${name}`, { k: 'box', name }));
     const alive = !host.theirs() && moves(m);
     if (alive && !running) { running = true; const tick = () => { if (!alive || host.hidden() || !moves(merged())) { running = false; return; } host.redraw(); setTimeout(() => requestAnimationFrame(tick), 40); }; requestAnimationFrame(tick); }
@@ -192,7 +196,11 @@ export function loginUi(host) {
   const first = (frames) => frames[0];
   function add(i, key = keyOf()) {
     let id = 0;
-    change(() => { const p = (part(key).pictures ??= {}); id = Math.max(-1, ...Object.keys(p).map(Number)) + 1; p[id] = i; });
+    const on = i.at === 'sky' ? null : view().on, menu = on && Object.keys(on)[0];
+    if (menu && i.at === menu) i.y = host.menuRow();   // (another one like it)
+    else if (menu) { i.at = menu; i.x -= on[menu][0]; i.y -= on[menu][1]; }
+    // (in a menu of the bar it is there in every size of the bar)
+    change(() => { for (const k of menu ? new Set([key, ...host.sizesOf(key)]) : [key]) { const p = (part(k).pictures ??= {}), n = Math.max(-1, ...Object.keys(p).map(Number)) + 1; p[n] = k === key ? i : structuredClone(i); if (k === key) id = n; } });
     sel = { key: `own:${key}:${id}`, part: key, id: String(id) };
     host.side();
   }
@@ -218,7 +226,7 @@ export function loginUi(host) {
   const fileButton = (text, fn, title = 'A PNG, a JPG, or a GIF that moves') => { const f = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async (e) => { const x = e.target.files[0]; e.target.value = ''; if (!x) return; try { const v = await framesOf(x); if (v) fn(v); } catch (err) { toast(`${x.name} could not be used: ${err.message}`, true); } } }); return [btn(text, () => f.click(), { title }), f]; };
   const picked = async (fn) => { const v = await host.pickPicture(); if (v) fn({ 0: v }); };
   /** A box or a slider that shows as it is moved, and is one step to undo. */
-  const live = (write) => { let kept = false; return { on: (v) => { if (!kept) { host.keep(); kept = true; } write(v); host.redraw(); }, done: () => { if (!kept) return; kept = false; tidy(); host.touched(); } }; };
+  const live = (write) => { let kept = false, same = []; return { on: (v) => { if (!kept) { same = alikes(); host.keep(); kept = true; } write(v); host.redraw(); }, done: () => { if (!kept) return; kept = false; alike(same); tidy(); host.touched(); } }; };
   function colour(name, value, write, back = null) {
     const p = partsOfColour(value || '#ffffff'), l = live(write), hex = h('input', { type: 'color', value: p.hex, 'aria-label': name, oninput: (e) => l.on(withAlpha(e.target.value, p.a || 1)), onchange: l.done });
     return h('div', { class: 'phone-row' }, h('span', null, name), hex, h('span'), h('span'), back && value ? btn('×', back, { class: 'quiet', title: 'Without it', 'aria-label': `${name}: without it` }) : h('span'));
@@ -248,14 +256,14 @@ export function loginUi(host) {
       n > 1 ? slide('Each frame', i.frames[0].delay || 100, 20, 1000, ' ms', (v) => { for (const f of Object.values(item().frames)) f.delay = v; }) : null,
       h('div', { class: 'look-move' }, number('Right', i.x || 0, (v) => put('x', v)), number('down', i.y || 0, (v) => put('y', v)), h('span', { class: 'muted' }, 'pixels, or drag it')),
       slide('Size', Math.round(i.size || 100), 5, 400, '%', (v) => { item().size = v; }), slide('Solid', Math.round((i.see ?? 1) * 100), 0, 100, '%', (v) => { item().see = v / 100; }),
-      choose('Where it is', layerOf(i), UI ? [['sky', 'Behind the window'], ['back', 'On its background'], ['front', 'In front of everything']] : [['sky', 'Behind the signs'], ['back', 'Behind the buttons'], ['front', 'In front of everything']], (v) => { change(() => { unlayer(); if (v === 'back') delete item().at; else item().at = v; }); }),
+      MENUS.includes(i.at) ? null : choose('Where it is', layerOf(i), UI ? [['sky', 'Behind the window'], ['back', 'On its background'], ['front', 'In front of everything']] : [['sky', 'Behind the signs'], ['back', 'Behind the buttons'], ['front', 'In front of everything']], (v) => { change(() => { unlayer(); if (v === 'back') delete item().at; else item().at = v; }); }),
       slide('Drifts right', drift[0], -200, 200, '', (v) => { const d = [v, (item().drift || [0, 0])[1]]; if (d[0] || d[1]) item().drift = d; else delete item().drift; }), slide('Drifts down', drift[1], -200, 200, '', (v) => { const d = [(item().drift || [0, 0])[0], v]; if (d[0] || d[1]) item().drift = d; else delete item().drift; }),
       slide('Floats', i.bob ? bob[0] : 0, 0, 60, ' px', (v) => { if (v) item().bob = [v, (item().bob || bob)[1] || 3]; else delete item().bob; }),
       UI ? smartSide(i, { item, put, change, choose, number, tick, btn, fileButton, picked, putAll, twins, urlOf: (f) => host.urlOf(f), isBar: !!host.edgeOf?.(), keepCanvas: host.keepCanvas, keepAt, parts: host.partOf?.() && (host.partNames?.() || true) }) : null,
       i.text === undefined ? tick('Turned round', !!i.flip, (v) => put('flip', v, false)) : null,
       UI ? null : h('label', { class: 'look-word' }, 'Opens a page when clicked', h('input', { type: 'url', placeholder: 'https://', value: i.link || '', onchange: (e) => { const v = e.target.value.trim(); if (v && !/^https?:\/\/[^\s"<>]{3,300}$/.test(v)) { toast('It has to begin with https:// or http://', true); return; } put('link', v || undefined); } })),
       h('label', { class: 'look-word' }, 'Its name here', h('input', { type: 'text', maxLength: 60, value: i.name || '', onchange: (e) => put('name', e.target.value.trim() || undefined) })),
-      h('div', { class: 'side-buttons' }, btn('Copy', () => add(again, sel.part), { title: 'Another one like it' }), btn('Delete', remove, { class: 'danger', title: 'The Delete key does this too' })));
+      h('div', { class: 'side-buttons' }, MENUS.includes(i.at) && i.does && i.over ? btn('Change its words...', () => menuRow(i)) : null, btn('Copy', () => add(MENUS.includes(i.at) ? { ...again, x: i.x } : again, sel.part), { title: 'Another one like it' }), btn('Delete', remove, { class: 'danger', title: 'The Delete key does this too' })));
   }
   const likeness = (i) => JSON.stringify([i?.name, i?.does, i?.text, Object.values(i?.frames || {})[0]?._canvas]);
   /** Deletes the one picked; on the bar the same one from its other sizes too (it would still be there on another screen). */
@@ -284,8 +292,19 @@ export function loginUi(host) {
   async function addReady(k, at = null) { const i = await READY[k][1](host.keepCanvas), V = view(), f = i.frames?.[0]; add({ at: 'front', ...i, x: Math.round((at?.[0] ?? V.w / 2) - (f?._w || 0) / 2), y: Math.round(at ? at[1] - (f?._h || 14) / 2 : screen.deep ? V.h - 40 : V.h / 3) }); }
   const addText = (at = null) => { const V = view(); add({ text: 'Text', x: Math.round((at?.[0] ?? V.w / 2) - 16), y: Math.round(at ? at[1] - 7 : screen.deep ? V.h - 40 : V.h / 3), font: 14, bold: true, edge: '#000000', at: 'front' }); };
   /** Everything there is to add, for a list of buttons: [what it is, what it is for, fn]; `at`: the middle of what it is put on. */
-  const addList = (at = null) => [['A picture of mine', 'From Pictures, or drawn there', () => picked((f) => addFrames(f, at?.[0], at?.[1]))], ['A picture from a file', 'PNG, JPG, or a GIF that moves', () => { const f = h('input', { type: 'file', accept: 'image/*', onchange: async () => { const x = f.files[0]; if (!x) return; try { const v = await framesOf(x); if (v) addFrames(v, at?.[0], at?.[1]); } catch (e) { toast(`${x.name} could not be used: ${e.message}`, true); } } }); f.click(); }],
-    ['Text', 'Words of your own, in any size and colour', () => addText(at)], ...(UI ? Object.entries(READY).map(([k, [name, , about]]) => [name, about || '', () => addReady(k, at)]) : [])];
+  const openMenu = () => Object.keys((UI && view().on) || {})[0] || null;
+  /** Asks what a button for the bar's menu says and opens, and makes it look like those that are there. `i`: one to say something else. */
+  async function menuRow(i = null) {
+    const says = h('input', { type: 'text', maxLength: 20, value: i?.name || '', placeholder: 'World Map' }), opens = h('select', null, doings(true).filter(([d]) => d !== 'menu').map(([d, name]) => h('option', { value: d, selected: d === (i?.does || 'worldmap') }, name)));
+    const ok = await dialog(i ? 'The words on this button' : 'A button for this menu', (close) => h('form', { class: 'form', onsubmit: (e) => { e.preventDefault(); close(true); } }, h('label', { class: 'look-word' }, 'What it says', says), h('label', { class: 'look-word' }, 'A click opens', opens), h('div', { class: 'side-buttons' }, h('button', { type: 'submit', class: 'primary' }, i ? 'Change it' : 'Add it'))));
+    if (!ok) return;
+    const words = says.value.trim() || opens.selectedOptions[0].textContent, menu = i?.at || openMenu(), of = {};
+    try { for (const state of ['normal', 'mouseOver', 'pressed']) of[state] = { 0: await host.keepCanvas(menuButton(await host.pixels(`UI/UIWindow.img/${menu === 'menu' ? 'GameMenu/BtQuit' : 'ShortCut/BtItem'}/${state}/0`), words)) }; } catch (e) { toast(`The button could not be made: ${e.message}`, true); return; }
+    const has = { name: words, does: opens.value, frames: of.normal, over: of.mouseOver, down: of.pressed };
+    if (i) change(() => Object.assign(item(), has)); else add({ ...has, x: 6, y: host.menuRow(), at: menu });
+  }
+  const addList = (at = null) => [...(openMenu() ? [['A button for this menu', 'It looks like the ones that are there: you say what is on it and what it opens', () => menuRow()]] : []), ['A picture of mine', 'From Pictures, or drawn there', () => picked((f) => addFrames(f, at?.[0], at?.[1]))], ['A picture from a file', 'PNG, JPG, or a GIF that moves', () => { const f = h('input', { type: 'file', accept: 'image/*', onchange: async () => { const x = f.files[0]; if (!x) return; try { const v = await framesOf(x); if (v) addFrames(v, at?.[0], at?.[1]); } catch (e) { toast(`${x.name} could not be used: ${e.message}`, true); } } }); f.click(); }],
+    ['Text', 'Words of your own, in any size and colour', () => addText(at)], ...(UI ? Object.entries(READY).filter(([k]) => k !== 'button' || !openMenu()).map(([k, [name, , about]]) => [name, about || '', () => addReady(k, at)]) : [])];
   /** Pictures and texts of your own, on a window. */
   function addSide() {
     const s = has(), mine = Object.keys(s.pictures || {}).sort((a, b) => b - a), V = view();

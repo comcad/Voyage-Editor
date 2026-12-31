@@ -88,7 +88,7 @@ export function buttonSide(r, t, put) {
     t.choose('Shown', r.when || '', whens(t.isBar), (v) => put('when', v || undefined)),
     t.isBar ? t.choose('Keeps to', r.hold || '', HOLDS, (v) => put('hold', v || undefined)) : null);
 }
-const doings = (isBar) => DOES.filter((d) => d !== 'nothing' && !(isBar ? /^(tab-|close)/ : /^$/).test(d)).map((d) => [d, DOES_NAMES[d] || d]);
+export const doings = (isBar) => DOES.filter((d) => d !== 'nothing' && !(isBar ? /^(tab-|close)/ : /^$/).test(d)).map((d) => [d, DOES_NAMES[d] || d]);
 const whens = (isBar) => [['', 'Always'], ...WHEN.filter((w) => (isBar ? !/tab-/.test(w) : !/slots|typing|log/.test(w))).map((w) => [w, `When: ${WHEN_NAMES[w]}`])];
 
 /** The tools for what one of yours tells or does. `t`: { item(), put(k, v, plain), change, choose, number, btn, fileButton, picked, urlOf, isBar, keepCanvas, live }. */
@@ -103,7 +103,7 @@ export function smartSide(i, t) {
     i.does && !text ? [state('over', 'Under the mouse'), state('down', 'Pressed')] : null,
     t.choose('Shown', i.when || '', whens(t.isBar), (v) => t.putAll('when', v || undefined)),
     t.parts ? t.choose('In the', i.part || '', Array.isArray(t.parts) ? t.parts : [['', 'small and the wide window'], ['small', 'small window'], ['full', 'wide window']], (v) => t.put('part', v || undefined)) : null,
-    t.isBar ? t.choose('Keeps to', i.hold || '', [...HOLDS, ...(text ? [] : [['across', 'Both edges: as wide as the screen']]), ['log', 'The top of the chat log'], ['line', 'The line the chat is typed in']], (v) => t.keepAt(v))
+    t.isBar && !/^(menu|shortcut)$/.test(i.at) ? t.choose('Keeps to', i.hold || '', [...HOLDS, ...(text ? [] : [['across', 'Both edges: as wide as the screen']]), ['log', 'The top of the chat log'], ['line', 'The line the chat is typed in']], (v) => t.keepAt(v))
       : text || me ? null : t.tick('As wide as the window', i.hold === 'across', (v) => t.put('hold', v ? 'across' : undefined)));
 }
 /** A text written with pictures: a strip of them cut up. */
@@ -140,6 +140,21 @@ function plain(w, hh, top, foot, edge, words = '') {
   return c;
 }
 const COLOURS_OF = { hp: ['#ff6b8b', '#d92d55', '#7c1430'], mp: ['#6fb4ff', '#2d6bd9', '#14317c'], exp: ['#d8f24a', '#9ab81c', '#4c5c0c'] };
+/**
+ * A button for one of the bar's menus with `words` on it, from one of the menu's own (`px`: its picture): what is written
+ * on that one is painted out, and yours put there in its colour.
+ */
+export function menuButton(px, words) {
+  const c = Object.assign(document.createElement('canvas'), { width: px.width, height: px.height }), g = c.getContext('2d', { willReadFrequently: true }), k = px.width / 81, from = Math.round(9 * k), clear = Math.round(62 * k);
+  g.drawImage(px, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), at = (x, y) => (y * c.width + x) * 4, far = (a, b) => Math.abs(d.data[a] - d.data[b]) + Math.abs(d.data[a + 1] - d.data[b + 1]) + Math.abs(d.data[a + 2] - d.data[b + 2]);
+  let ink = '#ffffff', most = 0;
+  for (let y = 4; y < c.height - 4; y++) for (let x = from; x < clear; x++) { const i = at(x, y), n = far(i, at(clear, y)); if (n > most) { most = n; ink = `rgb(${d.data[i]},${d.data[i + 1]},${d.data[i + 2]})`; } }
+  g.imageSmoothingEnabled = false;
+  g.clearRect(from, 0, clear - from, c.height); g.drawImage(px, clear, 0, 1, c.height, from, 0, clear - from, c.height);
+  g.fillStyle = ink; g.font = `bold ${Math.round(9 * k)}px Arial`; g.textBaseline = 'middle'; g.fillText(words.toUpperCase(), Math.round(10 * k), Math.round(c.height / 2) + 0.5, c.width - 14 * k);
+  return c;
+}
 /** The pieces that can be added ready made, for `add` to put on: an object for each. */
 export const READY = {
   button: ['A button', async (keep) => ({ name: 'Button', frames: { 0: await keep(plain(76, 24, '#5d6b7a', '#3a4552', '#222a33', 'Button')) }, over: { 0: await keep(plain(76, 24, '#7f90a3', '#50606f', '#222a33', 'Button')) }, down: { 0: await keep(plain(76, 24, '#3a4552', '#2d3641', '#222a33', 'Button')) }, does: 'inventory' }), 'It opens a window or a menu, or turns to a tab, when it is clicked'],

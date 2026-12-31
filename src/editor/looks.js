@@ -5,6 +5,7 @@
  * shows is under All the pictures. The phone's UI has screens of its own (looksphone.js). One look at a time is in the
  * game. With no look open, it is the game's own UI, to look through: what is changed there begins a look.
  */
+import { menuGrown } from './loginart.js';
 import { petScreen } from './lookspots.js';
 import { h, fill, toast, dialog, settled, restartNotice, askedToOpen, download } from './ui.js';
 import { filesMoved } from './filebar.js';
@@ -229,7 +230,7 @@ export function looksTab(host, kind = 'ui') {
     picked: () => { piece = null; part = null; drawSide(); redraw(); }, resized: (light) => { fit(); redraw(); if (!light) drawSide(); },
     keysOf: (pic) => { const rel = anyPlaceOf(pic)?.[0]; return rel ? art.paths(rel).filter((x) => x === pic || x.startsWith(`${pic}/`)) : [pic]; }, isButton: (pic) => [true, false].some((t) => art.node(`${pic}/normal`, t) || art.node(`${pic}/normal/0`, t)), isPiece: (path) => !!placeOf(path), sizeOf: (path) => { const n = art.node(path, false) || art.node(path, true); return n ? [n._w, n._h] : null; }, hotOf: (i) => (mode === 'try' && over?.item === i ? (down ? 'down' : 'over') : null), grownBy: (path) => { const a = art.node(path, true), b = art.node(path, false); return a && b ? [b._w - a._w, b._h - a._h] : [0, 0]; }, pieceOf, isSet, sized: () => { zoom = 0; piece = part = null; drawBar(); fit(); redraw(); drawSide(); marks(); }, nameOf: (pic) => { if (isSet(pic)) return nameOf(pic); const x = placeOf(pic) ? art.paths(placeOf(pic)[0]).find((y) => y === pic || y.startsWith(`${pic}/`)) : null; return x ? art.piece(x).name : 'Icon'; },
     picPicked: () => (piece && part ? pieceOf(part) : null), thumbOf: (p) => { const n = art.node(p, theirs); return n ? h('img', { src: art.urlOf(p, n), alt: '', loading: 'lazy', draggable: false }) : null; }, pointAt: (o) => { over = o; redraw(); },
-    pickPic: (pic) => { if (!pic) { piece = part = null; return; } const o = screen?.ops.find((x) => x.k === 'i' && placeOf(x.p) && pieceOf(x.p) === pic); if (o) pick(o.p); else toast('It isn’t on the page that is open here.'); }, windowName: (cls) => screens.find((s) => s.cls === cls)?.name || cls, image: (url) => art.image(url), settled: (url) => art.settled(url), urlOf: (n) => (n ? art.urlOf('UI/', n) : ''), keepCanvas: (c) => art.keep(c, true),
+    pickPic: (pic) => { if (!pic) { piece = part = null; return; } const o = screen?.ops.find((x) => x.k === 'i' && placeOf(x.p) && pieceOf(x.p) === pic); if (o) pick(o.p); else toast('It isn’t on the page that is open here.'); }, windowName: (cls) => screens.find((s) => s.cls === cls)?.name || cls, image: (url) => art.image(url), settled: (url) => art.settled(url), urlOf: (n) => (n ? art.urlOf('UI/', n) : ''), pixels: (p) => art.pixels(p), keepCanvas: (c) => art.keep(c, true),
     pickPicture: async () => { const p = await picturesWindow('ui', { pick: true, folder: null }); return p ? pictureOf(p) : null; }, bringFile: async (file) => (await bring(file)).value });
   /** Whether moving a piece is for this window alone: what others have too, what has no place of its own in the files, and all of the bar's (each version has its own). */
   function byRule(e) { return isShared(e) || !moves(e) || own.isBar(); }
@@ -476,7 +477,7 @@ export function looksTab(host, kind = 'ui') {
     if (drag?.on && !drag.own && o.o && art.piece(o.p)?.base === piece?.base) { x += drag.dx; y += drag.dy; }
     if (o.on === 'frame' && !own.view().plain) return ruled(o, { path, node: n, url: art.urlOf(path, n), x: 0, y: 0, w: o.w, h: o.h, crop: null });
     const rx = n._w / b._w, ry = n._h / b._h, s = o.s;
-    return ruled(o, { path, node: n, url: art.urlOf(path, n), x, y, w: (s ? o.w === s[2] : o.w === b._w) ? o.w * rx : o.w, h: (s ? o.h === s[3] : o.h === b._h) ? o.h * ry : o.h, crop: s ? [s[0] * rx, s[1] * ry, s[2] * rx, s[3] * ry] : null });
+    return ruled(o, { path, node: n, url: art.urlOf(path, n), x, y, w: (s ? o.w === s[2] : o.w === b._w) ? o.w * rx : o.w, h: (s ? o.h === s[3] : o.h - (o.more || 0) === b._h) ? b._h * ry + (o.more || 0) : o.h, crop: s ? [s[0] * rx, s[1] * ry, s[2] * rx, s[3] * ry] : null });
   }
   /** A picture with what this window does to it: moved, larger, turned round. */
   function ruled(o, d) {
@@ -510,10 +511,11 @@ export function looksTab(host, kind = 'ui') {
       if (o.k === 'i') {
         const d = placed(o);
         if (!d) return;
-        const img = (!theirs && d.path && art.live?.get(d.path)) || art.image(d.url);
+        let img = (!theirs && d.path && art.live?.get(d.path)) || art.image(d.url);
         if (img && !d.hide) {
           g.globalAlpha = o.a * (d.see ?? 1) * all1;
           let { x, y } = d;
+          if (o.more && !d.crop) img = menuGrown(img, o.more);
           if (d.flip) { g.save(); g.translate(x + d.w, y); g.scale(-1, 1); x = 0; y = 0; }
           if (d.crop) g.drawImage(img, ...d.crop, x, y, d.w, d.h); else g.drawImage(img, x, y, d.w, d.h);
           if (d.flip) g.restore();

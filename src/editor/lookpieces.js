@@ -10,7 +10,7 @@ import { LOGIN_STEPS } from './uilook.js';
 import { FACES, readPlaces, ruleFor, fontFor, wordsFor, isGround, versionFor, inArea, inSpot, inLayers, GROUPS } from './lookrules.js';
 import { spotsOf as spotsIn, KINDS, petPage, petScreen } from './lookspots.js';
 import { layBar, barParts, barSide, buttonSide, HOLD_NAMES } from './lookbar.js';
-import { boxOf, isShown } from './loginart.js';
+import { boxOf, isShown, menuMore } from './loginart.js';
 
 const near = (a, b, d) => Math.abs(a - b) <= d, NAMES = { text: 'Text', box: 'Box', area: 'Area', spot: 'Slot or tab' };
 const GROUP_NAMES = { player1: 'First character', player2: 'Second character', player3: 'Third character', info: 'Character info, all of it' };
@@ -18,8 +18,20 @@ const bodyOf = (o) => /^Character\//.test(o.p || '');
 
 /** `host` as loginUi's, with keysOf(pic): the pictures of a piece, and nameOf(pic). */
 export function windowUi(host) {
-  const UI = !host.login, base = loginUi({ ...host, ui: UI, shifted, sizesOf: (key) => (/^StatusBar(@|$)/.test(key) ? ['StatusBar', ...versions()] : []), versionOf: (s) => keyOf(s), zoomOf: () => (isBar() ? barAt().k : 1), edgeOf: () => (isBar() ? edgeAt() : undefined), isSo: (k) => barIs(k), openTab: () => ({ 'quest.1': 2, 'userlist.party': 2, 'userlist.guild': 3, 'userlist.alliance': 4, 'userlist.blacklist': 5, inventory: 2, 'inventory.full': 2, 'equip.pets': 2 })[screen?.id] || 1, partOf: () => (isBar() || !screen ? undefined : spotsOf(screen)[0]?.part), partNames: () => (screen?.cls === 'EquipWin' ? [['', 'both pages'], ['worn', 'page of what is worn'], ['pet', 'page of the pets']] : null) }), pen = document.createElement('canvas').getContext('2d'), keys = new Map();
+  const UI = !host.login, base = loginUi({ ...host, ui: UI, shifted, sizesOf: (key) => (/^StatusBar(@|$)/.test(key) ? ['StatusBar', ...versions()] : []), versionOf: (s) => keyOf(s), zoomOf: () => (isBar() ? barAt().k : 1), edgeOf: () => (isBar() ? edgeAt() : undefined), isSo: (k) => barIs(k), menuOn, menuRow, openTab: () => ({ 'quest.1': 2, 'userlist.party': 2, 'userlist.guild': 3, 'userlist.alliance': 4, 'userlist.blacklist': 5, inventory: 2, 'inventory.full': 2, 'equip.pets': 2 })[screen?.id] || 1, partOf: () => (isBar() || !screen ? undefined : spotsOf(screen)[0]?.part), partNames: () => (screen?.cls === 'EquipWin' ? [['', 'both pages'], ['worn', 'page of what is worn'], ['pet', 'page of the pets']] : null) }), pen = document.createElement('canvas').getContext('2d'), keys = new Map();
   let sel = null, screen = null, drag = null, ready = null, made = '';
+  const IN_MENU = /\/(GameMenu|ShortCut)\//, menuKey = (s) => ({ 'bar.menu': 'menu', 'bar.shortcut': 'shortcut' })[UI && s?.id], menuBack = (s) => s?.ops.find((o) => IN_MENU.test(o.p || '') && /backgrnd$/.test(o.p));
+  /** The menu that is open on the page of the bar: what is in it is counted from its corner. */
+  function menuOn() { const k = menuKey(screen), b = k && menuBack(screen); return b ? { [k]: [b.x, b.y] } : null; }
+  /** Where the next button of a menu goes: the first row with nothing in it. */
+  function menuRow() {
+    const k = menuKey(screen), b = menuBack(screen), taken = [];
+    for (const o of screen.ops) if (o !== b && IN_MENU.test(o.p || '')) { const r = get(targetOf(o)); if (!r.hide) taken.push(o.y - b.y + (r.move?.[1] || 0)); }
+    for (const i of Object.values(partOf(screen)?.pictures || {})) if (i.at === k && !i.hide) taken.push(i.y || 0);
+    let y = 24;
+    while (taken.some((v) => Math.abs(v - y) < 20)) y += 26;
+    return y;
+  }
   const keysOf = (pic) => { if (!keys.has(pic)) keys.set(pic, host.keysOf(pic)); return keys.get(pic); };
   const paged = () => UI && !host.theirs() && petPage(base.data()), spotsOf = (s) => spotsIn(s, paged());
   const ownTabs = () => Object.values(partOf(screen)?.pictures || {}).some((i) => /^tab-/.test(i.does || ''));
@@ -36,11 +48,12 @@ export function windowUi(host) {
   /** Has the bar be what the look's settings make of it (lookbar.js), from what was recorded of it. */
   function lay(s) {
     s.raw ??= s.ops;
-    const B = host.theirs() ? null : ready?.bar, e = edgeAt(), key = B ? JSON.stringify([B, e, partOf(s)?.pictures]) : '';
+    const B = host.theirs() ? null : ready?.bar, e = edgeAt(), mine = host.theirs() ? [] : Object.values(partOf(s)?.pictures || {}), menu = menuKey(s), more = menu && menuBack(s) ? menuMore(pen, mine, menu, s.raw.find((o) => IN_MENU.test(o.p || '') && /backgrnd$/.test(o.p)).h) : 0, key = B || more ? JSON.stringify([B, e, mine, more]) : '';
     if (s.laid === key) return;
     s.laid = key;
     const over = (does) => { const i = Object.values(partOf(s)?.pictures || {}).find((x) => x.does === does), b = i && boxOf(pen, i, 0, { w: 800, h: 600, edge: e }); return b && { ...b, x: b.x - 0 }; };
     s.ops = layBar(s.raw, B, e, (p) => host.sizeOf?.(p), over);
+    if (more) s.ops = s.ops.map((o) => (!IN_MENU.test(o.p || '') ? o : /backgrnd$/.test(o.p) ? { ...o, y: o.y - more, h: o.h + more, more } : { ...o, y: o.y - more }));
     const menus = B?.own ? s.ops.findIndex((o) => o.of === 'menu' || o.of === 'list') : -1;   // (a menu is over all there is on a look's own bar)
     s.front = menus < 0 ? s.ops.length : menus; s.ui = B?.own ? 0 : s.ops.findIndex((o) => !(o.k === 'i' && isGround(s, o.w, o.h))); if (s.ui < 0) s.ui = s.ops.length;
   }

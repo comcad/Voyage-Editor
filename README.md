@@ -265,6 +265,7 @@ A **look** is what you change of the game's UI. The **UI** tab opens on what pla
 | Move item slots, rows and tabs | With **Move**, drag one, or set them all under **Slots and tabs**: where the first goes, the step to the next, and how much around each can be clicked |
 | Delete a button, or anything else | **Edit**, click it, then **Delete** in its panel or the Delete key. Players then have it neither to see nor to click. **Put it back**, Undo or its eye in **Layers** brings it back |
 | Say what a button does | **Edit**, click it, **What it does**: another window for a click to open (or nothing at all), its pictures under the mouse and pressed, when it is shown and, on the bar, which edge it keeps to. The game's buttons and yours have the same; on the bar it goes for every size |
+| Put a button in the game's menu | Open **The bar: menu** (or **shortcuts**), **+ Add**, **A button for this menu**: say what is on it and what it opens. It is made to look like the others, the menu grows for it, and it is there in every size of the bar. Drag it to another row, or **Change its words...** later |
 | Resize, fade or turn a piece | Its panel, under **In this window**. That goes for this window only, even when others have the same button |
 | Change words | Click the text: other words (`{}` is where the game's go), colour, outline, font and size |
 | Add your own | **Add a picture...** or **Add text** on the window: behind everything or in front, still, drifting or floating |

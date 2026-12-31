@@ -142,7 +142,7 @@ export async function problemsOf(kind, rec) {
 async function namedBy(kind, id) {
   const key = `${kind}:${id}`, out = [];
   if (isStyle(kind)) return api(`/player/uses/${kind}/${id}`);
-  for (const k of THINGS.filter((q) => !['ui', 'login', 'emote', 'hits', 'gjob', 'gskill'].includes(q))) {
+  for (const k of THINGS.filter((q) => !['ui', 'login', 'emote', 'hits', 'locale', 'gjob', 'gskill'].includes(q))) {
     const rows = (await find(k, '').catch(() => [])).filter((r) => (r.draft || r.live) && !(k === kind && r.id === id));
     for (let i = 0; i < rows.length; i += 8) for (const r of await Promise.all(rows.slice(i, i + 8).map((q) => open(k, q.id).catch(() => null)))) if (r && refs(k, r).some((q) => q.key === key)) out.push({ kind: k, id: r.id, name: nameOf(k, r) });
   }

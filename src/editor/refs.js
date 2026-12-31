@@ -56,6 +56,7 @@ function cutNode(dialogue, node) {
 }
 
 export function refs(kind, rec) {
+  if (kind === 'locale') return [];   // (words: what its codes name is what the original names)
   const out = [], tree = isObj(rec.tree) ? rec.tree : {}, holes = new Set();
   const add = (k, id, set, fix, remove) => { if (id !== null && id !== undefined && id !== '') out.push({ key: `${k}:${id}`, kind: k, id, set, fix, remove }); };
   /** A value `key` of `o` that is a number of kind `k` (or of whichever of items and equips it is). */

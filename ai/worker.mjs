@@ -21,9 +21,10 @@ import ui from './tools/ui.mjs';
 import shop from './tools/shop.mjs';
 import pets from './tools/pets.mjs';
 import player from './tools/player.mjs';
+import locale from './tools/locale.mjs';
 
 config.sheets = false;   // (the editor's server sends every file as it is)
-const ALL = [...general, ...people, ...maps, ...gear, ...mobskills, ...gameserver, ...reactors, ...pets, ...player, ...skills, ...ui, ...shop, ...art], TOOLS = new Map(ALL.map((t) => [t.name, t]));
+const ALL = [...general, ...people, ...maps, ...gear, ...mobskills, ...gameserver, ...reactors, ...pets, ...player, ...locale, ...skills, ...ui, ...shop, ...art], TOOLS = new Map(ALL.map((t) => [t.name, t]));
 const PRIVATE = new Set(['plain', 'nulls', 'short']);
 /**
  * A schema as it is told: without what only read() looks at, and what many tools take (a picture, an animation, other

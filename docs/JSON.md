@@ -1570,6 +1570,20 @@ An entry whose item players don't have (one of yours that isn't published, or wa
 
 Whole drafts of the shop are kept in the editor's `data/cashshop/kept`, one file each.
 
+## Languages
+
+A language is `{ "locale": { "code": "pt-BR", "name": "Português (Brasil)" }, "texts": { file: { path: text } } }`. Number 1 is the game's own English, changed; 2 to 999 are translations.
+
+| Value | What it is |
+|---|---|
+| `locale.code` | What browsers call it: two or three small letters, and a country if need be |
+| `locale.name` | What players see it called |
+| `texts["String/Mob.img"]["100100/name"]` | What a text of a game file says: the file, and the way to it there |
+| `texts["Server.img"]["Welcome, {1}!"]` | A line the server or a script sends, by the line itself; `{1}`, `{2}` are what changes in it |
+| `texts["Client.img"]["Quit Game"]` | One of the client's own words, by itself |
+
+[LOCALE.md](LOCALE.md) has the rest: the codes in texts, the published files, and which language a player gets.
+
 ## Text codes
 
 For quests, dialogues and what NPCs say:

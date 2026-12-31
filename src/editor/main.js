@@ -12,6 +12,7 @@ import { looksTab } from './looks.js';
 import { cashShopTab } from './cashshop.js';
 import { playerTab } from './playertab.js';
 import { importTab } from './import.js';
+import { localeTab } from './localetab.js';
 import { fileBar, filesMoved } from './filebar.js';
 import { aiTab, listenAi, stopAi } from './ai.js';
 
@@ -53,6 +54,7 @@ const TABS = [
   { id: 'ui', name: 'UI', make: looksTab },
   { id: 'quests', name: 'Quests', make: (el) => thingsTab(el, [['quest', 'Quests']], 'Find a quest by its number or name to change it, or make one of your own: what it says, which NPC gives it, what it needs and what it gives.') },
   { id: 'shop', name: 'Cash Shop', make: cashShopTab },
+  { id: 'locale', name: 'Locale', make: localeTab },
   { id: 'import', name: 'Import/Export', make: importTab },
   { id: 'ai', name: 'AI', make: aiTab },
 ];

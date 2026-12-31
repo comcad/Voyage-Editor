@@ -88,7 +88,7 @@ export class Answer {
 }
 
 // ---------------------------------------------------------------- the kinds of things
-export const KIND_WORDS = { worldmap: 'page of the world map', emote: 'changed expression of the game', hits: 'changed hit numbers of the game', map: 'map', npc: 'NPC', mob: 'monster', mobskill: 'monster skill', reactor: 'reactor', item: 'item', equip: 'equip', pet: 'pet', quest: 'quest', job: 'class', skill: 'skill', gjob: 'game job', gskill: 'game skill', ui: 'UI look', login: 'login screen', cash: 'Cash Shop entry', hair: 'hair', face: 'face', skin: 'skin colour', salon: 'beauty parlour' };
+export const KIND_WORDS = { worldmap: 'page of the world map', emote: 'changed expression of the game', hits: 'changed hit numbers of the game', locale: 'language', map: 'map', npc: 'NPC', mob: 'monster', mobskill: 'monster skill', reactor: 'reactor', item: 'item', equip: 'equip', pet: 'pet', quest: 'quest', job: 'class', skill: 'skill', gjob: 'game job', gskill: 'game skill', ui: 'UI look', login: 'login screen', cash: 'Cash Shop entry', hair: 'hair', face: 'face', skin: 'skin colour', salon: 'beauty parlour' };
 export const THINGS = Object.keys(KIND_WORDS);
 export const DIRS = { map: 'maps', npc: 'npcs', equip: 'equips', item: 'items', pet: 'pets', mob: 'mobs', mobskill: 'mobskills', reactor: 'reactors', job: 'jobs', skill: 'skills', ui: 'ui', login: 'ui', gskill: 'skills', gjob: 'jobs', worldmap: 'maps', cash: 'cash', hair: 'hairs', face: 'faces', skin: 'skins' };
 /** Which pictures a kind is drawn with. */
@@ -197,5 +197,5 @@ export const jobLines = (id, tree) => jobsOf(id, tree).map((j) => `  ${j.id} ${j
 export const slug = (s, most = 30) => String(s || '').normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, most) || 'picture';
 export const RESTART = 'Players get it once Voyage-Server and Voyage-Client have been restarted (you can’t do that: tell the person).';
 /** When players have what was changed, by its kinds: the shop is read each time somebody opens it. */
-export const whenLive = (...kinds) => (kinds.every((k) => k === 'cash') ? SHOP_NEXT : RESTART);
+export const whenLive = (...kinds) => (kinds.every((k) => k === 'cash') ? SHOP_NEXT : kinds.every((k) => k === 'locale') ? 'Players get it the next time they open or reload the game: nothing has to be restarted.' : RESTART);
 export const SHOP_NEXT = 'Players see it the next time they open the Cash Shop; nothing has to be restarted for it.';

@@ -59,6 +59,10 @@ The app has to be able to reach the editor. An app on your computer or your netw
 
 It can also change the game's own things, as you can. The game's files themselves are never touched.
 
+### Languages
+
+It can translate the game, or change what it says, thousands of texts at a time: *"translate all monster names to Spanish"*, *"in the whole game, say Shroom for Mushroom"*, *"go through the Portuguese and fix what lost a code"*. `read_language` shows what there is and what is left to do, `make_language` begins one, `change_language` writes up to 2,000 texts in one call, and `replace_in_language` finds and replaces everywhere. Each call can be undone as a whole.
+
 ## What it can't do
 
 - Give a monster a skill that does something no monster of the game can do. It makes new ones from what they can do.

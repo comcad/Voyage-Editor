@@ -70,6 +70,8 @@ import { gameDataRoutes } from './gamedata.mjs';
 import { REACTOR_DROPS, openLinks } from './src/editor/reactordata.js';
 import { SOUND_FILE } from './src/editor/sounddata.js';
 import { addPlayer, playerRoutes, PLAYER_FILE } from './playerstore.mjs';
+import { addLocales, localeRoutes } from './localestore.mjs';
+import { ENGLISH, LOCALE_DIR, LOCALE_INDEX, cleanLocale } from './src/editor/locales.js';
 import { addPacks, packRoutes } from './packs.mjs';
 import { packFileRoutes } from './packfiles.mjs';
 import { CHAIR_OWN, isChair } from './src/editor/chairs.js';
@@ -103,21 +105,22 @@ export const KINDS = {
   emote: { dir: 'expressions', digits: 3, family: null, words: [], min: 1, max: 100 },   // one of the game's expressions, changed (emotes.js)
   hits: { dir: 'hitnumbers', digits: 3, family: null, words: [], min: 1, max: 1 },   // the game's own hit numbers, changed (hits.js)
   worldmap: { dir: 'worldmaps', digits: 4, family: 'Map', words: WORDS.worldmap, min: 1, max: 1999 },   // a page of the world map (worldmaps.js; it uses the pictures of maps)
+  locale: { dir: 'locales', digits: 3, family: null, words: WORDS.locale, min: 1, max: 999 },   // the game in a language (locales.js); 1 is its own English, changed
   login: { dir: 'logins', digits: 3, family: 'UI', words: WORDS.login, min: 1, max: 999 },   // a login screen (it uses the pictures of ui)
 };
 /** The kinds the game has none of itself: what is published of them is put together by made.js (a look: uilook.js). */
-const MADE = new Set(['job', 'skill', 'ui', 'login', 'salon', 'emote', 'hits']);
+const MADE = new Set(['job', 'skill', 'ui', 'login', 'salon', 'emote', 'hits', 'locale']);
 /** The game's own skills and jobs, and what monsters can do: put together too, over what the assets have. */
 const GAME = new Set(['gskill', 'gjob', 'mobskill']);
-const PICTURED = Object.keys(KINDS).filter((k) => !['quest', 'login', 'cash', 'salon', 'emote', 'hits', 'worldmap'].includes(k) && (!GAME.has(k) || k === 'mobskill'));   // (the game's skills and jobs use the pictures of yours)
+const PICTURED = Object.keys(KINDS).filter((k) => !['quest', 'login', 'cash', 'salon', 'emote', 'hits', 'locale', 'worldmap'].includes(k) && (!GAME.has(k) || k === 'mobskill'));   // (the game's skills and jobs use the pictures of yours)
 /** Where published monsters' drops are written in the customs folder, for Voyage-Server (in place of its database's for each one listed). */
 const DROPS_FILE = 'server/mob-drops.json';
 /** Where published NPCs' shops are written in the customs folder, for Voyage-Server (talked to, an NPC with one opens it). */
 const SHOPS_FILE = 'server/admin-shops.json';
 const CLOTHES_NUMBERS = 'What a pet wears has a number from 1802000 to 1809099 whose last three digits are below 100: the game puts no others on a pet.';
-const LABEL = { worldmap: 'A page of the world map', emote: 'An expression', hits: 'Hit numbers', map: 'A map', npc: 'An NPC', equip: 'An equip', item: 'An item', pet: 'A pet', quest: 'A quest', mob: 'A monster', reactor: 'A reactor', job: 'A class', skill: 'A skill', gskill: 'A skill of the game', mobskill: 'A monster skill', gjob: 'A job of the game', ui: 'A look', login: 'A login screen', cash: 'A Cash Shop entry', hair: 'A hair', face: 'A face', skin: 'A skin', salon: 'A salon' };
+const LABEL = { worldmap: 'A page of the world map', emote: 'An expression', hits: 'Hit numbers', locale: 'A language', map: 'A map', npc: 'An NPC', equip: 'An equip', item: 'An item', pet: 'A pet', quest: 'A quest', mob: 'A monster', reactor: 'A reactor', job: 'A class', skill: 'A skill', gskill: 'A skill of the game', mobskill: 'A monster skill', gjob: 'A job of the game', ui: 'A look', login: 'A login screen', cash: 'A Cash Shop entry', hair: 'A hair', face: 'A face', skin: 'A skin', salon: 'A salon' };
 const PIC_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
-const ORIGIN = /^[0-9a-f]{16}\/(?:map|npc|equip|item|pet|quest|mob|reactor|job|skill|gskill|gjob|mobskill|ui|login|cash|hair|face|skin|salon|emote|hits|worldmap)\/\d{1,9}$/;
+const ORIGIN = /^[0-9a-f]{16}\/(?:map|npc|equip|item|pet|quest|mob|reactor|job|skill|gskill|gjob|mobskill|ui|login|cash|hair|face|skin|salon|emote|hits|worldmap|locale)\/\d{1,9}$/;
 const FOLDER_NAME = /^[^\\/:*?"<>|\x00-\x1f]{1,40}$/;
 const PIC_URL = /^\/[A-Za-z]+\/_custom\/(maps|npcs|equips|items|pets|mobs|mobskills|reactors|jobs|skills|ui|hairs|faces|skins)\/([A-Za-z0-9][A-Za-z0-9_-]{0,39})\.png$/;
 const SET = 'custom';   // the object, tile and background sets made of the pictures brought in for maps
@@ -305,6 +308,7 @@ export class CustomStore {
     if (k === 'cash') { this.keepEntry(id, body.tree, ORIGIN.test(body.origin || '') && body.origin !== this.originOf(k, id) ? body.origin : this.originKept(k, id)); return this.state(k, id); }
     this.checkStyle(k, id); body.tree = this.cleanPlayer(k, id, body.tree);
     if (k === 'map') tidyMap(body.tree);
+    if (k === 'locale') { body.tree = cleanLocale(body.tree, id); body.words = { name: body.words?.name || body.tree.locale.name }; body.tree.locale.name = body.words.name; }
     const why = isLook(k) ? lookProblem(body.tree, k) : k === 'worldmap' ? pageProblem(body.tree) : null;
     if (why) throw bad(why);
     let folder;
@@ -478,7 +482,7 @@ export class CustomStore {
   /** Every published thing by kind, and the asset files and String files they stand in for. */
   published() {
     if (this.index) return this.index;
-    const things = [], extras = [], files = new Map(), adds = new Map(), strings = new Map(), made = { job: new Map(), skill: new Map(), gskill: new Map(), gjob: new Map(), mobskill: new Map(), ui: new Map(), login: new Map(), cash: new Map(), hair: new Map(), face: new Map(), skin: new Map(), salon: new Map(), emote: new Map(), hits: new Map() }, items = new Map();
+    const things = [], extras = [], files = new Map(), adds = new Map(), strings = new Map(), made = { job: new Map(), skill: new Map(), gskill: new Map(), gjob: new Map(), mobskill: new Map(), ui: new Map(), login: new Map(), cash: new Map(), hair: new Map(), face: new Map(), skin: new Map(), salon: new Map(), emote: new Map(), hits: new Map(), locale: new Map() }, items = new Map();
     // (a quest of a class that isn't published isn't either: it would be there for everyone)
     const live = this.lines(true), waiting = this.lines();
     for (const k of Object.keys(KINDS)) {
@@ -506,6 +510,7 @@ export class CustomStore {
     if (made.mobskill.size) written.set(MOBSKILL_FILE, withMobSkills(this.baseJson(MOBSKILL_FILE), made.mobskill));
     const shop = this.shopFileOf(new Map([...made.cash].map(([sn, c]) => [sn, c.tree])));
     if (shop) written.set(CASH_FILE, shop);
+    if (made.locale.size) for (const [rel, tree] of this.localeFiles(made.locale)) written.set(rel, tree);
     const player = this.playerFiles(made, items);
     for (const [rel, tree] of [...player.files, ...this.extraTrees(extras)]) written.set(rel, tree);
     // (a file a look of yours is in may have something of a pet's too: its name tag, its balloon)
@@ -974,6 +979,7 @@ Object.assign(CustomStore.prototype, {
     if (k === 'mobskill') return [MOBSKILL_FILE];
     if (k === 'emote') return [CHANGED_FILE];
     if (k === 'hits') return [HITS_FILE];
+    if (k === 'locale') return [LOCALE_INDEX, ...Object.keys(tree?.texts || {}).map((rel) => `${LOCALE_DIR}/${id}/${rel}`)];
     if (isStyle(k)) return makeStyle(k, id, tree || {}, () => ({})).files.map((f) => f.rel);
     if (isLook(k)) return Object.keys(tree || {}).filter(isLookFile);
     if (GAME.has(k)) return [...this.filesOf(k, id).map((f) => f.rel), ...(tree?.own?.sound ? ['Sound/Skill.img'] : [])];
@@ -1074,6 +1080,7 @@ Object.assign(CustomStore.prototype, {
     if (k === 'wear' || k === 'tool') { for (const n of k === 'tool' ? toolNumbers() : clothesNumbers()) { const s = this.state('equip', n); if (!s.assets && !s.draft && !s.live) return n; } throw bad('There is no number left for another one.'); }
     if (isStyle(k)) return this.freeStyle(k);
     if (k === 'worldmap') { for (let n = OWN_PAGES[0]; n <= OWN_PAGES[1]; n++) { const s = this.state(k, n); if (!s.assets && !s.draft && !s.live) return n; } throw bad('There is no number left for another page.'); }
+    if (k === 'locale') { const own = this.own(k); for (let n = ENGLISH + 1; n <= KINDS.locale.max; n++) if (!own.has(n)) return n; throw bad('There is no number left for another one.'); }
     if (k === 'chair') return this.freeItem(...CHAIR_OWN);
     if (k === 'effect') return this.freeItem(...EFFECT_OWN);
     if (THROWN[k]) return this.freeItem(...THROWN[k].own);
@@ -1086,7 +1093,7 @@ Object.assign(CustomStore.prototype, {
     }
     if (k === 'npc') { for (let n = 9991000; n < 9999000; n++) { const s = this.state(k, n); if (!s.assets && !s.draft && !s.live) return n; } throw bad('There is no number left for another one.'); }
     const all = k === 'job' ? classNumbers(from) : Array.from({ length: k === 'skill' ? MOST_SKILLS : isLook(k) ? KINDS[k].max : 2767 }, (_, i) => (k === 'quest' ? 30000 : k === 'pet' ? PET_OWN : 1) + i).filter((n) => k !== 'pet' || n <= PET_MAX);
-    if (!['pet', 'job', 'skill', 'quest', 'ui', 'login'].includes(k)) throw bad('No such list.', 404);
+    if (!['pet', 'job', 'skill', 'quest', 'ui', 'login', 'locale'].includes(k)) throw bad('No such list.', 404);
     const id = all.find((n) => { const s = this.state(k, n); return !s.assets && !s.draft && !s.live; });
     if (!id) throw bad(k === 'job' ? 'You have six classes that fight as that already, which is all there is room for.' : 'There is no number left for another one.');
     return id;
@@ -1388,6 +1395,7 @@ function picturesIn(tree, dir = 'ui') {
 }
 
 addPlayer(CustomStore, { readJson, bad });
+addLocales(CustomStore, { readJson, writeFile, bad, KINDS });
 addPacks(CustomStore, { writeFile, removeFile, bad });
 addReactors(CustomStore, { readJson, bad });
 addShop(CustomStore, { readJson, writeFile, removeFile });
@@ -1489,5 +1497,6 @@ export function customRoutes(api, guard, store) {
   gameDataRoutes(api, store);
   shopRoutes(api, guard, store);
   playerRoutes(api, guard, store, bad);
+  localeRoutes(api, guard, store, bad);
   api.delete('/music/:name', guard, wrap((req, res) => { store.removeTrack(req.params.name); res.json({ ok: true }); }));
 }

@@ -2,6 +2,7 @@
  * Which files a thing is in: in the game's assets, and in the customs folder once it is published. Used by the page
  * (the bar along its bottom, filebar.js) and by the server, which publishes to these places (store.mjs).
  */
+import { LOCALE_DIR, LOCALE_INDEX, isLineFile } from './locales.js';
 import { bookFile, gameBook, gameQuests, isMadeJob, jobsOf, skillAt, skillJobs } from './made.js';
 import { CASH_FILE, isPackage } from './shop.js';
 import { EVOLVE_ITEM, EVOLVE_QUEST, PET_BALLOONS, PET_FOOD, PET_OWN, PET_QUESTS, PET_TAGS, PET_WORDS, clothesFile } from './pets.js';
@@ -115,6 +116,7 @@ export function filesOfRecord(rec) {
     return out;
   }
   if (k === 'emote') return [{ what: 'Its pictures and times, for the faces that show it', at: [], game: 'voyage-assets/Character/Face/ (each face has its own: they stay as they are)', own: `voyage-assets/customs/${CHANGED_FILE}.json` }];
+  if (k === 'locale') return Object.keys(tree?.texts || {}).length ? [...Object.keys(tree.texts).map((rel) => (isLineFile(rel) ? { what: rel === 'Server.img' ? 'What the server says' : 'The client’s own words', at: [], game: null, own: `voyage-assets/customs/${LOCALE_DIR}/${id}/${rel}.json` } : { what: `What it says for ${rel}`, at: [], game: `voyage-assets/${rel}.json`, own: `voyage-assets/customs/${LOCALE_DIR}/${id}/${rel}.json` })), { what: 'Which languages there are', at: [String(id)], game: null, own: `voyage-assets/customs/${LOCALE_INDEX}.json` }] : [];
   if (k === 'hits') return [{ what: 'The digits you changed', at: [], game: 'voyage-assets/Effect/BasicEff.img.json (it stays as it is)', own: `voyage-assets/customs/${HITS_FILE}.json` }];
   if (k === 'salon') return [{ what: 'What it offers', at: ['salons', String(id)], game: null, own: 'voyage-assets/customs/server/player.json' }, { what: 'What it says as the game’s', at: [], game: `Voyage-Server/scripts/npc/${id}.js`, own: null, note: 'if the server has a script for it: it stays as it is' }];
   if (isStyle(k)) {

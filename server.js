@@ -74,6 +74,7 @@ const guard = (req, res, next) => {
 const api = express.Router();
 api.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 api.use(ai.watch());
+api.use(['/c/locale', '/locale'], guard, express.json({ limit: '64mb' }));   // (a whole language is large)
 api.use(express.json({ limit: '8mb' }));
 api.get('/session', (req, res) => res.json({ in: signedIn(req), password: !!PASSWORD, game: GAME_URL }));
 api.post('/login', (req, res) => {

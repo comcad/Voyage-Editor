@@ -39,7 +39,7 @@ export const VALUES = [
   { name: 'Monster Book', head: '', all: [['book.level', 'Level', 3], ['book.kinds', 'Kinds of card', 64], ['book.cards', 'Cards in all', 181], ['book.special', 'Special cards', 4], ['book.full', 'Full sets of five', 12]] },
   { name: 'Clock', head: '', all: [['now.time', 'Time', '14:32'], ['now.ampm', 'Time with AM or PM', '2:32 PM'], ['now.seconds', 'Time with seconds', '14:32:07'], ['now.date', 'Date', '12/31/2026'], ['now.day', 'Day', 'Thursday'], ['now.played', 'Time since the game was opened', '1:12:40'], ['game.fps', 'Frames a second', 60]] },
 ];
-const ALIAS = new Map([['guild', 'Voyage'], ['alliance', '-'], ['slots', 24], ['maxslots', 48]]), keyOf = (g, w, k) => [g.head, w, k].filter(Boolean).join('.');
+const ALIAS = new Map([['guild', 'Voyage'], ['alliance', '-'], ['slots', 24], ['maxslots', 48]]), ALIAS_NAMES = { guild: 'Guild', alliance: 'Alliance', slots: 'Slots in use', maxslots: 'Slots there are' }, keyOf = (g, w, k) => [g.head, w, k].filter(Boolean).join('.');
 /** The group a name belongs to, and what of it: { group, which, field: [key, name, could be] }, or null. */
 export function findValue(key) {
   for (const group of VALUES) {
@@ -63,6 +63,7 @@ const whichName = (g, w) => { const [a, b] = String(w).split('.'); return [g.whi
 /** What a value, a bar's or a picture's name is called here. */
 export function nameOfValue(key) {
   if (key.startsWith('icon:')) { const k = key.slice(5), g = VALUES.find((v) => (v.pics || []).some(([x]) => x === k) || (v.pic && k.startsWith(`${v.head}.`) && isPicture(k) && (k.split('.').length === (v.place ? 3 : 2)))); return g ? (g.pics ? g.pics[0][1] : `${g.name}: ${whichName(g, k.split('.').slice(1).join('.'))}`) : k; }
+  if (ALIAS_NAMES[key]) return ALIAS_NAMES[key];
   const f = findValue(key);
   if (f) return `${f.which ? `${whichName(f.group, f.which)}: ` : ''}${f.field[1]}`;
   const g = bare(key, 'bars'), b = g?.bars.find(([k, , whole]) => (g.head && !whole ? k === '' : k === key));

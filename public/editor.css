@@ -1020,3 +1020,18 @@ a.button { display: inline-block; padding: 5px 12px; border: 1px solid var(--bor
 .fx-cards button.on, .fx-parts button.on { border-color: var(--accent); background: var(--wash); font-weight: 600; }
 .fx-parts button.has::after { content: ' ●'; color: var(--accent); font-size: 9px; vertical-align: 1px; }
 .fx-ready { height: auto; image-rendering: pixelated; }
+
+/* the UI tab's side panel: five tabs, and your pictures to drag onto the window */
+.look-side .side-tabs { display: flex; flex: none; min-height: 32px; position: sticky; top: -8px; z-index: 2; background: var(--panel, #fff); margin-bottom: 8px; }
+.look-side .side-tabs button { flex: 1 1 auto; padding: 6px 4px; font-size: 12.5px; text-align: center; white-space: nowrap; }
+.look-start ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+.start-buttons { display: grid; gap: 6px; } .start-buttons button { text-align: left; }
+.look-side details.more { display: grid; gap: 8px; } .look-side details.more > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); padding: 3px 0; } .look-side details.more[open] > :not(summary) { margin-top: 6px; }
+.shelf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 5px; max-height: 52vh; overflow: auto; }
+.look-side .shelf-pic { display: grid; grid-template-rows: 52px auto; gap: 3px; padding: 4px; font-size: 11px; min-width: 0; cursor: grab; place-items: center; }
+.shelf-pic img { max-width: 100%; max-height: 52px; object-fit: contain; image-rendering: pixelated; } .shelf-pic span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.look-side .shelf-pic.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.shelf-one { display: grid; gap: 6px; justify-items: start; } .shelf-one > img { max-width: 100%; max-height: 120px; object-fit: contain; background: var(--wash); border-radius: 5px; }
+.look-shelf.over { outline: 2px dashed var(--accent); outline-offset: -3px; }
+.look-layers.whole > div { display: grid; gap: 8px; } .look-layers.whole .layer-list { height: min(56vh, 560px); max-height: none; }
+.look-layers.whole .side-buttons { flex-wrap: nowrap; } .look-layers.whole .side-buttons button { flex: 1 1 auto; padding: 4px 6px; }

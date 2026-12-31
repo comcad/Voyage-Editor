@@ -165,7 +165,7 @@ export function loginUi(host) {
     if (sel?.key === e.key && V.live) V.live = { ...V.live, when: null };   // (the one picked shows whatever it waits for)
     drawItem(g, steady(held(e.key) && !e.item.drift ? { ...e.item, x: (e.item.x || 0) + drag.dx, y: (e.item.y || 0) + drag.dy } : e.item), now(), image, V);
   }
-  const nameOfItem = (i) => i.name || (i.text ? `“${i.text.split('\n')[0].slice(0, 24)}”` : 'Picture');
+  const nameOfItem = (i) => i.name || (i.text ? `“${i.text.split('\n')[0].replace(/\{([a-z][\w.%]*)\}/g, (all, k) => nameOfValue(k)).slice(0, 32)}”` : 'Picture');
   const nameOf = (e) => (e.k === 'own' ? nameOfItem(e.item) : BOXES[e.name]);
   function pick(e) { sel = e && e.k !== 'behind' ? (e.k === 'own' ? { key: e.key, part: e.part, id: e.id } : { key: e.key, name: e.name }) : null; }
   /** One of yours out of the game's order again. */
@@ -238,9 +238,12 @@ export function loginUi(host) {
   function slide(name, value, lo, hi, unit, write) { const out = h('output', null, `${value}${unit}`), l = live(write); return h('div', { class: 'phone-row wide' }, h('span', null, name), h('input', { type: 'range', min: lo, max: hi, value, 'aria-label': name, oninput: (e) => { out.textContent = `${e.target.value}${unit}`; l.on(Number(e.target.value)); }, onchange: l.done }), out, h('span')); }
   const number = (name, value, write, props = {}) => h('label', null, name, h('input', { type: 'number', value, ...props, onchange: (e) => write(Math.trunc(Number(e.target.value)) || 0) }));
   const tick = (name, on, write) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => write(e.target.checked) }), name);
-  const choose = (name, value, rows, write) => h('label', { class: 'phone-fit' }, name, h('select', { onchange: (e) => write(e.target.value) }, rows.map(([v, t]) => h('option', { value: v, selected: v === value }, t))));
+  const choose = (name, value, rows, write) => h('label', { class: 'phone-fit' }, name, h('select', { onchange: (e) => write(e.target.value) }, rows.map(([v, t]) => (Array.isArray(t) ? h('optgroup', { label: v }, t.map(([w, n]) => h('option', { value: w, selected: w === value }, n))) : h('option', { value: v, selected: v === value }, t)))));
   const put = (k, v, plain) => change(() => { const i = item(); if (v === plain || v === undefined) delete i[k]; else i[k] = v; });
 
+  /** What is seldom wanted, folded away on a window (it stays open once it is). */
+  let opened = false;
+  const fold = (...all) => (UI ? h('details', { class: 'more', open: opened, ontoggle: (e) => { opened = e.target.open; } }, h('summary', null, 'More: over or under, movement, name'), ...all) : all), nameBox = (i) => h('label', { class: 'look-word' }, 'Its name here', h('input', { type: 'text', maxLength: 60, value: i.name || '', onchange: (e) => put('name', e.target.value.trim() || undefined) }));
   /** The one picked: a box of the game's, or a picture or text of yours. */
   function pieceSide() {
     if (!sel) return null;
@@ -260,13 +263,14 @@ export function loginUi(host) {
       n > 1 ? slide('Each frame', i.frames[0].delay || 100, 20, 1000, ' ms', (v) => { for (const f of Object.values(item().frames)) f.delay = v; }) : null,
       h('div', { class: 'look-move' }, number('Right', i.x || 0, (v) => put('x', v)), number('down', i.y || 0, (v) => put('y', v)), h('span', { class: 'muted' }, 'pixels, or drag it')),
       slide('Size', Math.round(i.size || 100), 5, 400, '%', (v) => { item().size = v; }), slide('Solid', Math.round((i.see ?? 1) * 100), 0, 100, '%', (v) => { item().see = v / 100; }),
-      MENUS.includes(i.at) ? null : choose('Where it is', layerOf(i), UI ? [['sky', 'Behind the window'], ['back', 'On its background'], ['front', 'In front of everything']] : [['sky', 'Behind the signs'], ['back', 'Behind the buttons'], ['front', 'In front of everything']], (v) => { change(() => { unlayer(); if (v === 'back') delete item().at; else item().at = v; }); }),
+      UI ? smartSide(i, { item, put, change, choose, number, tick, btn, fileButton, picked, putAll, twins, urlOf: (f) => host.urlOf(f), isBar: !!host.edgeOf?.(), pages: pagesOf(has(sel.part).pictures), keepCanvas: host.keepCanvas, keepAt, parts: host.partOf?.() && (host.partNames?.() || true) }) : null,
+      fold(MENUS.includes(i.at) ? null : choose('Where it is', layerOf(i), UI ? [['sky', 'Behind the window'], ['back', 'On its background'], ['front', 'In front of everything']] : [['sky', 'Behind the signs'], ['back', 'Behind the buttons'], ['front', 'In front of everything']], (v) => { change(() => { unlayer(); if (v === 'back') delete item().at; else item().at = v; }); }),
       slide('Drifts right', drift[0], -200, 200, '', (v) => { const d = [v, (item().drift || [0, 0])[1]]; if (d[0] || d[1]) item().drift = d; else delete item().drift; }), slide('Drifts down', drift[1], -200, 200, '', (v) => { const d = [(item().drift || [0, 0])[0], v]; if (d[0] || d[1]) item().drift = d; else delete item().drift; }),
       slide('Floats', i.bob ? bob[0] : 0, 0, 60, ' px', (v) => { if (v) item().bob = [v, (item().bob || bob)[1] || 3]; else delete item().bob; }),
-      UI ? smartSide(i, { item, put, change, choose, number, tick, btn, fileButton, picked, putAll, twins, urlOf: (f) => host.urlOf(f), isBar: !!host.edgeOf?.(), pages: pagesOf(has(sel.part).pictures), keepCanvas: host.keepCanvas, keepAt, parts: host.partOf?.() && (host.partNames?.() || true) }) : null,
-      i.text === undefined ? tick('Turned round', !!i.flip, (v) => put('flip', v, false)) : null,
+      UI && i.text === undefined ? tick('Turned round', !!i.flip, (v) => put('flip', v, false)) : null, UI ? nameBox(i) : null),
+      !UI && i.text === undefined ? tick('Turned round', !!i.flip, (v) => put('flip', v, false)) : null,
       UI ? null : h('label', { class: 'look-word' }, 'Opens a page when clicked', h('input', { type: 'url', placeholder: 'https://', value: i.link || '', onchange: (e) => { const v = e.target.value.trim(); if (v && !/^https?:\/\/[^\s"<>]{3,300}$/.test(v)) { toast('It has to begin with https:// or http://', true); return; } put('link', v || undefined); } })),
-      h('label', { class: 'look-word' }, 'Its name here', h('input', { type: 'text', maxLength: 60, value: i.name || '', onchange: (e) => put('name', e.target.value.trim() || undefined) })),
+      UI ? null : nameBox(i),
       h('div', { class: 'side-buttons' }, MENUS.includes(i.at) && i.does && i.over ? btn('Change its words...', () => menuRow(i)) : null, btn('Copy', () => add(MENUS.includes(i.at) ? { ...again, x: i.x } : again, sel.part), { title: 'Another one like it' }), btn('Delete', remove, { class: 'danger', title: 'The Delete key does this too' })));
   }
   const likeness = (i) => JSON.stringify([i?.name, i?.does, i?.text, Object.values(i?.frames || {})[0]?._canvas]);
@@ -412,7 +416,10 @@ export function loginUi(host) {
   }
   /** The game's sky on this screen: whether it shows, and whether it can (a background of yours is in its place). */
   const sky = { get on() { return hasSky(merged()); }, get can() { const m = merged(); return !m?.back && !m?.colour; }, set(v) { change(() => { const p = part(stepOf(screen)); if (v) { delete p.sky; if (has('all').sky === false) delete part('all').sky; } else p.sky = false; }); } };
-  return { addList, shift, drop: (key) => { const m = /^own:(.+):(\d+)$/.exec(key); if (m) drop({ part: m[1], id: m[2] }); }, sky, hideItem: (key, id, v) => change(() => { const i = part(key).pictures[id]; if (v) i.hide = true; else delete i.hide; }), data, part, has, stepOf, change, live, colour, slide, choose, tick, btn, number, addSide, sizeSide, putOf, view, at: (s) => { screen = s; }, prepare, sequence, shift, boxAt, paint, nameOf, pick, moveBy, shiftBox, boardOf, pieceSide, screenSide, wholeSide, changes, dropped, remove,
+  /** For the Pictures tab: one of yours put on, one put in place of another of yours, and what a picture of yours is called. */
+  const itemAt = (key) => { const m = /^own:(.+):(\d+)$/.exec(key || ''); return m ? data()[SCREENS]?.[m[1]]?.pictures?.[m[2]] : null; }, pictureOn = (key) => { const i = itemAt(key); return i?.frames ? nameOfItem(i) : null; };
+  const swap = (key, f) => change(() => { itemAt(key).frames = { 0: f }; }), addPicture = (f, x = null, y = null) => { let at = [x, y]; if (x === null && UI) { const V = view(), n = Object.values(has().pictures || {}).filter((i) => Math.abs(i.y - Math.round(V.h / 2 - f._h / 2)) < 90).length; at = [V.w / 2, V.h / 2 + (n % 6) * 14]; } addFrames({ 0: f }, at[0], at[1]); };
+  return { pictureOn, swap, addPicture, addList, shift, drop: (key) => { const m = /^own:(.+):(\d+)$/.exec(key); if (m) drop({ part: m[1], id: m[2] }); }, sky, hideItem: (key, id, v) => change(() => { const i = part(key).pictures[id]; if (v) i.hide = true; else delete i.hide; }), data, part, has, stepOf, change, live, colour, slide, choose, tick, btn, number, addSide, sizeSide, putOf, view, at: (s) => { screen = s; }, prepare, sequence, shift, boxAt, paint, nameOf, pick, moveBy, shiftBox, boardOf, pieceSide, screenSide, wholeSide, changes, dropped, remove,
     get sel() { return sel; }, set drag(v) { drag = v; }, get drag() { return drag; },
     changedIn: (s) => ['all', ...(s.step === 'create' ? ['create'] : []), stepOf(s)].some((k) => { const p = data().screens?.[k]; return !!p && Object.keys(p).some((x) => x !== 'boxes' || Object.keys(p.boxes).some((b) => s.own.includes(b))); }),
     boxShift: (name) => merged()?.boxes[name] || [0, 0] };

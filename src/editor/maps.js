@@ -13,6 +13,8 @@ import { filesOfRecord } from './files.js';
 import { api } from './api.js';
 import { MapDoc, blankMap, KINDS, FIELDS, HINTS, LABELS, FLAGS, PORTAL_TYPES, PORTAL_NOTES, NO_MAP, isWord } from './mapdoc.js';
 import { MapView } from './mapview.js';
+import { mapPlay } from './mapplay.js';
+import { SIZES } from './lookplay.js';
 import { musicList, musicPanel, importTrack, preview, playButton, trackLength } from './music.js';
 import { exportRecord } from './import.js';
 import { picturesWindow } from './pictures.js';
@@ -90,15 +92,17 @@ export function mapsTab(host) {
   async function show(next, st) {
     doc = next; state = st;
     if (!view) {
-      try { config.sheets = !!(await api('/overview')).sheets.on; } catch { config.sheets = false; }
+      config.sheets = false;   // (the editor's own server packs nothing)
       view = new MapView(canvas, {
-        onPick: (it, moving) => { if (!moving) inspect(it); else moveFields(it); }, onChange: () => refresh(), onView: () => { at.zoom = Math.round(view.zoom * 100); where(); },
+        onPick: (it, moving) => { if (it && using) edit(); if (!moving) inspect(it); else moveFields(it); }, onChange: () => refresh(), onView: () => { at.zoom = Math.round(view.zoom * 100); where(); },
         onMouse: (x, y) => { at.x = x; at.y = y; where(); },
         onTool: (t) => { status.hint.textContent = t?.hint || ''; refreshView(); }, onUndo: (again) => undo(again), onSave: () => save(),
       });
     }
     empty.hidden = true; canvas.hidden = false; side.hidden = false;
+    view.doc = doc; view.listItems(); view.picked = null;
     refresh(); inspect(null);
+    if (using) play.show(true);
     await view.open(doc);
     for (const kind of ['Npc', 'Mob']) strings[kind] ??= await view.assets.json(`String/${kind}.img`);
     inspect(view.item());
@@ -147,7 +151,7 @@ export function mapsTab(host) {
       refresh(); restartNotice(`Map ${doc.id} is no longer published. Your draft is still open here: throw it away to see the map as the game has it.`);
     } catch (e) { toast(e.message, true); }
   }
-  function closeMap() { preview.stop(); doc = null; canvas.hidden = true; side.hidden = true; empty.hidden = false; refresh(); listMine(); }
+  function closeMap() { preview.stop(); doc = null; play.stop(); canvas.hidden = true; side.hidden = true; empty.hidden = false; refresh(); listMine(); }
   function undo(again) {
     if (!doc || !(again ? doc.redo() : doc.undo())) return;
     relist(); view.rebuild();
@@ -366,7 +370,7 @@ export function mapsTab(host) {
       if (r) { doc.mark(); view.changed(doc.addBack(r.pick.bS, r.pick.no)); }
     }],
   ];
-  function tool(t, mode) { view.mode = mode; view.setTool({ kind: 'place', ...t }); refreshView(); canvas.focus(); }
+  async function tool(t, mode) { if (using) await edit(); if (using) return; if (view.mode !== 'all') view.mode = mode; view.setTool({ kind: 'place', ...t }); refreshView(); canvas.focus(); }
 
   // ---------------------------------------------------------------- wiring a portal to another map
   async function wire(it) {
@@ -537,6 +541,28 @@ export function mapsTab(host) {
         h('button', { type: 'button', class: 'quiet', onclick: () => view.pick(null) }, 'Done')));
   }
 
+  // ---------------------------------------------------------------- trying it
+  let using = true, was = null;   // using: the game runs on the map; was: what was seen as Edit began
+  const play = mapPlay({ doc: () => doc, moved: (id) => { if (using && doc) status.hint.textContent = id === doc.id ? HOW : `The game is on map ${id} now: Edit opens it.`; } });
+  const HOW = 'Arrows walk, Alt jumps, Ctrl attacks, Up goes through a portal. Edit changes what you see.';
+  const seen = () => JSON.stringify([view.cam, view.zoom]);
+  function tryIt() {
+    if (!view || !doc) return;
+    const from = !using && was && was !== seen() ? view.middle() : null;
+    view.selecting(); using = true; view.pick(null);
+    status.hint.textContent = HOW; refresh(); play.show(true, from);
+  }
+  /** Takes what the game shows to be edited: the map it is on, at the same place and size. */
+  async function edit() {
+    if (!using) return;
+    const w = play.el.hidden ? null : await play.where();
+    if (!using) return;
+    if (w && w.id !== doc?.id) { if (!leave()) return; if (doc) doc.changed = false; using = false; await openMap(w.id); if (doc?.id !== w.id) { tryIt(); return; } }
+    using = false; play.show(false);
+    if (w) view.see(w.cam, w.wide);
+    was = seen(); status.hint.textContent = 'Click anything to pick it, drag to move it. Drag where nothing is, or with the right button, to look around.';
+    refresh(); canvas.focus();
+  }
   // ---------------------------------------------------------------- the bar
   const button = (label, fn, cls = null, title = null) => h('button', { type: 'button', class: cls, title, onclick: fn }, label);
   const menu = (label, rows) => {
@@ -548,7 +574,7 @@ export function mapsTab(host) {
   const SHOW = [['backs', 'Backgrounds'], ['scenery', 'Tiles and objects'], ['life', 'NPCs and monsters'], ['footholds', 'Footholds'], ['ropes', 'Ropes and ladders'], ['portals', 'Portals'], ['seats', 'Seats'], ['reactors', 'Reactors']];
   const parts = {};
   function buildBar() {
-    parts.mode = h('div', { class: 'segmented', role: 'group', 'aria-label': 'What the mouse picks' }, [['data', 'Game data'], ['scenery', 'Scenery']].map(([m, name]) => h('button', { type: 'button', 'data-mode': m, onclick: () => { view.selecting(); view.mode = m; view.pick(null); refreshView(); } }, name)));
+    parts.mode = h('div', { class: 'segmented', role: 'group', 'aria-label': 'What the mouse picks' }, [['all', 'Everything'], ['data', 'Game data'], ['scenery', 'Scenery']].map(([m, name]) => h('button', { type: 'button', 'data-mode': m, onclick: () => { view.selecting(); view.mode = m; view.pick(null); refreshView(); } }, name)));
     parts.layer = h('select', { 'aria-label': 'Layer', onchange: (e) => { view.layer = Number(e.target.value); view.redraw(); } }, h('option', { value: -1 }, 'All layers'), [0, 1, 2, 3, 4, 5, 6, 7].map((l) => h('option', { value: l }, `Layer ${l}`)));
     parts.show = h('div', { class: 'menu' });
     const showList = h('div', { class: 'menu-list checks', hidden: true }, SHOW.map(([k, name]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => { view.show[k] = e.target.checked; view.redraw(); } }), name)),
@@ -556,10 +582,14 @@ export function mapsTab(host) {
       h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e) => { view.snap = e.target.checked; } }), 'Scenery snaps to 30 pixels'));
     parts.show.append(h('button', { type: 'button', 'aria-haspopup': 'true', onclick: () => { showList.hidden = !showList.hidden; } }, 'Show ▾'), showList);
     document.addEventListener('pointerdown', (e) => { if (!parts.show.contains(e.target)) showList.hidden = true; });
-    parts.add = menu('Add', ADD);
+    parts.add = menu('+ Add', ADD);
     parts.select = button('Select', () => { view.selecting(); canvas.focus(); }, 'select-tool', 'Stop adding: click things on the map to pick and move them (V, or Escape)');
-    parts.tools = h('div', { class: 'map-tools' }, parts.select, parts.add, parts.mode, parts.layer, parts.show,
+    parts.uses = h('div', { class: 'segmented look-uses', role: 'group', 'aria-label': 'Try it or edit it' }, [['use', 'Try it', 'The map with the game running on it, as players get it', tryIt], ['edit', 'Edit', 'Change what you see', edit]].map(([m, name, title, fn]) => h('button', { type: 'button', 'data-use': m, title, onclick: fn }, name)));
+    parts.trying = h('div', { class: 'map-tools' }, h('select', { 'aria-label': 'The player’s window', title: 'How large the player’s window is', onchange: (e) => { play.size = e.target.value; } }, SIZES.map(([v, name]) => h('option', { value: v }, name))),
+      button('Start again', () => play.again(), null, 'From where players arrive, everyone back in their places'));
+    parts.editing = h('div', { class: 'map-tools' }, parts.select, parts.mode, parts.layer, parts.show,
       h('span', { class: 'sep' }), button('−', () => view.zoomAt(view.w / 2, view.h / 2, 1 / 1.25), null, 'Zoom out'), button('+', () => view.zoomAt(view.w / 2, view.h / 2, 1.25), null, 'Zoom in'), button('Fit', () => view.fit(), null, 'The whole map (F)'));
+    parts.tools = h('div', { class: 'map-tools' }, parts.uses, parts.add, parts.trying, parts.editing);
     parts.top = h('div', { class: 'map-top' });
     fill(bar, h('div', { class: 'top-bar' }, h('div', { class: 'top-name' }, button('New...', newMap), h('div', { class: 'map-open' }, find, results)), parts.top), parts.tools);
     drawTop();
@@ -573,10 +603,13 @@ export function mapsTab(host) {
     if (!view || !parts.mode) return;
     const adding = !!view.tool;
     parts.select.classList.toggle('on', !adding); parts.select.setAttribute('aria-pressed', !adding); parts.add.classList.toggle('on', adding);
+    parts.trying.hidden = !using; parts.editing.hidden = using;
+    for (const b of parts.uses.children) { const on = (b.dataset.use === 'use') === using; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
     for (const b of parts.mode.children) { const on = b.dataset.mode === view.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   }
   function refresh() {
     filesMoved();
+    if (doc) play.touched();
     refreshView();
     parts.tools.hidden = !doc; drawTop();
     if (!doc) { fill(status.state, ''); status.hint.textContent = ''; status.at.textContent = ''; return; }
@@ -588,7 +621,7 @@ export function mapsTab(host) {
 
   buildBar();
   canvas.hidden = true; side.hidden = true;
-  fill(host, bar, h('div', { class: 'map-main' }, h('div', { class: 'map-stage' }, empty, canvas), side), h('div', { class: 'map-status' }, status.state, status.hint, status.at));
+  fill(host, bar, h('div', { class: 'map-main' }, h('div', { class: 'map-stage' }, empty, canvas, play.el), side), h('div', { class: 'map-status' }, status.state, status.hint, status.at));
   refresh();
   /** A map another tab asked to open, and one saved from another tab (imported) while it is open here. */
   const take = () => { const asked = askedToOpen(['map']); if (asked) openMap(asked.id); };
@@ -599,7 +632,7 @@ export function mapsTab(host) {
     if (doc.id !== e.detail.id) return;
     if (doc.changed) toast(`Map ${doc.id} was changed and saved elsewhere. Save yours and that change is lost; throw yours away to get it.`, true); else openMap(doc.id);
   });
-  host.editor = { get view() { return view; }, get doc() { return doc; } };   // (for looking at it from the browser's console)
+  host.editor = { play, get using() { return using; }, get view() { return view; }, get doc() { return doc; } };   // (for looking at it from the browser's console)
   return {
     unsaved: () => !!doc?.changed,
     files: () => doc && { name: `map ${doc.id}`, files: filesOfRecord({ kind: 'map', id: doc.id, tree: doc.tree, state }) },

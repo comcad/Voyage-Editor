@@ -711,7 +711,7 @@ dialog progress { width: 100%; }
 .ai label.check { display: grid; grid-template-columns: auto minmax(0, 1fr); justify-content: start; align-items: start; }
 .ai label.check input { margin: 3px 0 0; }
 .copy-from { position: fixed; top: 0; left: 0; opacity: 0; }
-.map-tools > .select-tool.on, .map-tools > .menu.on > button { border-color: var(--accent); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.map-tools .select-tool.on, .map-tools > .menu.on > button { border-color: var(--accent); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 
 /* the files of what is open, along the bottom of the page */
 #app.has-files { --foot: 31px; }
@@ -991,6 +991,7 @@ a.button { display: inline-block; padding: 5px 12px; border: 1px solid var(--bor
 .look-work > .look-stage { grid-row: 2; }
 .play-hold { overflow: hidden; } .play-frame { display: block; border: 0; transform-origin: 0 0; background: #000; }
 .play-note { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: min(560px, 90%); padding: 8px 14px; border-radius: 8px; background: rgba(0, 0, 0, .78); color: #fff; font-size: 13px; }
+.map-play { position: absolute; inset: 0; border: 0; border-radius: 0; } .map-play[hidden], .map-tools[hidden] { display: none; }
 .look-add { font-weight: 600; } .add-list { max-height: 62vh; } .add-list button { display: grid; gap: 1px; } .add-list .muted { font-size: 12px; }
 
 /* Effects: the ready-made ones, and the parts one can have. */

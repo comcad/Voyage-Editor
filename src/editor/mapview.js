@@ -21,7 +21,7 @@ export class MapView {
     this.doc = null; this.map = null; this.items = []; this.sizes = new Map(); this.asked = new Set();
     this.cam = { x: -400, y: -300 }; this.zoom = 1; this.gen = 0;
     this.show = { backs: true, scenery: true, life: true, footholds: true, ropes: true, portals: true, seats: true, reactors: true };
-    this.mode = 'data'; this.layer = -1; this.snap = false; this.animate = false;
+    this.mode = 'all'; this.layer = -1; this.snap = false; this.animate = false;
     this.picked = null; this.tool = null; this.drag = null; this.mouse = null; this.busy = '';
     canvas.addEventListener('pointerdown', (e) => this.down(e));
     canvas.addEventListener('pointermove', (e) => this.moved(e));
@@ -133,6 +133,14 @@ export class MapView {
     this.cam.x = (b.l + b.r) / 2 - this.w / this.zoom / 2; this.cam.y = (b.t + b.b) / 2 - this.h / this.zoom / 2;
     this.hooks.onView?.(); this.redraw();
   }
+  /** What the running game sees: from a place of the map, so many of its pixels across the canvas (or `wide` of it, in the middle). */
+  see(cam, wide = this.w) {
+    this.zoom = Math.max(0.05, wide / cam.w);
+    this.cam = { x: cam.x + cam.w / 2 - this.w / this.zoom / 2, y: cam.y + cam.h / 2 - this.h / this.zoom / 2 };
+    this.hooks.onView?.(); this.redraw();
+  }
+  /** The middle of what is seen. */
+  middle() { return { x: Math.round(this.cam.x + this.w / this.zoom / 2), y: Math.round(this.cam.y + this.h / this.zoom / 2) }; }
   /** Brings an item to the middle of the view and picks it. */
   goTo(path) {
     const it = this.byKey?.get(key(path));
@@ -154,7 +162,7 @@ export class MapView {
     const tol = 7 / this.zoom, near = (x, y) => Math.abs(wx - x) <= tol && Math.abs(wy - y) <= tol;
     const cur = this.item();
     if (cur && (cur.kind === 'foothold' || cur.kind === 'rope')) { if (near(cur.x, cur.y)) return { it: cur, end: 1 }; if (near(cur.x2, cur.y2)) return { it: cur, end: 2 }; }
-    const kinds = this.mode === 'data' ? DATA_KINDS : SCENERY_KINDS;
+    const kinds = this.mode === 'data' ? DATA_KINDS : this.mode === 'scenery' ? SCENERY_KINDS : [...DATA_KINDS, ...SCENERY_KINDS];
     for (const kind of kinds) {
       if (!this.visible(kind)) continue;
       // the last drawn is on top: the highest layer first, and within it the last listed

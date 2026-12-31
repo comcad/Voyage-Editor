@@ -561,7 +561,7 @@ export class CustomStore {
     // a track brought in, at once: it is only put with the assets a moment later
     const song = url.startsWith(`/Sound/${MUSIC}.img/`) && /^([A-Za-z0-9][A-Za-z0-9_-]{0,39})\.mp3$/.exec(url.split('/').pop());
     if (song) { const file = path.join(this.musicDir(), `${song[1]}.mp3`); return fs.existsSync(file) ? { file } : null; }
-    if (url.endsWith('.png')) { const file = this.packPicture(url.slice(1)); return file ? { file } : null; }
+    if (url.endsWith('.png')) { const file = this.packPicture(url.slice(1)); return file ? { file, pack: true } : null; }
     if (!url.endsWith('.img.json')) return null;
     // an NPC or a monster you have a draft of looks, and is called, as in the draft: on a map being edited it is seen
     // before it is published (players get none of this: it is the editor's page that asks here)
@@ -575,7 +575,7 @@ export class CustomStore {
     if (!set && pub.made.has(rel)) return { text: JSON.stringify(pub.made.get(rel)) };
     if (!set && !pub.adds.has(rel) && !(rel.startsWith('String/') ? pub.strings.has(rel.slice(7, -4)) : pub.files.has(rel))) {
       // not one of yours: what packs brought, which the editor's page has whether it is in the game or not
-      if (this.packs()?.files.has(rel)) return { file: this.baseFile(rel) };
+      if (this.packs()?.files.has(rel)) return { file: this.baseFile(rel), pack: true };
       if (!this.packs()?.adds.has(rel)) return null;
       if (!this.texts.has(rel)) this.texts.set(rel, { text: JSON.stringify(this.baseJson(rel)) });
       return this.texts.get(rel);
@@ -1358,6 +1358,7 @@ export function serveCustom(app, store, guard = (req, res, next) => next()) {
     if (base) { res.set('Cache-Control', 'no-cache'); res.sendFile(store.baseFile(base), { dotfiles: 'allow', cacheControl: false }, (e) => { if (e && !res.headersSent) res.status(404).end(); }); return; }
     try { hit = store.resolve(decodeURIComponent(req.path)); } catch (e) { console.error(`Custom: ${req.path} left to the assets (${e.message})`); }
     if (!hit) { next(); return; }
+    res.set('X-Yours', hit.pack ? 'pack' : 'yes');   // (mapplay.js: the running game hasn't got it, or not as it is here)
     res.set('Cache-Control', req.query.v ? 'public, max-age=31536000, immutable' : 'no-cache');
     if (hit.file) res.sendFile(hit.file, { dotfiles: 'allow', cacheControl: false }); else res.type('json').send(hit.text);
   });

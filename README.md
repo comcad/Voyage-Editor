@@ -52,7 +52,7 @@ Voyage-Bots/
 
 | | Area | What's included |
 |---|---|---|
-| 🗺️ | **Maps** | Open any of the game's maps and see it as players do: backgrounds, tiles, objects, NPCs, monsters and portals, drawn by the game's own renderer |
+| 🗺️ | **Maps** | Open any of the game's maps and see it as players do: backgrounds, tiles, objects, NPCs, monsters and portals, drawn by the game's own renderer. **Try it** runs the game on the map as it is being made: walk, fight, sit, break boxes and take portals to other maps (scripts, shops and what NPCs say are the server's, so not there). **Edit** opens what you see, at the same place, and **+ Add** puts things on it |
 | 🧱 | **Map making** | Start a map of your own, empty or as a copy of another; its name and street name, and every setting of its `info` |
 | 👾 | **Life** | Add, move and remove NPCs and monsters, picked by name or number |
 | 🚪 | **Portals** | Add and move portals and wire them to another map's portal, with every portal type explained |
@@ -464,6 +464,7 @@ Voyage-Editor/
 │   │   ├── main.js       # entry point: sign-in and the tabs
 │   │   ├── maps.js       # the map editor's bar, panel and pickers
 │   │   ├── mapview.js    # the canvas: drawing, picking, dragging
+│   │   ├── mapplay.js    # Try it: the game running on the map, in a frame
 │   │   ├── mapdoc.js     # a map being edited: its tree, undo, checks
 │   │   ├── things.js     # items, equips, NPCs and quests, as boards of nodes
 │   │   ├── classes.js    # the boards of a class and of a skill of your own

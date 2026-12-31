@@ -75,6 +75,7 @@ import { packFileRoutes } from './packfiles.mjs';
 import { CHAIR_OWN, isChair } from './src/editor/chairs.js';
 import { EFFECT_OWN, isEffectItem } from './src/editor/effectitems.js';
 import { CALLED_BY, isMount, isSaddle, mountNumbers, riddenWith } from './src/editor/mounts.js';
+import { OWN_PAGES, TOP_PAGE, isPageId, pageFile, pageId, pageName, pageProblem, rowsOf as pageRows } from './src/editor/worldmaps.js';
 import { linesOf, gameQuests, gameBook, gameJobName, gameLevel, beforeGame, GAME_JOB_IDS, madeFiles, lineChecks, jobsOf, skillJobs, bookFile, isMadeJob, classNumbers, isPassive, topOf, listed, MOST_SKILLS, TIER } from './src/editor/made.js';
 
 const pad = (id, n) => String(id).padStart(n, '0');
@@ -100,21 +101,22 @@ export const KINDS = {
   salon: { dir: 'salons', digits: 7, family: null, words: [], min: 1, max: 9999999 },   // what an NPC's salon offers, by the NPC's number
   emote: { dir: 'expressions', digits: 3, family: null, words: [], min: 1, max: 100 },   // one of the game's expressions, changed (emotes.js)
   hits: { dir: 'hitnumbers', digits: 3, family: null, words: [], min: 1, max: 1 },   // the game's own hit numbers, changed (hits.js)
+  worldmap: { dir: 'worldmaps', digits: 4, family: 'Map', words: WORDS.worldmap, min: 1, max: 1999 },   // a page of the world map (worldmaps.js; it uses the pictures of maps)
   login: { dir: 'logins', digits: 3, family: 'UI', words: WORDS.login, min: 1, max: 999 },   // a login screen (it uses the pictures of ui)
 };
 /** The kinds the game has none of itself: what is published of them is put together by made.js (a look: uilook.js). */
 const MADE = new Set(['job', 'skill', 'ui', 'login', 'salon', 'emote', 'hits']);
 /** The game's own skills and jobs, and what monsters can do: put together too, over what the assets have. */
 const GAME = new Set(['gskill', 'gjob', 'mobskill']);
-const PICTURED = Object.keys(KINDS).filter((k) => !['quest', 'login', 'cash', 'salon', 'emote', 'hits'].includes(k) && (!GAME.has(k) || k === 'mobskill'));   // (the game's skills and jobs use the pictures of yours)
+const PICTURED = Object.keys(KINDS).filter((k) => !['quest', 'login', 'cash', 'salon', 'emote', 'hits', 'worldmap'].includes(k) && (!GAME.has(k) || k === 'mobskill'));   // (the game's skills and jobs use the pictures of yours)
 /** Where published monsters' drops are written in the customs folder, for Voyage-Server (in place of its database's for each one listed). */
 const DROPS_FILE = 'server/mob-drops.json';
 /** Where published NPCs' shops are written in the customs folder, for Voyage-Server (talked to, an NPC with one opens it). */
 const SHOPS_FILE = 'server/admin-shops.json';
 const CLOTHES_NUMBERS = 'What a pet wears has a number from 1802000 to 1809099 whose last three digits are below 100: the game puts no others on a pet.';
-const LABEL = { emote: 'An expression', hits: 'Hit numbers', map: 'A map', npc: 'An NPC', equip: 'An equip', item: 'An item', pet: 'A pet', quest: 'A quest', mob: 'A monster', reactor: 'A reactor', job: 'A class', skill: 'A skill', gskill: 'A skill of the game', mobskill: 'A monster skill', gjob: 'A job of the game', ui: 'A look', login: 'A login screen', cash: 'A Cash Shop entry', hair: 'A hair', face: 'A face', skin: 'A skin', salon: 'A salon' };
+const LABEL = { worldmap: 'A page of the world map', emote: 'An expression', hits: 'Hit numbers', map: 'A map', npc: 'An NPC', equip: 'An equip', item: 'An item', pet: 'A pet', quest: 'A quest', mob: 'A monster', reactor: 'A reactor', job: 'A class', skill: 'A skill', gskill: 'A skill of the game', mobskill: 'A monster skill', gjob: 'A job of the game', ui: 'A look', login: 'A login screen', cash: 'A Cash Shop entry', hair: 'A hair', face: 'A face', skin: 'A skin', salon: 'A salon' };
 const PIC_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
-const ORIGIN = /^[0-9a-f]{16}\/(?:map|npc|equip|item|pet|quest|mob|reactor|job|skill|gskill|gjob|mobskill|ui|login|cash|hair|face|skin|salon|emote|hits)\/\d{1,9}$/;
+const ORIGIN = /^[0-9a-f]{16}\/(?:map|npc|equip|item|pet|quest|mob|reactor|job|skill|gskill|gjob|mobskill|ui|login|cash|hair|face|skin|salon|emote|hits|worldmap)\/\d{1,9}$/;
 const FOLDER_NAME = /^[^\\/:*?"<>|\x00-\x1f]{1,40}$/;
 const PIC_URL = /^\/[A-Za-z]+\/_custom\/(maps|npcs|equips|items|pets|mobs|mobskills|reactors|jobs|skills|ui|hairs|faces|skins)\/([A-Za-z0-9][A-Za-z0-9_-]{0,39})\.png$/;
 const SET = 'custom';   // the object, tile and background sets made of the pictures brought in for maps
@@ -191,6 +193,7 @@ export class CustomStore {
     if (k === 'item' && !ITEM_CATS[Math.floor(id / 1000000)]) throw bad('An item’s number starts with 2 (use), 3 (set-up), 4 (etc) or 5 (cash).');
     if (k === 'item' && isPetId(id)) throw bad(`${PET_MIN} to ${PET_MAX} are pets: they are under Pets.`);
     if (k === 'job' && (id % 100 || !isMadeJob(id))) throw bad('A class’s number is 4100 to 9500: thousands from 4 to 9, then what it fights as (1 to 5), then 00.');
+    if (k === 'worldmap' && !isPageId(id)) throw bad(`A page of the world map is ${TOP_PAGE} (the world) or 1000 to 1999; yours are ${OWN_PAGES[0]} and up.`);
     if (k === 'gjob' && !gameJobName(id)) throw bad(`The game has no job ${id}.`, 404);
     if (k === 'mobskill' && !isSkillId(id)) throw bad('A monster skill’s number is what it does (120 is Seal) and then its level in three digits, 001 to 255: 120003.');
     return id;
@@ -250,6 +253,7 @@ export class CustomStore {
   wordsOf(k, id, folder) {
     if (isStyle(k)) return { name: this.gameStyleName(k, id) };
     if (k === 'reactor') return { name: this.gameReactorName(id) };
+    if (k === 'worldmap') return { name: this.gamePageNames().get(id) || '' };
     if (!KINDS[k].words.length || MADE.has(k)) return {};
     if (k === 'mobskill') return { name: gameSkillName(id), desc: '' };
     if (GAME.has(k)) { const n = this.string('Skill')[pad(id, k === 'gjob' ? 3 : 7)]; return cleanWords(k, k === 'gjob' ? { name: gameJobName(id), bookName: n?.bookName } : n); }
@@ -293,7 +297,7 @@ export class CustomStore {
     if (!body?.tree || typeof body.tree !== 'object' || Array.isArray(body.tree)) throw bad('That is not something to save.');
     if (k === 'cash') { this.keepEntry(id, body.tree, ORIGIN.test(body.origin || '') && body.origin !== this.originOf(k, id) ? body.origin : this.originKept(k, id)); return this.state(k, id); }
     this.checkStyle(k, id); body.tree = this.cleanPlayer(k, id, body.tree);
-    const why = isLook(k) ? lookProblem(body.tree, k) : null;
+    const why = isLook(k) ? lookProblem(body.tree, k) : k === 'worldmap' ? pageProblem(body.tree) : null;
     if (why) throw bad(why);
     let folder;
     if (k === 'equip') {
@@ -603,6 +607,26 @@ export class CustomStore {
     scan(path.join(this.dir, kind.dir), 'draft'); scan(path.join(this.dir, kind.dir, 'published'), 'live');
     return own;
   }
+  /** What the game's pages of the world map are called: by what the areas that open them say, else by where their first map is. */
+  gamePageNames() {
+    if (this.pageNames) return this.pageNames;
+    const trees = new Map(), names = new Map(), out = new Map();
+    let files = [];
+    try { files = fs.readdirSync(path.join(this.assets, 'Map', 'WorldMap')); } catch { /* none */ }
+    for (const f of files) { const id = /\.img\.json$/.test(f) ? pageId(f.slice(0, -9)) : null; if (id !== null) trees.set(id, this.baseJson(pageFile(id)) || {}); }
+    for (const tree of trees.values()) for (const [, l] of pageRows(tree.MapLink)) if (l.toolTip && !names.has(pageId(l.link?.linkMap))) names.set(pageId(l.link?.linkMap), l.toolTip);
+    for (const [id, tree] of [...trees].sort((a, b) => a[0] - b[0])) { const first = pageRows(tree.MapList).flatMap(([, s]) => Object.values(s.mapNo || {}))[0]; out.set(id, id === TOP_PAGE ? 'The world' : names.get(id) || this.wordsOf('map', first).streetName || pageName(id)); }
+    return (this.pageNames = out);
+  }
+  /** Every page of the world map as it is here: [{ id, name, back (the page it goes back to), opens: [pages], maps: [their numbers], draft, live, game, came }]. */
+  worldPages() {
+    const own = this.own('worldmap'), out = [];
+    for (const id of [...new Set([...this.gamePageNames().keys(), ...own.keys()])].sort((a, b) => a - b)) {
+      const st = own.get(id) || {}, rec = own.has(id) ? readJson(st.draft ? this.draftFile('worldmap', id) : this.liveFile('worldmap', id)) : null, tree = rec?.tree || this.baseJson(pageFile(id)) || {};
+      out.push({ id, name: rec?.words?.name || this.gamePageNames().get(id) || '', back: pageId(tree.info?.parentMap), opens: pageRows(tree.MapLink).map(([, l]) => pageId(l.link?.linkMap)).filter((n) => n !== null), maps: [...new Set(pageRows(tree.MapList).flatMap(([, s]) => Object.values(s.mapNo || {}).map(Number)))], draft: !!st.draft, live: !!st.live, game: this.gamePageNames().has(id), came: !!rec?.origin && rec.origin !== this.originOf('worldmap', id) });
+    }
+    return out;
+  }
   /** How many of each kind are yours. */
   ownCounts() { return Object.fromEntries(Object.keys(KINDS).map((k) => [k, this.own(k).size])); }
   /**
@@ -611,7 +635,7 @@ export class CustomStore {
    */
   search(k, q, limit = 0, pets = null, all = false) {
     this.kind(k);
-    const few = k === 'pet' || k === 'reactor' || (k === 'equip' && (pets === '1' || pets === 'mounts')) || (k === 'item' && (pets === 'chairs' || pets === 'effects')), apart = k === 'item' && ['chairs', 'effects', 'others'].includes(pets) ? pets : null;
+    const few = k === 'pet' || k === 'reactor' || k === 'worldmap' || (k === 'equip' && (pets === '1' || pets === 'mounts')) || (k === 'item' && (pets === 'chairs' || pets === 'effects')), apart = k === 'item' && ['chairs', 'effects', 'others'].includes(pets) ? pets : null;
     const wanted = (id) => (apart ? (isChair(id) ? 'chairs' : isEffectItem(id) ? 'effects' : 'others') === apart : k !== 'equip' ? true : pets === 'mounts' ? isMount(id) : pets === '1' ? isPetEquip(id) : pets !== '0' || (!isPetEquip(id) && !isMount(id)));
     limit ||= all || apart === 'chairs' || apart === 'effects' || pets === 'mounts' ? 800 : k === 'reactor' ? 1000 : k === 'gjob' || few ? 200 : 60;
     const own = this.own(k), lines = k === 'quest' ? this.lines() : null, words = String(q || '').trim().toLowerCase(), out = [], seen = new Set();
@@ -626,6 +650,7 @@ export class CustomStore {
     if (k === 'cash') { if (words) for (const r of this.shopRows()) if (hit(r.sn, `${r.name} ${r.item}`, '')) add(r.sn, r.name, `item ${r.item}`); return out; }
     if ((!words && !few && !all) || MADE.has(k)) return out;   // (the game's pets and what they wear are few: all are listed)
     if (k === 'mobskill') { for (const [id, tree] of this.gameMobSkills()) { const n = gameSkillName(id), says = this.mobSkillLine(id, tree); if (hit(id, n, says)) add(id, n, says); } return out; }
+    if (k === 'worldmap') { for (const [id, name] of this.gamePageNames()) if (hit(id, name, pageName(id))) add(id, name, pageName(id)); return out; }
     if (k === 'reactor') { for (const r of this.reactorRows().values()) if (hit(r.id, r.name, r.code)) add(r.id, r.name, r.code); return out; }
     if (isStyle(k)) { for (const r of this.gameStyles(k, words, limit)) add(r.id, r.name, `${r.colours.length} colours`); return out; }
     if (k === 'gskill') {
@@ -1040,6 +1065,7 @@ Object.assign(CustomStore.prototype, {
   free(k, from) {
     if (k === 'wear' || k === 'tool') { for (const n of k === 'tool' ? toolNumbers() : clothesNumbers()) { const s = this.state('equip', n); if (!s.assets && !s.draft && !s.live) return n; } throw bad('There is no number left for another one.'); }
     if (isStyle(k)) return this.freeStyle(k);
+    if (k === 'worldmap') { for (let n = OWN_PAGES[0]; n <= OWN_PAGES[1]; n++) { const s = this.state(k, n); if (!s.assets && !s.draft && !s.live) return n; } throw bad('There is no number left for another page.'); }
     if (k === 'chair') return this.freeItem(...CHAIR_OWN);
     if (k === 'effect') return this.freeItem(...EFFECT_OWN);
     if (k === 'mount' || k === 'saddle') { for (const n of mountNumbers(k === 'saddle')) { const s = this.state('equip', n); if (!s.assets && !s.draft && !s.live) return n; } throw bad('There is no number left for another one.'); }
@@ -1156,7 +1182,7 @@ Object.assign(CustomStore.prototype, {
       const [, k, id] = m;
       if (KINDS[k]) {
         const n = /^\d{1,9}$/.test(id) ? Number(id) : -1;
-        if (n < KINDS[k].min || n > KINDS[k].max || (k === 'item' && (isPetId(n) || !ITEM_CATS[Math.floor(n / 1000000)])) || (k === 'job' && (n % 100 || !isMadeJob(n))) || (k === 'gjob' && !gameJobName(n)) || (k === 'mobskill' && !isSkillId(n))) { out[key] = { here: null }; continue; }
+        if (n < KINDS[k].min || n > KINDS[k].max || (k === 'item' && (isPetId(n) || !ITEM_CATS[Math.floor(n / 1000000)])) || (k === 'job' && (n % 100 || !isMadeJob(n))) || (k === 'gjob' && !gameJobName(n)) || (k === 'worldmap' && !isPageId(n)) || (k === 'mobskill' && !isSkillId(n))) { out[key] = { here: null }; continue; }
         const st = this.state(k, n), own = st.draft || st.live;
         out[key] = !own && !st.assets ? { here: null } : { here: own ? 'own' : this.byHand(k, n) ? 'hand' : 'game', game: this.inGame(k, n), name: this.nameOf(k, n, st) };
       } else if (k === 'picture') {
@@ -1427,6 +1453,7 @@ export function customRoutes(api, guard, store) {
     if (req.body.tree) { const s = store.state(kind, store.checkId(kind, to)); if (s.assets || s.draft || s.live) throw bad(`${called} ${to} is there already. Pick a free number.`); store.save(kind, id, req.body); }
     res.json(store.moveThing(kind, id, to, req.body.links !== false, !!req.body.tree)); console.log(`${kind} ${id} is ${kind} ${to} now`);
   }));
+  api.get('/world-pages', guard, wrap((req, res) => res.json(store.worldPages())));
   api.get('/free/:kind', guard, wrap((req, res) => res.json({ id: store.free(req.params.kind, Number(req.query.from)) })));
   api.get('/game-skills', guard, wrap((req, res) => res.json(store.gameSkills(req.query.q))));
   api.get('/game-skills/:id', guard, wrap((req, res) => { if (!/^\d{1,8}$/.test(req.params.id)) throw bad('That is not a number.'); res.json(store.gameSkill(Number(req.params.id))); }));

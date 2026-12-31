@@ -9,7 +9,7 @@ import { KIND_NAMES } from './pack.js';
 import { exportRecord } from './import.js';
 
 /** What can be picked, in the order of the tabs: [kind, what several are called]. */
-const KINDS = [['login', 'Login screens'], ['map', 'Maps'], ['item', 'Items'], ['equip', 'Equips'], ['pet', 'Pets'], ['npc', 'NPCs'], ['job', 'Classes'], ['skill', 'Skills'], ['gjob', 'Game jobs, changed'], ['gskill', 'Game skills, changed'], ['mob', 'Monsters'], ['mobskill', 'Monster skills'], ['reactor', 'Reactors'],
+const KINDS = [['login', 'Login screens'], ['map', 'Maps'], ['worldmap', 'World map pages'], ['item', 'Items'], ['equip', 'Equips'], ['pet', 'Pets'], ['npc', 'NPCs'], ['job', 'Classes'], ['skill', 'Skills'], ['gjob', 'Game jobs, changed'], ['gskill', 'Game skills, changed'], ['mob', 'Monsters'], ['mobskill', 'Monster skills'], ['reactor', 'Reactors'],
   ['hair', 'Hair'], ['face', 'Faces'], ['skin', 'Skin colours'], ['salon', 'Beauty parlours'], ['emote', 'Expressions, changed'], ['hits', 'Hit numbers, changed'], ['ui', 'UI looks'], ['quest', 'Quests'], ['cash', 'Cash Shop entries']];
 const IMPORTED = ['item', 'equip', 'pet'], KEPT = 'voyage-editor-pack', MOST = 1000;
 const say = (e) => toast(e.message, true), plural = (n, one) => `${n.toLocaleString('en')} ${one}${n === 1 ? '' : 's'}`;

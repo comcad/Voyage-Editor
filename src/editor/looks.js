@@ -7,7 +7,7 @@
  */
 import { menuGrown } from './loginart.js';
 import { petScreen } from './lookspots.js';
-import { h, fill, toast, dialog, settled, restartNotice, askedToOpen, download } from './ui.js';
+import { h, fill, toast, dialog, settled, restartNotice, askedToOpen, openOnTab, download } from './ui.js';
 import { filesMoved } from './filebar.js';
 import { topBar } from './topbar.js';
 import { isWhose, noneWords, whosePick } from './whose.js';
@@ -804,7 +804,7 @@ export function looksTab(host, kind = 'ui') {
     const ground = screen.ops.find((o) => o.k === 'i' && isGround(screen, o.w, o.h) && placeOf(o.p));
     return h('section', { class: 'group look-start' }, h('h3', null, screen.name),
       h('ul', null, h('li', null, 'Click a piece to change it'), h('li', null, 'Drag it to move it'), h('li', null, 'Drag over the background to take several'), h('li', null, 'Drop a picture on a piece to replace it')),
-      h('div', { class: 'start-buttons' }, h('button', { type: 'button', class: 'primary', onclick: addOne }, 'Add something...'), ground ? btn('Change the background...', () => pick(ground.p)) : null, btn('Import pictures...', () => { pane = 'pics'; drawSide(); })));
+      h('div', { class: 'start-buttons' }, h('button', { type: 'button', class: 'primary', onclick: addOne }, 'Add something...'), screen?.cls === 'WorldMapWin' ? btn('Dots for your maps...', () => openOnTab('worldmap', 1), { title: 'The pages of the world map: dots for maps of yours, and pages of your own (Maps > World map)' }) : null, ground ? btn('Change the background...', () => pick(ground.p)) : null, btn('Import pictures...', () => { pane = 'pics'; drawSide(); })));
   }
   function drawSide() {
     filesMoved();

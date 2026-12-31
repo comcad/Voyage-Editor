@@ -1036,3 +1036,15 @@ a.button { display: inline-block; padding: 5px 12px; border: 1px solid var(--bor
 .look-layers.whole > div { display: grid; gap: 8px; } .look-layers.whole .layer-list { height: min(56vh, 560px); max-height: none; }
 .look-layers.whole .side-buttons { flex-wrap: nowrap; } .look-layers.whole .side-buttons button { flex: 1 1 auto; padding: 4px 6px; }
 .look-jobs { display: grid; gap: 4px; margin: 8px 0; } .look-jobs h4 { margin: 0; } .look-job { display: flex; align-items: center; gap: 2px; } .look-job > span { flex: 1; min-width: 0; } .look-job button { min-width: 26px; padding: 2px 4px; }
+
+/* Maps: the maps, and the world map */
+.tab.tab-two { padding: 0; gap: 0; max-width: none; height: calc(100vh - 47px - var(--foot)); grid-template: minmax(0, 1fr) / minmax(0, 1fr); align-content: stretch; } .tab-two > .tab { grid-area: 1 / 1; min-height: 0; } .tab-two > .tab:not(.tab-maps) { padding: 0; max-width: none; align-content: stretch; } .tab-two > .tab[hidden] { display: none; }
+.map-bar .kind-pick { display: flex; } .map-bar .kind-pick button { white-space: nowrap; }
+.worlds .thing-main { overflow: hidden; grid-template-rows: auto minmax(0, 1fr); align-content: stretch; padding-bottom: 10px; }
+.world-main { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; min-height: 0; } .world-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 10px; min-height: 0; }
+.world-stage { min-height: 0; padding: 8px; } .world-canvas { display: block; outline: none; touch-action: none; } .world-says { margin: 0; font-size: 13px; }
+.world-side { overflow: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); display: grid; gap: 8px; align-content: start; } .world-side h4 { margin: 4px 0 0; font-size: 13px; }
+.world-text { display: grid; gap: 3px; font-size: 13px; } .world-text input, .world-text textarea, .world-text select { width: 100%; min-width: 0; }
+.world-maps { display: grid; gap: 2px; max-height: 190px; overflow: auto; } .world-map { display: flex; gap: 6px; align-items: baseline; font-size: 13px; } .world-map .link { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.world-looks { display: flex; flex-wrap: wrap; gap: 5px; } .world-looks button:has(img) { width: 36px; height: 32px; padding: 2px; display: grid; place-content: center; background: #5c9dbf; } .world-looks button.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); } .world-looks img { max-width: 28px; max-height: 26px; }
+@media (max-width: 900px) { .world-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(260px, 1fr) auto; overflow: auto; } }

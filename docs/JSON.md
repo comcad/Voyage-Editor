@@ -8,6 +8,7 @@ A guide to the JSON behind everything Voyage-Editor makes: how to change it, how
 - [How editing works](#how-editing-works)
 - [Rules for all of it](#rules-for-all-of-it)
 - [Maps](#maps)
+- [The world map](#the-world-map)
 - [Items](#items)
 - [Equips](#equips)
 - [Pet equips](#pet-equips)
@@ -376,6 +377,40 @@ Tiles and objects are only pictures. Players stand on footholds.
   }
 }
 ```
+
+## The world map
+
+**Maps > World map.** Each page of it is one thing with a number: `1` is the world itself, `1000` and more are the game's other pages (`1010` is Victoria Island, the game's `WorldMap010`), and `1200` to `1999` are for pages of your own (`WorldMap200` and up).
+
+```json
+{
+  "info": { "parentMap": "WorldMap" },
+  "BaseImg": { "0": { "_canvas": "_custom/maps/Isles.png", "_w": 640, "_h": 470, "origin": [320, 235], "z": 0 } },
+  "MapList": {
+    "0": { "spot": [-120, 40], "type": 1, "mapNo": { "0": 985000200 }, "title": "The cove", "desc": "Bring a boat." }
+  },
+  "MapLink": {
+    "0": { "toolTip": "The far isles", "link": { "linkMap": "WorldMap201", "linkImg": { "_canvas": "_custom/maps/Light.png", "_w": 90, "_h": 50, "origin": [-200, -160], "z": 1 } } }
+  }
+}
+```
+
+| Name | What it is |
+|---|---|
+| `info` / `parentMap` | The page a right click goes back to, by the game's name for it |
+| `BaseImg` / `0` | What the page is drawn on, 640 by 470. Its `origin` is the page's middle; everything below is counted from there |
+| `MapList` | The dots, numbered from `0` without gaps |
+| `MapList` / `spot` | Where the dot is: `[right, down]` from the middle |
+| `MapList` / `type` | How it looks: `0` a town, `1` a field, `2` a dungeon, `3` a small place |
+| `MapList` / `icon` | A picture of your own for the dot, in place of `type` |
+| `MapList` / `mapNo` | The maps it stands for, numbered from `0`. Whoever is on one of them is shown at this dot |
+| `MapList` / `title`, `desc` | What is said when it is pointed at. Without a `title` it is the map's own name |
+| `MapList` / `path` | A picture shown while it is pointed at (the way there, on the game's pages) |
+| `MapLink` | The areas that open another page, numbered from `0` |
+| `MapLink` / `toolTip` | The area's name |
+| `MapLink` / `link` / `linkMap`, `linkImg` | The page it opens, and the picture that lights up while it is pointed at, placed by its `origin` |
+
+A page of your own can only be reached when an area on another page opens it. Unpublishing one of the game's pages brings the game's own back.
 
 ## Items
 

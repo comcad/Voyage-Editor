@@ -10,6 +10,7 @@ import { isStyle, makeStyle, styleFile } from './player.js';
 import { HITS_FILE } from './hits.js';
 import { CHANGED_FILE, emoteOf } from './emotes.js';
 import { MOBSKILL_FILE, partsOfSkill } from './mobskills.js';
+import { pageFile } from './worldmaps.js';
 import { SOUND_FILE, soundPath } from './sounddata.js';
 import { REACTOR_DROPS } from './reactordata.js';
 
@@ -43,6 +44,7 @@ export function placeOf(k, id, folder) {
   if (k === 'map') return { rel: `Map/Map/Map${Math.floor(id / 100000000)}/${pad(id, 9)}.img`, family: 'Map', string: 'Map', at: [regionOf(id), String(id)] };
   if (k === 'npc') return { rel: `Npc/${pad(id, 7)}.img`, family: 'Npc', string: 'Npc', at: [String(id)] };
   if (k === 'mob') return { rel: `Mob/${pad(id, 7)}.img`, family: 'Mob', string: 'Mob', at: [String(id)] };
+  if (k === 'worldmap') return { rel: pageFile(id), family: 'Map', string: null, at: [] };
   if (k === 'reactor') return { rel: `Reactor/${pad(id, 7)}.img`, family: 'Reactor', string: null, at: [] };
   if (k === 'equip') return { rel: `Character/${folder}/${pad(id, 8)}.img`, family: 'Character', string: 'Eqp', at: ['Eqp', folder === 'TamingMob' ? 'Taming' : folder, String(id)] };
   if (k === 'pet') return { rel: `Item/Pet/${pad(id, 7)}.img`, family: 'Item', string: 'Pet', at: [String(id)] };
@@ -124,7 +126,7 @@ export function filesOfRecord(rec) {
     return out;
   }
   const p = placeOf(k, id, rec.folder);
-  file(p.rel, { map: 'The map', npc: 'Its looks', mob: 'Its looks and stats', reactor: 'Its states, their pictures and what moves it on', equip: 'Its looks and stats', item: 'Its icon and what it does', pet: 'Its looks, its settings and what it answers' }[k], p.node ? [p.node] : [], p.node ? true : has);
+  file(p.rel, { map: 'The map', worldmap: 'This page of the world map', npc: 'Its looks', mob: 'Its looks and stats', reactor: 'Its states, their pictures and what moves it on', equip: 'Its looks and stats', item: 'Its icon and what it does', pet: 'Its looks, its settings and what it answers' }[k], p.node ? [p.node] : [], p.node ? true : has);
   if (p.string) file(`String/${p.string}.img`, { map: 'Its name', item: 'Its name and description', pet: 'Its name and description', equip: 'Its name and description' }[k] || 'Its name', k === 'map' ? [String(id)] : p.at);
   if (k === 'map') {
     const text = JSON.stringify(tree || {});

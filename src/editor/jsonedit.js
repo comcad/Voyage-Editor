@@ -7,6 +7,7 @@
  * Nothing typed is dropped quietly: Apply says what is wrong, and where, instead of leaving a part out.
  */
 import { mobSkillShape } from './mobskills.js';
+import { pageProblem } from './worldmaps.js';
 import { isStyle } from './player.js';
 import { entryProblem } from './shop.js';
 import { cleanSounds, hasSounds } from './sounddata.js';
@@ -106,6 +107,7 @@ function treeProblem(kind, tree, rec = {}) {
     if (!isObj(tree.level) || !isObj(tree.level[1])) return 'It needs its level, as { 1: { ... }, 2: { ... }, ... }.';
     if (tree.own !== undefined && (!isObj(tree.own) || Object.keys(tree.own).some((k) => k !== 'sound'))) return 'own can only hold its sound here: what a skill of the game’s does is part of the game.';
   } else if (kind === 'mobskill') { const why = mobSkillShape(tree); if (why) return why;
+  } else if (kind === 'worldmap') { const why = pageProblem(tree); if (why) return why;
   } else if (isLook(kind)) { const why = lookProblem(tree, kind); if (why) return why; } else if (!isObj(tree.info)) return 'It needs its info, as { ... }.';
   if (kind === 'job') {
     if (!isObj(tree.jobs)) return 'It needs its jobs, as { ... }.';

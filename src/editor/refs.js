@@ -16,9 +16,10 @@ import { isMakeable, itemKind } from './shop.js';
 export { itemKind };
 import { LOGIN } from './uilook.js';
 import { kindOfStyle, styleOf } from './player.js';
+import { isOwnPage, pageId, pageName, rowsOf } from './worldmaps.js';
 import { OWN_LEVELS, alsoOf, calledBy, isSkillId, setAlso, setCalled, skillId } from './mobskills.js';
 export const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-export const DIR_OF = { map: 'maps', npc: 'npcs', equip: 'equips', item: 'items', pet: 'pets', mob: 'mobs', reactor: 'reactors', mobskill: 'mobskills', job: 'jobs', skill: 'skills', ui: 'ui', login: 'ui', hair: 'hairs', face: 'faces', skin: 'skins' };
+export const DIR_OF = { map: 'maps', worldmap: 'maps', npc: 'npcs', equip: 'equips', item: 'items', pet: 'pets', mob: 'mobs', reactor: 'reactors', mobskill: 'mobskills', job: 'jobs', skill: 'skills', ui: 'ui', login: 'ui', hair: 'hairs', face: 'faces', skin: 'skins' };
 const LAYERS = ['0', '1', '2', '3', '4', '5', '6', '7'], NOWHERE = 999999999;
 const PIC = /^_custom\/(maps|npcs|equips|items|pets|mobs|mobskills|reactors|jobs|skills|ui|hairs|faces|skins)\/([A-Za-z0-9][A-Za-z0-9_-]{0,39})\.png$/;
 /** An id written the way it was: a string padded as it was, or a number. */
@@ -158,6 +159,12 @@ export function refs(kind, rec) {
     // (the monsters it calls are numbered among its other settings)
     for (const n of new Set(calledBy(tree))) add('mob', n, (to) => setCalled(tree, calledBy(tree).map((x) => (x === n ? to : x))), 'Don’t call it', () => setCalled(tree, calledBy(tree).filter((x) => x !== n)));
     for (const [, a] of entries(tree.also)) mobSkill(a, 'skill', 'Don’t do it as well', () => setAlso(tree, alsoOf(tree).filter((x) => x !== a)));
+  }
+  if (kind === 'worldmap') {
+    for (const [key, s] of rowsOf(tree.MapList)) for (const [i] of entries(s.mapNo)) val(s.mapNo, i, 'map', 'Take it off the dot', () => { delete s.mapNo[i]; s.mapNo = Object.fromEntries(Object.values(s.mapNo).map((v, n) => [n, v])); });
+    const page = (o, key, fix, remove) => { const id = pageId(o?.[key]); if (id !== null && isOwnPage(id)) add('worldmap', id, (n) => { o[key] = pageName(n); }, fix, remove); };
+    page(info, 'parentMap', 'Go back to the world', () => { info.parentMap = pageName(1); });
+    for (const [key, l] of rowsOf(tree.MapLink)) page(l.link, 'linkMap', 'Take the area away', () => { delete tree.MapLink[key]; });
   }
   if (kind === 'reactor') {
     val(info, 'link', 'reactor', null, null); val(tree, 'quest', 'quest', 'Let everybody hit it');

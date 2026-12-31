@@ -5,7 +5,7 @@
  * them, the panel beside them and the windows that pick things.
  */
 import { WAYS } from './reactordata.js';
-import { h, fill, toast, dialog, settled, restartNotice, askedToOpen, savedElsewhere } from './ui.js';
+import { h, fill, toast, dialog, settled, restartNotice, askedToOpen, savedElsewhere, openOnTab } from './ui.js';
 import { filesMoved } from './filebar.js';
 import { topActions } from './topbar.js';
 import { noneWords, whosePick } from './whose.js';
@@ -25,7 +25,7 @@ import { renumber } from './refs.js';
 
 const mapLabel = (m) => `${m.id}  ${[m.sub, m.name].filter(Boolean).join(' : ') || '(no name)'}`;
 
-export function mapsTab(host) {
+export function mapsTab(host, kinds = () => null) {
   let doc = null, state = { assets: false, draft: false, live: false }, view = null, strings = {};
   const canvas = h('canvas', { class: 'map-canvas', tabindex: 0, 'aria-label': 'The map. Drag to move things or the view; the wheel zooms.' });
   const side = h('aside', { class: 'map-side' });
@@ -593,13 +593,13 @@ export function mapsTab(host) {
       h('span', { class: 'sep' }), button('−', () => view.zoomAt(view.w / 2, view.h / 2, 1 / 1.25), null, 'Zoom out'), button('+', () => view.zoomAt(view.w / 2, view.h / 2, 1.25), null, 'Zoom in'), button('Fit', () => view.fit(), null, 'The whole map (F)'));
     parts.tools = h('div', { class: 'map-tools' }, parts.uses, parts.add, parts.trying, parts.editing);
     parts.top = h('div', { class: 'map-top' });
-    fill(bar, h('div', { class: 'top-bar' }, h('div', { class: 'top-name' }, button('New...', newMap), h('div', { class: 'map-open' }, find, results)), parts.top), parts.tools);
+    fill(bar, h('div', { class: 'top-bar' }, h('div', { class: 'top-name' }, button('New...', newMap), kinds(), h('div', { class: 'map-open' }, find, results)), parts.top), parts.tools);
     drawTop();
   }
   /** The buttons every tab has, in the places every tab has them. */
   function drawTop() {
     fill(parts.top, topActions({ open: !!doc, pictures: openPictures, music: openMusic, why: { gif: 'Not for a whole map' }, ...(doc ? { undo: { can: doc.past.length, run: () => undo(false) }, redo: { can: doc.future.length, run: () => undo(true), title: 'Redo (Ctrl+Shift+Z)' }, exportZip, json: openJson, save, publish,
-      more: [['Check the map', () => check(null)], ['Unpublish', unpublish, !state.live, state.live ? 'Take it out of the game again' : 'It isn’t published'], ['Throw my draft away', discard], ['Close the map', () => { if (leave()) closeMap(); }]] } : {}) }));
+      more: [['Check the map', () => check(null)], ['Put it on the world map...', () => openOnTab('worldmap', 1)], ['Unpublish', unpublish, !state.live, state.live ? 'Take it out of the game again' : 'It isn’t published'], ['Throw my draft away', discard], ['Close the map', () => { if (leave()) closeMap(); }]] } : {}) }));
   }
   function refreshView() {
     if (!view || !parts.mode) return;

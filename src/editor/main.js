@@ -2,10 +2,11 @@
  * Voyage-Editor's page: signing in, and the tabs. A tab is made the first time it is opened and kept, so going to
  * another and back loses nothing (a map being edited stays as it was).
  */
-import { h, fill, toast } from './ui.js';
+import { h, fill, toast, askedKind } from './ui.js';
 import { api, whenSignedOut } from './api.js';
 import { config } from '../config.js';
 import { mapsTab } from './maps.js';
+import { worldMapTab } from './worldmapboard.js';
 import { thingsTab } from './things.js';
 import { looksTab } from './looks.js';
 import { cashShopTab } from './cashshop.js';
@@ -16,9 +17,28 @@ import { aiTab, listenAi, stopAi } from './ai.js';
 
 config.sheets = false;   // the editor's server sends every file as it is
 
+/** Maps, and the world map they are on: two pages in one tab, each with the buttons that turn to the other. */
+function mapsAndWorld(host) {
+  const els = { map: h('div', { class: 'tab tab-maps' }), worldmap: h('div', { class: 'tab', hidden: true }) }, tabs = {}, buttons = [];
+  let at = 'map';
+  const kinds = () => { const el = h('div', { class: 'segmented kind-pick', role: 'group', 'aria-label': 'What to change' }, [['map', 'Maps', 'The maps themselves'], ['worldmap', 'World map', 'Where each map is on the world map: dots for your own maps, and pages of your own']].map(([k, name, title]) => h('button', { type: 'button', title, 'data-kind': k, onclick: () => turn(k) }, name))); buttons.push(...el.children); return el; };
+  const make = (k) => (tabs[k] ??= (k === 'map' ? mapsTab : worldMapTab)(els[k], kinds));
+  function turn(k) {
+    if (k !== at) tabs[at]?.hide?.();
+    at = k; for (const [n, el] of Object.entries(els)) el.hidden = n !== k;
+    const tab = make(k); for (const b of buttons) { const on = b.dataset.kind === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    tab.show?.(); filesMoved();
+  }
+  const asked = () => { const k = askedKind(); if (els[k]) { if (k !== at) turn(k); return true; } return false; };
+  host.classList.remove('tab-maps'); host.classList.add('tab-two');
+  fill(host, els.map, els.worldmap); make('map');
+  window.addEventListener('voyage-open', asked);
+  return { show: () => { if (!asked() || at === 'map') turn(at); }, hide: () => tabs[at]?.hide?.(), files: () => tabs[at]?.files?.() || null, unsaved: () => Object.values(tabs).some((t) => t.unsaved?.()) };
+}
+
 const TABS = [
   { id: 'login', name: 'Login Screens', make: (el) => looksTab(el, 'login') },
-  { id: 'maps', name: 'Maps', make: mapsTab },
+  { id: 'maps', name: 'Maps', make: mapsAndWorld },
   { id: 'items', name: 'Items', make: (el) => thingsTab(el, [['item', 'Items'], ['equip', 'Equips'], ['pet', 'Pets', 'Change one of the game’s pets, or make one of your own, from one picture, from many or from a copy: how it moves, what it obeys and says, what it eats and wears. Try it here before anyone has it.'],
     ['petequip', 'Pet equips', 'What pets wear and use. Change the game’s own, or make one from a picture: put it on once, and it is on every frame of every pet you pick, to move about where it needs it.'],
     ['chair', 'Chairs', 'Change one of the game’s chairs or an imported one, or make one of your own from a picture. Somebody sits on it here while you put it in its place, animate it and say what it gives back.'],

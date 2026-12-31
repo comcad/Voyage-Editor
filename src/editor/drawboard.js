@@ -7,6 +7,7 @@
  * drawn is on layers, put together into that canvas after every change; only the canvas is kept.
  */
 import { h, fill, toast, dialog, ask } from './ui.js';
+import { FACES } from './lookrules.js';
 
 const hex = (r, g, b) => `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`, rgb = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const canvasOf = (w, hh) => Object.assign(document.createElement('canvas'), { width: Math.max(1, w), height: Math.max(1, hh) });
@@ -16,12 +17,15 @@ const TOOLS = {
   pencil: ['Pencil', 'B', 'M3 13l1-3 7-7 2 2-7 7z'], eraser: ['Eraser', 'E', 'M2 10l6-6 5 5-4 4H5zM6 6l5 5'], fill: ['Fill', 'G', 'M3 8l5-5 5 5-5 5zM8 3V1M14 10c1 2 1 3 0 3s-1-1 0-3'], picker: ['Pick a colour', 'I', 'M2 14l1-3 6-6 2 2-6 6zM9 3l4 4M11 5l2-2'],
   line: ['Line', 'L', 'M3 13L13 3'], box: ['Box', 'R', 'M3 4h10v8H3z'], circle: ['Circle', 'C', 'M8 3a5 5 0 1 0 .01 0z'],
   darker: ['Darker', 'D', 'M8 2a6 6 0 1 0 .01 0zM8 2v12M8 5h4M8 8h6M8 11h4'], lighter: ['Lighter', 'W', 'M8 5a3 3 0 1 0 .01 0zM8 1v2M8 13v2M1 8h2M13 8h2M3 3l1 1M12 12l1 1M13 3l-1 1M4 12l-1 1'],
+  text: ['Text', 'T', 'M3 3h10v2M8 3v10M6 13h4M3 3v2'],
   select: ['Select and move', 'S', 'M3 3h2M7 3h2M11 3h2v2M13 7v2M13 11v2h-2M9 13H7M5 13H3v-2M3 9V7M3 5V3'],
 };
 const icon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); for (const [k, v] of [['viewBox', '0 0 16 16'], ['width', 16], ['height', 16], ['aria-hidden', 'true']]) s.setAttribute(k, v); for (const [k, v] of [['d', d], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', 1.5], ['stroke-linejoin', 'round'], ['stroke-linecap', 'round']]) p.setAttribute(k, v); s.append(p); return s; };
 let clip = null, clipHere = false;   // (what was copied, from one picture to the next; clipHere: since the page was last left)
 addEventListener('blur', () => { clipHere = false; });
 let recent = [];
+/** How text was last written, from one picture to the next. */
+const writing = { font: 'Arial', px: 12, bold: false, smooth: false, edge: null };
 
 /** Darker and lighter shades of a colour, itself in the middle: shadows a little bluer, light a little warmer, as they are drawn. */
 export function shadesOf(c) {
@@ -57,6 +61,12 @@ export function pixelEditor(pixels, { onChange, onRoom, note = 'Draw on it with 
   const tools = Object.entries(TOOLS).map(([id, [label, key, d]]) => btn([icon(d), h('span', null, label)], `${label} (${key})`, () => setTool(id), { class: id === tool ? 'on' : null, 'aria-pressed': id === tool, 'aria-label': label, 'data-tool': id }));
   const sizeSel = h('select', { 'aria-label': 'Brush size', title: 'Brush size ([ and ])', onchange: (e) => { size = Number(e.target.value); } }, [1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => h('option', { value: n }, `${n} px`)));
   const filledBox = h('label', { class: 'check px-filled', hidden: true }, h('input', { type: 'checkbox', onchange: (e) => { filled = e.target.checked; } }), 'Filled');
+  const wordsIn = h('textarea', { rows: 1, maxLength: 300, value: 'Text', 'aria-label': 'The text', title: 'What it says. Shift+Enter begins a new line, Enter puts it down', oninput: () => rewrite(), onkeydown: (e) => { if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape' && sel?.text) { sel = null; changed(); } else { drop(); palette(); } view.focus({ preventScroll: true }); } } });
+  const how = (k, v) => { writing[k] = v; rewrite(); }, edgeIn = h('input', { type: 'color', value: '#ffffff', 'aria-label': 'Colour of the outline', oninput: () => { edgeOn.checked = true; how('edge', edgeIn.value); } }), edgeOn = h('input', { type: 'checkbox', checked: !!writing.edge, onchange: (e) => how('edge', e.target.checked ? edgeIn.value : null) });
+  if (writing.edge) edgeIn.value = writing.edge;
+  const textBox = h('div', { class: 'px-tools px-text', hidden: true }, wordsIn, h('select', { 'aria-label': 'Font', onchange: (e) => how('font', e.target.value) }, FACES.map((f) => h('option', { value: f, selected: f === writing.font }, f))),
+    h('label', { class: 'check' }, h('input', { type: 'number', min: 6, max: 200, value: writing.px, 'aria-label': 'Height of the letters', oninput: (e) => how('px', Math.max(6, Math.min(200, Math.round(Number(e.target.value)) || 12))) }), 'px'), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: writing.bold, onchange: (e) => how('bold', e.target.checked) }), 'Bold'),
+    h('label', { class: 'check', title: 'Soft edges, as on a web page. Without it every pixel is full, as the game’s own text is' }, h('input', { type: 'checkbox', checked: writing.smooth, onchange: (e) => how('smooth', e.target.checked) }), 'Smooth'), h('label', { class: 'check' }, edgeOn, 'Outline'), edgeIn);
   const undoBtn = btn('Undo', 'Undo (Ctrl+Z)', () => step(undo, redo)), redoBtn = btn('Redo', 'Redo (Ctrl+Y)', () => step(redo, undo));
   const toggle = (label, title, now, fn) => { const b = btn(label, title, () => { const v = fn(); b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); render(); }, { class: now ? 'on' : null, 'aria-pressed': now }); return b; };
   const shiftAxis = (by) => { axis = Math.max(0.5, Math.min(W() - 0.5, axis + by)); render(); };
@@ -68,13 +78,13 @@ export function pixelEditor(pixels, { onChange, onRoom, note = 'Draw on it with 
   const bar = h('div', { class: 'px-tools px-main' }, h('div', { class: 'segmented px-kinds' }, tools)), second = h('div', { class: 'px-tools' }, pick, sizeSel, filledBox, mirrorBtn, axisBtns, h('span', { class: 'sep' }), undoBtn, redoBtn),
     third = h('div', { class: 'px-tools' }, cutBtns, h('span', { class: 'sep' }), btn('−', 'Smaller (-)', () => zoom(-1), { 'aria-label': 'Zoom out' }), btn('+', 'Larger (+)', () => zoom(1), { 'aria-label': 'Zoom in' }), gridBtn, btn('More room', 'Eight pixels of empty room on every side, to draw past its edges', () => addRoom(big ? 8 : 4)));
   const colours = h('div', { class: 'px-colours' }, h('small', null, 'In the picture'), swatches, h('small', null, 'Shades of the colour'), own, shades ? h('details', { open: big, ontoggle: (e) => { if (e.target.open) wantShades(); } }, h('summary', null, 'The game’s shades'), games) : null);
-  const el = h('div', { class: `px-editor${big ? ' big' : ''}`, tabindex: -1 }, h('div', { class: 'px-bars' }, bar, second, third), scroll, colours, big ? h('div', { class: 'px-extra' }, seen, layerBox) : null, says);
+  const el = h('div', { class: `px-editor${big ? ' big' : ''}`, tabindex: -1 }, h('div', { class: 'px-bars' }, bar, textBox, second, third), scroll, colours, big ? h('div', { class: 'px-extra' }, seen, layerBox) : null, says);
 
   // ---------------------------------------------------------------- choosing
-  function setTool(id) { if (id !== 'select') drop(); tool = id; tools.forEach((b) => { const is = b.dataset.tool === id; b.classList.toggle('on', is); b.setAttribute('aria-pressed', is); }); filledBox.hidden = id !== 'box' && id !== 'circle'; view.style.cursor = id === 'select' ? 'default' : ''; render(); }
-  function setColour(c) { colour = c; pick.value = c; shadesNow(); }
+  function setTool(id) { if (id !== 'select') drop(); tool = id; tools.forEach((b) => { const is = b.dataset.tool === id; b.classList.toggle('on', is); b.setAttribute('aria-pressed', is); }); filledBox.hidden = id !== 'box' && id !== 'circle'; textBox.hidden = id !== 'text'; if (id === 'text') says.textContent = 'Click where the text goes, then type. Drag it to move it; click beside it to write another.'; view.style.cursor = id === 'select' ? 'default' : id === 'text' ? 'text' : ''; render(); }
+  function setColour(c) { colour = c; pick.value = c; shadesNow(); if (sel?.text) rewrite(); }
   const used = () => { recent = [colour, ...recent.filter((c) => c !== colour)].slice(0, 12); };
-  const swatch = (c) => btn('', c, () => { setColour(c); used(); if (!['pencil', 'fill', 'line', 'box', 'circle'].includes(tool)) setTool('pencil'); }, { class: 'px-swatch', style: { background: c }, 'aria-label': `Colour ${c}` });
+  const swatch = (c) => btn('', c, () => { setColour(c); used(); if (!['pencil', 'fill', 'line', 'box', 'circle', 'text'].includes(tool)) setTool('pencil'); }, { class: 'px-swatch', style: { background: c }, 'aria-label': `Colour ${c}` });
   const shadesNow = () => fill(own, shadesOf(colour).map(swatch));
   /** The picture's own colours (the most used first), then the last ones used. */
   function palette() {
@@ -152,6 +162,29 @@ export function pixelEditor(pixels, { onChange, onRoom, note = 'Draw on it with 
     }
     const c = ctx(); c.fillStyle = colour; c.clearRect(x, y, 1, 1); c.fillRect(x, y, 1, 1);
   }
+  /** The text as it is to be written: a picture of just it. */
+  function written() {
+    const lines = (wordsIn.value || ' ').split('\n'), font = `${writing.bold ? 'bold ' : ''}${writing.px}px "${writing.font}", Arial, sans-serif`, high = Math.ceil(writing.px * 1.2), pad = Math.ceil(writing.px / 3) + 1, o = canvasOf(1, 1);
+    ctxOf(o).font = font;
+    o.width = Math.ceil(Math.max(1, ...lines.map((l) => ctxOf(o).measureText(l).width))) + 2 * pad; o.height = lines.length * high + 2 * pad;
+    const g = ctxOf(o), ink = (c, colourOf) => { const q = canvasOf(c.width, c.height), z = ctxOf(q); z.drawImage(c, 0, 0); z.globalCompositeOperation = 'source-in'; z.fillStyle = colourOf; z.fillRect(0, 0, q.width, q.height); return q; };
+    g.font = font; g.textBaseline = 'alphabetic'; g.fillStyle = '#000';
+    lines.forEach((l, i) => g.fillText(l, pad, pad + i * high + writing.px));
+    if (!writing.smooth) { const d = g.getImageData(0, 0, o.width, o.height); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 105 ? 255 : 0; g.putImageData(d, 0, 0); }
+    const all = canvasOf(o.width, o.height), a = ctxOf(all);
+    if (writing.edge) { const e = ink(o, writing.edge); for (let y = -1; y < 2; y++) for (let x = -1; x < 2; x++) if (x || y) a.drawImage(e, x, y); }
+    a.drawImage(ink(o, colour), 0, 0);
+    const t = trimmed(all);   // (as it stands, but for the empty room about it: its place stays that of the first letter)
+    return t ? { c: t.canvas, x: t.x - pad, y: t.y - pad } : { c: canvasOf(1, 1), x: 0, y: 0 };
+  }
+  /** Writes it again where it is, after a letter, a colour or its size has changed. */
+  function rewrite() { if (!sel?.text) return; const w = written(); Object.assign(sel, { x: sel.at[0] + w.x, y: sel.at[1] + w.y, w: w.c.width, h: w.c.height, c: w.c, off: [w.x, w.y] }); changed(); }
+  /** Begins a text with its first line's top left at (x, y), or puts down the one that is there. */
+  function writeAt(x, y) {
+    keep(); drop();
+    sel = { x, y, w: 1, h: 1, c: canvasOf(1, 1), text: true, at: [x, y - Math.round(writing.px / 2)], off: [0, 0] };
+    used(); rewrite(); setTimeout(() => { wordsIn.focus({ preventScroll: true }); wordsIn.select(); });
+  }
   /** Every pixel from a to b (a stroke drawn fast still joins up). */
   function along([x0, y0], [x1, y1], fn) {
     const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
@@ -194,7 +227,7 @@ export function pixelEditor(pixels, { onChange, onRoom, note = 'Draw on it with 
     keep();
     for (const l of layers) { const o = canvasOf(l.c.width + 2 * n, l.c.height + 2 * n); ctxOf(o).drawImage(l.c, n, n); l.c = o; }
     pixels.width += 2 * n; pixels.height += 2 * n; room += n; axis += n;
-    if (sel) { sel.x += n; sel.y += n; }
+    if (sel) { sel.x += n; sel.y += n; if (sel.at) sel.at = [sel.at[0] + n, sel.at[1] + n]; }
     onRoom?.(n); k = Math.min(k, most()); changed();
   }
 
@@ -220,7 +253,7 @@ export function pixelEditor(pixels, { onChange, onRoom, note = 'Draw on it with 
     const from = sel ? sel.c : layers[on].c, o = canvasOf(from.width, from.height), g = ctxOf(o);
     if (across) { g.translate(sel ? from.width : 2 * axis, 0); g.scale(-1, 1); } else { const i = sel ? null : inkOf(from); g.translate(0, sel ? from.height : i ? 2 * i.y + i.h : from.height); g.scale(1, -1); }
     g.drawImage(from, 0, 0);
-    if (sel) sel.c = o; else layers[on].c = o;
+    if (sel) { sel.c = o; sel.text = false; } else layers[on].c = o;
     changed();
   }
   function clear() { keep(); if (sel?.c) sel = null; else if (sel) ctx().clearRect(sel.x, sel.y, sel.w, sel.h); else ctx().clearRect(0, 0, W(), H()); changed(); palette(); }
@@ -266,6 +299,12 @@ export function pixelEditor(pixels, { onChange, onRoom, note = 'Draw on it with 
       if (inside) { lift(); stroke = { move: [x - sel.x, y - sel.y] }; } else { drop(); stroke = { box: [x, y] }; }
       changed(); return;
     }
+    if (tool === 'text') {
+      if (!layers[on].show) { says.textContent = 'This layer is hidden: show it to write on it.'; return; }
+      const near = 2, on2 = sel?.text && x >= sel.x - near && y >= sel.y - near && x < sel.x + sel.w + near && y < sel.y + sel.h + near;
+      if (on2) { keep(); stroke = { move: [x - sel.x, y - sel.y] }; } else writeAt(x, y);
+      return;
+    }
     if (!layers[on].show) { says.textContent = 'This layer is hidden: show it to draw on it.'; return; }
     keep();
     if (tool === 'fill') { flood(x, y); if (mirror) flood(other(x), y); used(); changed(); palette(); return; }
@@ -280,7 +319,7 @@ export function pixelEditor(pixels, { onChange, onRoom, note = 'Draw on it with 
     if (pan) { scroll.scrollLeft -= e.clientX - pan[0]; scroll.scrollTop -= e.clientY - pan[1]; pan = [e.clientX, e.clientY]; return; }
     if (!stroke) return;
     const p = at(e);
-    if (stroke.move) { sel.x = p[0] - stroke.move[0]; sel.y = p[1] - stroke.move[1]; changed(); return; }
+    if (stroke.move) { sel.x = p[0] - stroke.move[0]; sel.y = p[1] - stroke.move[1]; if (sel.text) sel.at = [sel.x - sel.off[0], sel.y - sel.off[1]]; changed(); return; }
     if (stroke.box) { const c = (v, m) => Math.max(0, Math.min(m - 1, v)), [a, b] = [[c(stroke.box[0], W()), c(stroke.box[1], H())], [c(p[0], W()), c(p[1], H())]]; sel = { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]) + 1, h: Math.abs(a[1] - b[1]) + 1, c: null }; render(); return; }
     if (stroke.was) { ctx().putImageData(stroke.was, 0, 0); shape(stroke.from, p, e.shiftKey); } else {
       const all = e.getCoalescedEvents?.() || [e];
@@ -305,7 +344,7 @@ export function pixelEditor(pixels, { onChange, onRoom, note = 'Draw on it with 
     if (key === 'escape' && sel) { done(); drop(); return; }
     if ((key === 'delete' || key === 'backspace') && sel) { done(); clear(); return; }
     const by = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[key];
-    if (by && sel) { done(); keep(); lift(); sel.x += by[0] * (e.shiftKey ? 5 : 1); sel.y += by[1] * (e.shiftKey ? 5 : 1); changed(); return; }
+    if (by && sel) { done(); keep(); lift(); sel.x += by[0] * (e.shiftKey ? 5 : 1); sel.y += by[1] * (e.shiftKey ? 5 : 1); if (sel.text) sel.at = [sel.x - sel.off[0], sel.y - sel.off[1]]; changed(); return; }
     if (e.altKey) return;
     if (key === 'm') { done(); mirrorBtn.click(); return; }
     if (key === '+' || key === '=') { done(); zoom(1); return; }

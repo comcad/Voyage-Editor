@@ -505,7 +505,8 @@ pre.script { max-height: 60vh; overflow: auto; font: 12px/1.45 var(--mono); back
 .px-tools button.on, .px-axis button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .px-tools .sep { width: 1px; height: 22px; background: var(--border); }
 .px-cut, .px-axis { display: inline-flex; flex-wrap: wrap; gap: 5px; }
-.px-axis[hidden], .px-filled[hidden] { display: none; }
+.px-axis[hidden], .px-filled[hidden], .px-text[hidden] { display: none; }
+.px-text textarea { width: 170px; min-height: 30px; resize: vertical; font: inherit; font-size: 13px; } .px-text input[type=number] { width: 58px; }
 .px-editor:focus, .draw-cols:focus { outline: none; }
 .px-colours { display: grid; gap: 4px; }
 .big > .px-colours { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 10px; }

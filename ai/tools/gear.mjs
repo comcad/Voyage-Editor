@@ -1,4 +1,5 @@
 /** Items, equips and monsters. */
+import { MOVES, plainEffect } from '../../src/editor/effectitems.js';
 import { isCanvas } from '../../src/assets.js';
 import { str, int, num, bool, one, arr, obj, ref, any, api, wrong, isObj, idOf, itemOf, jobOf, open, save, called, nameOf, numberFor, slug, RESTART } from '../kit.mjs';
 import { SOURCE, RECOLOUR, make, within, keep, recoloured, sizeTo } from '../pics.mjs';
@@ -24,7 +25,7 @@ async function closing(kind, rec, x, a, fresh, more = '') {
 }
 
 // ---------------------------------------------------------------- items
-const TYPES = { use: [2000000, 'drunk, eaten or used from the Use tab'], scroll: [2040000, 'an upgrade scroll'], etc: [4000000, 'a thing monsters drop, or a material'], quest: [4031000, 'for a quest: can’t be traded or sold'], chair: [3010000, 'sat on'], box: [2022428, 'opened for one of several prizes: give prizes'], star: [2070000, 'thrown with a claw: give flies'], arrow: [2060000, 'shot with a bow'], bolt: [2061000, 'shot with a crossbow'], bullet: [2330000, 'shot with a gun'] };
+const TYPES = { use: [2000000, 'drunk, eaten or used from the Use tab'], scroll: [2040000, 'an upgrade scroll'], etc: [4000000, 'a thing monsters drop, or a material'], quest: [4031000, 'for a quest: can’t be traded or sold'], chair: [3010000, 'sat on'], cash_effect: [5010000, 'sold in the Cash Shop: hearts, an aura, wings... about whoever uses it. Give worn'], box: [2022428, 'opened for one of several prizes: give prizes'], star: [2070000, 'thrown with a claw: give flies'], arrow: [2060000, 'shot with a bow'], bolt: [2061000, 'shot with a crossbow'], bullet: [2330000, 'shot with a gun'] };
 const EFFECT = { hp: 'hp', mp: 'mp', hp_percent: 'hpR', mp_percent: 'mpR', seconds: 'time', weapon_attack: 'pad', magic_attack: 'mad', weapon_defense: 'pdd', magic_defense: 'mdd', accuracy: 'acc', avoidability: 'eva', speed: 'speed', jump: 'jump' };
 export const STATS = { str: 'incSTR', dex: 'incDEX', int: 'incINT', luk: 'incLUK', hp: 'incMHP', mp: 'incMMP', weapon_attack: 'incPAD', magic_attack: 'incMAD', weapon_defense: 'incPDD', magic_defense: 'incMDD', accuracy: 'incACC', avoidability: 'incEVA', speed: 'incSpeed', jump: 'incJump' };
 const STAT = obj(Object.fromEntries(Object.keys(STATS).map((k) => [k, int()])), [], 'What it adds');
@@ -168,11 +169,12 @@ async function skillLevel(s, a) { const { type: skill, level } = partsOfSkill(aw
 export default [
   {
     name: 'make_item', title: 'Make an item', idempotent: false,
-    description: 'Makes an item for the Use, Etc or Set-up tab, or changes one (give its id): potions, food, scrolls, quest items, materials, chairs. Give its icon as any picture (an SVG or pixel art you draw works well at 32 by 32; it is made to fit). For weapons and clothes use make_equip.',
+    description: 'Makes an item for the Use, Etc or Set-up tab, or changes one (give its id): potions, food, scrolls, quest items, materials, chairs, and the effects the Cash Shop sells to wear about you. Give its icon as any picture (an SVG or pixel art you draw works well at 32 by 32; it is made to fit). For weapons and clothes use make_equip.',
     input: obj({
       id: int('The item to change. Left out: a new one'), name: str('Its name'), description: str('What it says when pointed at'), type: one(Object.keys(TYPES), `For a new one: ${Object.entries(TYPES).map(([k, [, v]]) => `${k} (${v})`).join(', ')}`), like: ref('Or: start from a copy of this item'), icon: SOURCE, recolour: RECOLOUR,
       price: int('What it is worth', { minimum: 0 }), stack: int('How many go in one slot', { minimum: 1, maximum: 32767 }), effect: obj({ ...Object.fromEntries(Object.keys(EFFECT).map((k) => [k, int()])), to_map: ref('Using it takes one to this map') }, [], 'What using it does: hp and mp given back; or a boost for so many seconds'),
       scroll: obj({ success: int('In percent', { minimum: 1, maximum: 100 }), destroys: int('Chance that a failure destroys the equip, in percent', { minimum: 0, maximum: 100 }), adds: STAT }, [], 'For a scroll. What it goes on is by its number, as the one it is like'), prizes: arr(obj({ item: ref('Which item'), chance: int('Its share against the others: 30 comes up three times as often as 10', { minimum: 1 }), count: int('How many (1)', { minimum: 1, maximum: 32767 }) }, ['item', 'chance']), 'For a box: one of these comes out when it is opened', { minItems: 1, maxItems: 100 }), flies: ANIMATION, seat: obj({ picture: ANIMATION, behind: bool('Drawn behind whoever sits (true when left out)'), hp: int('HP it gives back every 10 seconds', { minimum: 0 }), mp: int('MP too', { minimum: 0 }) }, [], 'For a chair: how it looks with somebody in it, the middle of its bottom edge at their feet, and what it gives back'),
+      worn: obj({ picture: ANIMATION, moves: obj(Object.fromEntries(MOVES.map(([k, n]) => [k, { ...ANIMATION, description: `${n}: this instead` }])), [], 'Others for when they do something. picture shows for all the rest'), follows: arr(ANIMATION, 'Instead of picture: one to five things that come after them, the nearest first', { minItems: 1, maxItems: 5 }), behind: bool('Drawn behind them (in front when left out)'), hangs_from: one(['feet', 'head'], 'What the point of each picture is put on: feet (when left out) or head (the brow, about 52 over the feet; what follows them always hangs from it)'), copies: bool('They leave fading copies of themselves as they move'), upright: bool('It never turns round with them: for writing') }, [], 'For a cash_effect: how it looks about who uses it. They stand about 75 high and face left. Each picture’s middle bottom is its point: make pictures about 120 by 110 with the figure’s place left empty'),
       no_trade: bool('Can’t be traded'), one_only: bool('One can only have one'), info: { type: 'object', additionalProperties: true, description: 'Any other values for info, as the guide (items) has them' }, publish: bool('Put it in the game too'),
     }),
     async run(x, a) {
@@ -184,7 +186,7 @@ export default [
         const base = x.like ? await idOf('item', x.like, a) : TYPES[x.type || 'etc'][0], b = await open('item', base);
         rec = { id: await numberFor('item', x.id, base), kind: 'item', tree: structuredClone(b.tree), words: { ...b.words, name: x.name, desc: x.description ?? (x.like ? b.words?.desc : '') } };
         if (!x.like && rec.tree.spec) rec.tree.spec = {};
-        if (!x.like) { delete rec.tree.reward; if (x.type === 'chair') { delete rec.tree.effect; delete rec.tree.info.recoveryMP; } if (x.type === 'box') for (const k of ['tradeBlock', 'notSale']) delete rec.tree.info[k]; }
+        if (!x.like) { delete rec.tree.reward; if (x.type === 'chair') { delete rec.tree.effect; delete rec.tree.info.recoveryMP; } if (x.type === 'box') for (const k of ['tradeBlock', 'notSale']) delete rec.tree.info[k]; if (x.type === 'cash_effect') rec.tree.effect = {}; }
         if (x.type === 'quest') Object.assign(rec.tree.info, { quest: 1, tradeBlock: 1, notSale: 1 });
       }
       const t = rec.tree, i = (t.info ??= {});
@@ -207,6 +209,15 @@ export default [
         else if (x.seat.behind !== undefined && t.effect) t.effect.z = x.seat.behind ? -1 : 1;
         for (const [k, v] of [['recoveryHP', x.seat.hp], ['recoveryMP', x.seat.mp]]) if (v !== undefined) i[k] = v;
       } else if (fresh && x.type === 'chair' && !x.like) a.note('Nobody sees a chair under whoever sits on it yet: give seat with a picture.');
+      if (x.worn) {
+        if (top !== 501) wrong('Only a cash_effect (a number that starts with 501) is worn about somebody.');
+        const w = x.worn, e = (t.effect = fresh || w.picture || w.follows ? {} : plainEffect(t.effect || {})), one = async (p, name) => ({ ...(await kept(await animation(p, 'feet', 'item', a), 'item', `${pre}_${name}`, folder)), z: w.behind || (w.follows && w.behind !== false) ? -1 : 1, ...(w.hangs_from === 'head' || w.follows ? { pos: 1 } : {}), ...(w.upright ? { fixed: 1 } : {}) });
+        if (w.picture && w.follows) wrong('Give picture or follows, not both.');
+        if (w.picture) e.default = await one(w.picture, 'worn');
+        if (w.follows) { e.follow = 1; for (const [n, p] of w.follows.entries()) e[n] = { ...(await one(p, `after${n}`)), loose: [10, 22, 37, 57, 79][n] }; }
+        for (const [k, p] of Object.entries(w.moves || {})) { if (e.follow) wrong('What follows them is the same whatever they do: no moves with follows.'); e.action = '1'; const n = await one(p, k); for (const pose of MOVES.find((m) => m[0] === k)[2]) e[pose] = structuredClone(n); }
+        if (w.copies) Object.assign(e, { spectrum: '1', delay: 600, interval: 100, alpha: 224 }); else if (w.copies === false) for (const k of ['spectrum', 'delay', 'interval', 'alpha']) delete e[k];
+      } else if (fresh && x.type === 'cash_effect' && !x.like) a.note('Nothing shows on who uses it yet: give worn with a picture.');
       Object.assign(i, x.info || {});
       await save(rec);
       const c = await pictureOf(i.icon, 'Item');

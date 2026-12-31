@@ -31,7 +31,7 @@ The app has to be able to reach the editor. An app on your computer or your netw
 |---|---|
 | An NPC with a look, a dialogue and a shop | `make_npc`, `set_dialogue`, `set_shop` |
 | Quests and questlines | `make_quests` |
-| Items: potions, scrolls, chairs, boxes with prizes, throwing stars | `make_item` |
+| Items: potions, scrolls, chairs, boxes with prizes, throwing stars, effects to wear about you | `make_item` |
 | Weapons and clothes | `make_equip` |
 | Monsters: poses, attacks, skills, drops | `make_monster` |
 | Reactors: boxes, plants, levers, altars, and what they do | `make_reactor` |

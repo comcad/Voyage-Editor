@@ -998,3 +998,10 @@ a.button { display: inline-block; padding: 5px 12px; border: 1px solid var(--bor
 .play-hold { overflow: hidden; } .play-frame { display: block; border: 0; transform-origin: 0 0; background: #000; }
 .play-note { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: min(560px, 90%); padding: 8px 14px; border-radius: 8px; background: rgba(0, 0, 0, .78); color: #fff; font-size: 13px; }
 .look-add { font-weight: 600; } .add-list { max-height: 62vh; } .add-list button { display: grid; gap: 1px; } .add-list .muted { font-size: 12px; }
+
+/* Effects: the ready-made ones, and the parts one can have. */
+.fx-cards, .fx-parts { display: flex; flex-wrap: wrap; gap: 5px; }
+.fx-cards button, .fx-parts button { font-size: 13px; padding: 4px 9px; }
+.fx-cards button.on, .fx-parts button.on { border-color: var(--accent); background: var(--wash); font-weight: 600; }
+.fx-parts button.has::after { content: ' ●'; color: var(--accent); font-size: 9px; vertical-align: 1px; }
+.fx-ready { height: auto; image-rendering: pixelated; }

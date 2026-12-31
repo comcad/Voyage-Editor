@@ -39,7 +39,7 @@ export async function iconFrom(id, canvas, folder, kind = 'item') {
   return { icon: kept, iconRaw: structuredClone(kept) };
 }
 /** Pictures of yours as the frames of a layer: cut alike, standing on the floor in the middle. */
-async function framesFrom(pics, delay = 120) {
+export async function framesFrom(pics, delay = 120) {
   const all = await Promise.all(pics.map((p) => loadCanvas(pictureUrl('item', p.name, p.at)))), same = all.every((a) => a.width === all[0].width && a.height === all[0].height), cut = same ? trimmed(all) : null;
   return Object.fromEntries(pics.map((p, i) => {
     const one = cut ? { w: cut.list[i].width, h: cut.list[i].height, dx: cut.dx, dy: cut.dy } : { w: p.w, h: p.h, dx: 0, dy: 0 };

@@ -19,6 +19,7 @@ import { promisify } from 'util';
 import { pipeline } from 'stream/promises';
 import { only } from './packs.mjs';
 import { isChair } from './src/editor/chairs.js';
+import { isEffectItem } from './src/editor/effectitems.js';
 
 const FORMAT = 'voyage-imported', VERSION = 1, INFO = 'voyage-packs.json', BIN = 24 * 1024 * 1024, AT_ONCE = 48, MOST = 3.9e9;
 const deflate = promisify(zlib.deflateRaw), inflate = promisify(zlib.inflateRaw);
@@ -27,7 +28,7 @@ const PATH = /^(?:Character|Item)\/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)*[A-Za-z0-9
 const canvases = (text) => new Set([...text.matchAll(/"_canvas":"([^"\\]+)"/g)].map((m) => m[1]));
 /** The sorts there is a file of: [its name, the folders of Character it has, or what says whether an item is one]. */
 const SORTS = [['Hats', ['Cap']], ['Clothes', ['Coat', 'Longcoat', 'Pants']], ['Shoes, gloves and capes', ['Shoes', 'Glove', 'Cape']], ['Accessories', ['Accessory', 'Ring']], ['Weapons and shields', ['Weapon', 'Shield']], ['Mounts', ['TamingMob']],
-  ['Pets and pet equips', ['PetEquip', 'Pet']], ['Hair', ['Hair']], ['Faces', ['Face']], ['Chairs', isChair], ['Items', (id) => !isChair(id)]];
+  ['Pets and pet equips', ['PetEquip', 'Pet']], ['Hair', ['Hair']], ['Faces', ['Face']], ['Chairs', isChair], ['Effects', isEffectItem], ['Items', (id) => !isChair(id) && !isEffectItem(id)]];
 const slug = (s) => String(s).normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'pack';
 async function each(list, fn) { let i = 0; await Promise.all(Array.from({ length: Math.min(AT_ONCE, list.length) }, async () => { while (i < list.length) await fn(list[i++]); })); }
 
@@ -90,7 +91,7 @@ export function packFiles(store, bad) {
   const count = (p) => {
     const n = {}, seen = new Set(), add = (k, id) => { if (!seen.has(`${k}${id}`)) { seen.add(`${k}${id}`); n[k] = (n[k] || 0) + 1; } };
     for (const rel of p.imgs) { const id = numberOf(rel), dir = rel.split('/')[1]; if (dir === 'Hair') add('hair', id - (id % 10)); else if (dir === 'Face') add('face', id - (Math.floor(id / 100) % 10) * 100); else add(dir === 'Pet' ? 'pet' : dir === 'PetEquip' ? 'petequip' : dir === 'TamingMob' ? 'mount' : 'equip', id); }
-    for (const m of Object.values(p.nodes)) for (const id of Object.keys(m)) add(isChair(Number(id)) ? 'chair' : 'item', Number(id));
+    for (const m of Object.values(p.nodes)) for (const id of Object.keys(m)) add(isChair(Number(id)) ? 'chair' : isEffectItem(Number(id)) ? 'effect' : 'item', Number(id));
     return n;
   };
   const nodeNumbers = (p) => Object.values(isObj(p.nodes) ? p.nodes : {}).filter(isObj).flatMap((m) => Object.keys(m)).filter((k) => /^\d{8}$/.test(k)).map(Number);

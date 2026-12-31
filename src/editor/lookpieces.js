@@ -10,7 +10,7 @@ import { LOGIN_STEPS } from './uilook.js';
 import { FACES, readPlaces, ruleFor, fontFor, wordsFor, isGround, versionFor, inArea, inSpot, inLayers, GROUPS } from './lookrules.js';
 import { spotsOf as spotsIn, KINDS, petPage, petScreen } from './lookspots.js';
 import { layBar, barParts, barSide, buttonSide, HOLD_NAMES } from './lookbar.js';
-import { boxOf, isShown, menuMore } from './loginart.js';
+import { boxOf, isShown, menuMore, menuBy } from './loginart.js';
 
 const near = (a, b, d) => Math.abs(a - b) <= d, NAMES = { text: 'Text', box: 'Box', area: 'Area', spot: 'Slot or tab' };
 const GROUP_NAMES = { player1: 'First character', player2: 'Second character', player3: 'Third character', info: 'Character info, all of it' };
@@ -25,12 +25,12 @@ export function windowUi(host) {
   function menuOn() { const k = menuKey(screen), b = k && menuBack(screen); return b ? { [k]: [b.x, b.y] } : null; }
   /** Where the next button of a menu goes: the first row with nothing in it. */
   function menuRow() {
-    const k = menuKey(screen), b = menuBack(screen), taken = [];
-    for (const o of screen.ops) if (o !== b && IN_MENU.test(o.p || '')) { const r = get(targetOf(o)); if (!r.hide) taken.push(o.y - b.y + (r.move?.[1] || 0)); }
-    for (const i of Object.values(partOf(screen)?.pictures || {})) if (i.at === k && !i.hide) taken.push(i.y || 0);
+    const k = menuKey(screen), b = menuBack(screen), taken = [], [bx, by] = get(targetOf(b)).move || [0, 0];
+    for (const o of screen.ops) if (o !== b && IN_MENU.test(o.p || '')) { const r = get(targetOf(o)); if (!r.hide) taken.push(o.y - b.y + (r.move?.[1] || 0) - by); }
+    for (const i of Object.values(partOf(screen)?.pictures || {})) if (i.at === k && !i.hide) taken.push((i.y || 0) - by);
     let y = 24;
     while (taken.some((v) => Math.abs(v - y) < 20)) y += 26;
-    return y;
+    return { x: 6 + bx, y: y + by };
   }
   const keysOf = (pic) => { if (!keys.has(pic)) keys.set(pic, host.keysOf(pic)); return keys.get(pic); };
   const paged = () => UI && !host.theirs() && petPage(base.data()), spotsOf = (s) => spotsIn(s, paged());
@@ -48,7 +48,7 @@ export function windowUi(host) {
   /** Has the bar be what the look's settings make of it (lookbar.js), from what was recorded of it. */
   function lay(s) {
     s.raw ??= s.ops;
-    const B = host.theirs() ? null : ready?.bar, e = edgeAt(), mine = host.theirs() ? [] : Object.values(partOf(s)?.pictures || {}), menu = menuKey(s), more = menu && menuBack(s) ? menuMore(pen, mine, menu, s.raw.find((o) => IN_MENU.test(o.p || '') && /backgrnd$/.test(o.p)).h) : 0, key = B || more ? JSON.stringify([B, e, mine, more]) : '';
+    const B = host.theirs() ? null : ready?.bar, e = edgeAt(), mine = host.theirs() ? [] : Object.values(partOf(s)?.pictures || {}), menu = menuKey(s), more = menu && menuBack(s) ? menuMore(pen, mine, menu, s.raw.find((o) => IN_MENU.test(o.p || '') && /backgrnd$/.test(o.p)).h, menuBy(partOf(s)?.pieces, menu)) : 0, key = B || more ? JSON.stringify([B, e, mine, more]) : '';
     if (s.laid === key) return;
     s.laid = key;
     const over = (does) => { const i = Object.values(partOf(s)?.pictures || {}).find((x) => x.does === does), b = i && boxOf(pen, i, 0, { w: 800, h: 600, edge: e }); return b && { ...b, x: b.x - 0 }; };
@@ -91,8 +91,47 @@ export function windowUi(host) {
     if (r.move && !r.move[0] && !r.move[1]) delete r.move;
     if (!Object.keys(r).some((k) => !['pic', 'kind', 'at', 'group', 'part'].includes(k))) delete all[id];
   }
-  const put = (t, k, v) => base.change(() => write(t, (r) => { if (v === undefined) delete r[k]; else r[k] = v; }));
-  const move = (t, dx, dy) => base.change(() => write(t, (r) => { r.move = [Math.round((r.move?.[0] || 0) + dx), Math.round((r.move?.[1] || 0) + dy)]; }));
+  const SIZES = () => (isBar() ? [[800, 600], ...versions().map((x) => x.split('@')[1].split('x').map(Number))] : [bar]);
+  /** Writes to a thing's rule in every size of the bar. */
+  function writeAll(t, fn) { const was = bar; for (const size of SIZES()) { bar = size; write(t, fn); } bar = was; }
+  /** (what is in a menu of the bar is the same in every size of it) */
+  const say = (t, fn) => (IN_MENU.test(t.pic || '') ? writeAll : write)(t, fn);
+  const put = (t, k, v) => base.change(() => say(t, (r) => { if (v === undefined) delete r[k]; else r[k] = v; }));
+  const by = (dx, dy) => (r) => { r.move = [Math.round((r.move?.[0] || 0) + dx), Math.round((r.move?.[1] || 0) + dy)]; };
+  const move = (t, dx, dy) => base.change(() => say(t, by(dx, dy)));
+  // ---------------------------------------------------------------- several at once
+  let many = [];   // ({ key }: one of yours; { t }: a thing with a rule)
+  const nameIn = (m) => m.key || JSON.stringify(m.t), inMany = (m) => many.some((x) => nameIn(x) === nameIn(m));
+  const thingOf = (o) => (o.key ? (o.k === 'own' ? { key: o.key } : null) : o.k === 'i' && !host.canPlace(o.p) ? null : { t: targetOf(o) });
+  /** Adds them to those that are selected; one alone that was is taken off again. */
+  function addMany(list, again) { if (again && list.every(inMany)) many = many.filter((m) => !list.some((x) => nameIn(x) === nameIn(m))); else for (const m of list) if (!inMany(m)) many.push(m); }
+  /** All that is within a box of the canvas; `rect(o)`: where a drawing is there, null for nothing to see. */
+  function within(b, rect) {
+    const inside = (r) => r.x >= b.x - 2 && r.y >= b.y - 2 && r.x + r.w <= b.x + b.w + 2 && r.y + r.h <= b.y + b.h + 2, out = [], no = new Set(), whole = spots().filter((s) => inside(seen(spotAt(s), putOf({ on: 'stage' })))).map(spotRule);
+    for (const t of whole) out.push({ t });
+    for (const o0 of sequence(screen)) {
+      const o = o0.group ? groupOp(o0.group) : o0, m = thingOf(o), r = m && rect(o);
+      if (!r || (!o0.key && !o0.group && whole.some((t) => goes(t, o0)))) continue;   // (what is in a slot goes along with it)
+      if (inside(r)) out.push(m); else no.add(nameIn(m));
+    }
+    const names = new Set();
+    return out.filter((m) => { const n = nameIn(m); if (no.has(n) || names.has(n)) return false; names.add(n); return true; });
+  }
+  const moveMany = (dx, dy) => base.change(() => { for (const m of many) if (m.t) say(m.t, by(dx, dy)); base.shift(many.map((m) => m.key).filter(Boolean), dx, dy); });
+  function dropMany() { const all = many; many = []; base.change(() => { for (const m of all) if (m.key) base.drop(m.key); else if (m.t.kind !== 'spot' && m.t.kind !== 'bar') writeAll(m.t, (r) => { r.hide = true; }); }); }
+  /** The menu that is open with all that is in it. */
+  const wholeMenu = () => { const k = menuKey(screen), out = []; if (k) for (const o of sequence(screen)) { const m = (o.k === 'own' ? o.item.at === k : IN_MENU.test(o.p || '')) && thingOf(o); if (m && !out.some((x) => nameIn(x) === nameIn(m))) out.push(m); } return out; };
+  const nameMany = (m) => (m.key ? base.nameOf(sequence(screen).find((o) => o.key === m.key) || m) : nameOf(m.t));
+  /** Beside the canvas: what is selected, where it is, and what can be done with all of it. `box`: around all of it, from the window's corner. */
+  function manySide(box) {
+    const again = () => host.picked(), btn = base.btn;
+    return h('section', { class: 'group look-piece' }, h('h3', null, many.length ? `${many.length} selected` : 'Select several'),
+      h('p', { class: 'muted' }, many.length ? 'Drag any of them, or use the arrow keys (with Shift, 10 at a time): all of them go.' : 'Drag a box around things to select them, then drag any one of them: all of them go. Click one with Shift held to add it or take it off.'),
+      !many.length ? (menuKey(screen) ? h('div', { class: 'side-buttons' }, btn('Select the whole menu', () => { many = wholeMenu(); again(); })) : null) : [
+        box ? h('div', { class: 'look-move' }, base.number('Right', Math.round(box.x), (v) => { moveMany(v - Math.round(box.x), 0); host.fitted(); }), base.number('down', Math.round(box.y), (v) => { moveMany(0, v - Math.round(box.y)); host.fitted(); }), h('span', { class: 'muted' }, 'pixels')) : null,
+        h('div', { class: 'login-items' }, many.map((m) => btn(`${nameMany(m)}  ×`, () => { addMany([m], true); again(); }, { class: 'chip', title: 'Take it off the selection' }))),
+        h('div', { class: 'side-buttons' }, btn('Select nothing', () => { many = []; again(); }, { title: 'The Escape key does this too' }), btn('Delete all of them', () => { dropMany(); again(); }, { class: 'danger', title: 'The Delete key does this too' }))]);
+  }
   /** What a drawing is, as a rule has it. */
   let before = null;   // (while a board is being moved: where its things were)
   const targetOf = (o0) => { if (o0.k === 'group') return { group: o0.group }; const o = o0.k === 'i' ? o0 : before ? before(o0) : at(o0); return o.k === 'i' ? { pic: host.pieceOf(o.p) } : o.k === 't' ? { kind: 'text', at: [o.x, o.y] } : { kind: 'box', at: [o.x, o.y, o.w, o.h] }; };
@@ -103,7 +142,7 @@ export function windowUi(host) {
   function barSpots() { const B = host.theirs() ? null : ready?.bar, p = B && barParts(B, edgeAt()), out = []; if (B?.chat) out.push({ kind: 'bar', part: 'chat', name: 'Chat', at: [p.log[0], p.log[1], p.log[2], p.line[1] + p.line[3] - p.log[1]].map(Math.round) }); if (B?.slots) out.push({ kind: 'bar', part: 'slots', name: 'Quick slots', at: p.slots.map(Math.round) }); return out; }
   const spotName = (t) => spots().find((s) => same(spotRule(s), t))?.name;
   /** Where a slot or tab is now, from the window's corner. */
-  const spotAt = (s) => { const t = spotRule(s), m = (!host.theirs() && get(t).move) || [0, 0], d = drag && same(drag.target, t) ? drag : { dx: 0, dy: 0 }; return { x: s.at[0] + m[0] + d.dx, y: s.at[1] + m[1] + d.dy, w: s.at[2], h: s.at[3] }; };
+  const spotAt = (s) => { const t = spotRule(s), m = (!host.theirs() && get(t).move) || [0, 0], d = drag && (drag.target.many ? inMany({ t }) : same(drag.target, t)) ? drag : { dx: 0, dy: 0 }; return { x: s.at[0] + m[0] + d.dx, y: s.at[1] + m[1] + d.dy, w: s.at[2], h: s.at[3] }; };
   /** The slot or tab at a point of the canvas, the one moved there before the ones that were there. */
   function spotUnder(x, y) { const all = spots().filter((s) => { const b = seen(spotAt(s), putOf({ on: 'stage' })); return x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h; }), s = all.find((v) => idOf(spotRule(v)) !== null) || all[0]; return s ? spotRule(s) : null; }
   /** Puts some of them at places: [[spot, x, y]]. */
@@ -212,14 +251,16 @@ export function windowUi(host) {
   function icon(name) { const el = h('span', { class: 'layer-icon', 'aria-hidden': 'true' }); el.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[name]}"/></svg>`; return el; }
   let shut = false, find = '', scrolled = 0, tall = '', shown = null, wide = new Set(), dragged = null;
   /** The Layers panel: everything on the screen, the front first, to pick, hide and put in another order. */
+  /** What is picked, as the first of several. */
+  const pickedNow = (all, now) => { const r = all.find((x) => x.ref === now), m = r && !r.sky && thingOf(r.inside ? groupOp(r.ref.slice(6)) : r.ops[0]); return m ? [m] : []; };
   function layersSide() {
     if (!can()) return null;
     const all = rows(), now = refPicked(), list = h('div', { class: 'layer-list', role: 'listbox', 'aria-label': 'Layers, the front first', style: tall ? `height:${tall}` : null, onscroll: () => { scrolled = list.scrollTop; }, onpointerup: () => { tall = list.style.height; } }), clear = () => { for (const x of list.querySelectorAll('.drop-over, .drop-under')) x.classList.remove('drop-over', 'drop-under'); };
     const eye = (r) => { if (r.ops[0].k === 'box' || (r.sky && !base.sky.can)) return h('span'); const off = isHidden(r), n = nameOfRow(r); return h('button', { type: 'button', class: 'layer-eye', 'aria-pressed': !off, 'aria-label': `${off ? 'Show' : 'Hide'} ${n}`, title: off ? 'Hidden: click to show it' : 'Hide it', onclick: (e) => { e.stopPropagation(); hideRow(r, !off); } }, icon(off ? 'shut' : 'eye')); };
     const thumbOf = (r) => { const o = r.ops[0], i = o.item; if (r.inside) return h('span', { class: 'layer-pic' }, icon(r.ref === 'group:info' ? 'scroll' : 'person')); if (o.k === 'own' && i?.frames) return h('span', { class: 'layer-pic' }, h('img', { src: host.urlOf(Object.values(i.frames)[0]), alt: '', loading: 'lazy' })); if (o.k === 'i') return h('span', { class: 'layer-pic' }, host.thumbOf(o.p)); return h('span', { class: 'layer-pic' }, o.k === 'r' || o.k === 's' ? h('i', { style: `background:${o.c}` }) : o.k === 'box' ? '▭' : 'T'); };
     const row = (r, i, inner = false) => {
-      const name = nameOfRow(r), el = h('div', { class: `layer${inner ? ' inner' : ''}${r.ref === now ? ' on' : ''}${isHidden(r) ? ' off' : ''}`, role: 'option', tabindex: 0, 'aria-selected': r.ref === now, draggable: !r.fixed, title: r.fixed && !inner ? `${name}. It stays where it is in the order.` : name, 'data-ref': r.ref,
-        onclick: () => { shown = r.ref; pickRow(r); }, onkeydown: (e) => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); shown = r.ref; pickRow(r); } if (e.target === el && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !r.fixed) { e.preventDefault(); step(r.ref, e.key === 'ArrowUp' ? -1 : 1); } },
+      const name = nameOfRow(r), el = h('div', { class: `layer${inner ? ' inner' : ''}${r.ref === now || inMany(thingOf(r.inside ? groupOp(r.ref.slice(6)) : r.ops[0]) || { key: '' }) ? ' on' : ''}${isHidden(r) ? ' off' : ''}`, role: 'option', tabindex: 0, 'aria-selected': r.ref === now, draggable: !r.fixed, title: r.fixed && !inner ? `${name}. It stays where it is in the order.` : name, 'data-ref': r.ref,
+        onclick: (e) => { shown = r.ref; const m = (e.shiftKey || e.ctrlKey || e.metaKey) && !r.sky && thingOf(r.inside ? groupOp(r.ref.slice(6)) : r.ops[0]); if (m) { const was = many.length ? [] : pickedNow(all, now); host.several([...was, m]); } else pickRow(r); }, onkeydown: (e) => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); shown = r.ref; pickRow(r); } if (e.target === el && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !r.fixed) { e.preventDefault(); step(r.ref, e.key === 'ArrowUp' ? -1 : 1); } },
         onmouseenter: () => host.pointAt(r.inside ? groupOp(r.ref.slice(6)) : r.ops[0]), onmouseleave: () => host.pointAt(null),
         ondragstart: (e) => { dragged = r.ref; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', name); }, ondragend: () => { dragged = null; clear(); },
         ondragover: (e) => { if (!dragged || inner) return; e.preventDefault(); clear(); const b = el.getBoundingClientRect(); el.classList.add(e.clientY < b.top + b.height / 2 ? 'drop-over' : 'drop-under'); },
@@ -234,7 +275,7 @@ export function windowUi(host) {
     return h('section', { class: 'group look-layers' }, h('details', { open: !shut, ontoggle: (e) => { shut = !e.target.open; } }, h('summary', null, 'Layers'), all.length > 12 ? h('input', { type: 'search', placeholder: 'Find a layer', 'aria-label': 'Find a layer', value: find, oninput: (e) => { find = e.target.value; sift(); } }) : null, list,
       h('div', { class: 'side-buttons' }, b('To front', -1e6, n === 0, 'Over everything'), b('Forward', -1, n === 0, 'One up (Alt and the up arrow)'), b('Backward', 1, n === band.length - 1, 'One down (Alt and the down arrow)'), b('To back', 1e6, n === band.length - 1, 'Under everything'),
         partOf(screen)?.layers ? base.btn('The game’s order', () => base.change(() => { delete base.part(keyOf()).layers; })) : null),
-      h('p', { class: 'muted' }, 'The front is at the top. Drag one to put it over or under another.')));
+      h('p', { class: 'muted' }, 'The front is at the top. Drag one to put it over or under another. Click with Shift held to select several.')));
   }
   /** One up (-1) or down (1) among the layers, or as far as it goes. */
   function step(ref, by) {
@@ -250,10 +291,14 @@ export function windowUi(host) {
     if (host.theirs() || !can()) return null;
     let r = ready ? ruleFor(ready, o.k === 'i' ? 'picture' : o.k === 't' ? 'text' : 'box', o.k === 't' ? o.t : o.p, o.x, o.y, o.k === 't' ? 0 : o.w, o.k === 't' ? 0 : o.h, g) : null;
     if (drag) {
-      const t = drag.target, w = o.k === 't' ? 0 : o.w, hh = o.k === 't' ? 0 : o.h;
-      if (t.group ? t.group === o.group && !(o.lamp && get(t).apart) : t.kind === 'area' ? inArea(t.at, o.x, o.y, w, hh, g) : t.kind === 'bar' ? (o0.of === t.part || (t.part === 'chat' && ['log', 'line', 'list'].includes(o0.of))) : t.kind === 'spot' ? !g && inSpot(t.at, o.x, o.y, w, hh) : same(t, targetOf(o0))) r = { size: 1, see: 1, hide: false, ...r, dx: (r?.dx || 0) + drag.dx, dy: (r?.dy || 0) + drag.dy };
+      if (drag.target.many ? many.some((m) => m.t && goes(m.t, o0, d)) : goes(drag.target, o0, d)) r = { size: 1, see: 1, hide: false, ...r, dx: (r?.dx || 0) + drag.dx, dy: (r?.dy || 0) + drag.dy };
     }
     return r;
+  }
+  /** Whether a drawing goes along when this is dragged. */
+  function goes(t, o0, d = null) {
+    const o = d ? { ...o0, x: d.x, y: d.y, w: d.w, h: d.h } : at(o0), w = o.k === 't' ? 0 : o.w, hh = o.k === 't' ? 0 : o.h, g = o.group ? { name: o.group, ...GROUPS[o.group], body: bodyOf(o), lamp: !!o.lamp } : null;
+    return t.group ? t.group === o.group && !(o.lamp && get(t).apart) : t.kind === 'area' ? inArea(t.at, o.x, o.y, w, hh, g) : t.kind === 'bar' ? o0.of === t.part || (t.part === 'chat' && ['log', 'line', 'list'].includes(o0.of)) : t.kind === 'spot' ? !g && inSpot(t.at, o.x, o.y, w, hh) : same(t, targetOf(o0));
   }
   const seeAll = () => (host.theirs() ? 1 : ready?.see ?? 1), face = () => (host.theirs() ? null : ready?.face);
   const fontOf = (o, r) => (host.theirs() ? o.f : fontFor(o.f, r, face()));
@@ -349,11 +394,7 @@ export function windowUi(host) {
   /** Deletes a piece of the game's: a look can only leave it out, so it can always be put back. */
   /** Left out (or not) of the window; of the bar in each of its sizes, or it would still be there on another screen. */
   const leaveOut = (t, v) => putAll(t, 'hide', v);
-  const putAll = (t, k, v) => base.change(() => {
-    const was = bar;
-    for (const size of isBar() ? [[800, 600], ...versions().map((x) => x.split('@')[1].split('x').map(Number))] : [bar]) { bar = size; write(t, (r) => { if (v === undefined) delete r[k]; else r[k] = v; }); }
-    bar = was;
-  });
+  const putAll = (t, k, v) => base.change(() => writeAll(t, (r) => { if (v === undefined) delete r[k]; else r[k] = v; }));
   /** What a button of the game's does, when it is shown and where it keeps to; `states`: the rows of its other pictures. */
   const doesSide = (t, states) => (UI && can() && t.pic && host.isButton(t.pic) ? buttonSide(get(t), { choose: base.choose, isBar: isBar(), states }, (k, v) => (k === 'hold' ? put : putAll)(t, k, v)) : null);
   const deleter = (t, area = false) => (get(t).hide ? base.btn('Put it back', () => leaveOut(t, undefined), { class: 'primary' })
@@ -367,7 +408,7 @@ export function windowUi(host) {
     const rules = Object.values(pieces()).filter((r) => r.kind !== 'spot');
     return rules.length ? h('div', { class: 'login-items' }, h('span', { class: 'muted' }, 'Moved or changed here'), rules.map((r) => base.btn(`${nameOf(r)}${r.hide ? ' (deleted)' : ''}`, () => { if (r.pic) host.pickPic(r.pic); else { pickThing(r.group ? { group: r.group } : { kind: r.kind, at: r.at, ...(r.part ? { part: r.part } : null) }); host.picked(); } }))) : null;
   }
-  function pickThing(t) { base.pick(null); sel = t; }
+  function pickThing(t) { base.pick(null); sel = t; many = []; }
   /** An area drawn across a box takes in all of it, not the few of its nine small pictures that are inside: those would be torn off. */
   function whole([x, y, w, h]) {
     const boxes = []; let last = null;
@@ -390,18 +431,19 @@ export function windowUi(host) {
     return [x, y, r - x, b - y].map(Math.round);
   }
   return { ...base, sequence, ruleOf, rectOf, fontOf, wordsFor, seeAll, targetOf, selRects, tools, deleter, gone, doesSide, pieceSide, windowSide, spotSide, spotUnder, nameOf2: nameOf, spotsNow: () => (host.theirs() ? [] : spots().map((s) => ({ target: spotRule(s), name: s.name, kind: s.kind, box: seen(spotAt(s), putOf({ on: 'stage' })) }))), spotBox: (n) => spotAt(spots().find((s) => s.name === n)), spotNamed: (n) => { const s = spots().find((v) => v.name.toLowerCase() === String(n).toLowerCase()); return s ? spotRule(s) : null; }, placeSpot: (t, x, y) => base.change(() => write(t, (r) => { r.move = [Math.round(x - t.at[0]), Math.round(y - t.at[1])]; })), layersSide, groupOp, can, move, whole, pickThing,
-    at: (s) => { screen = s; base.at(s); }, pick: (e) => { sel = null; base.pick(e); }, isPicked: (o) => same(sel, targetOf(o)),
+    at: (s) => { screen = s; base.at(s); }, pick: (e) => { sel = null; many = []; base.pick(e); }, get many() { return many; }, within, manySide, moveMany, dropMany,
+    selectAll: (list, add, again = false) => { base.pick(null); sel = null; if (!add) many = []; addMany(list, again); }, thingOf, goesWith: (m, o) => (m.key ? o.key === m.key : !o.key && goes(m.t, o)), groupOp, spotRect: (t) => { const s = spots().find((x) => same(spotRule(x), t)); return s ? seen(spotAt(s), putOf({ on: 'stage' })) : null; }, isPicked: (o) => same(sel, targetOf(o)),
     shift, putOf, sizeSide, keyOf, isBar, versionsOf: (cls) => Object.keys(base.data().places || {}).filter((k) => k === cls || k.startsWith(`${cls}@`)),
     canvas: () => (isBar() ? { w: bar[0], h: bar[1] } : null),
     // for whoever changes it without the page (ai/tools/ui.mjs)
     rowsOf: rows, nameOfRow, isHidden, targetOfRow, hideRow, put, putOver, sizeBar: (size) => { bar = size; }, partNow: () => base.part(keyOf()),
     ...(UI ? { boardOf: () => null, screenSide: () => null, wholeSide: () => null } : null),
     nameOf: (e) => (e.key ? base.nameOf(e) : nameOf(targetOf(e))),
-    moveBy: (dx, dy) => { if (sel) { if (dx || dy) move(sel, dx, dy); } else base.moveBy(dx, dy); },
+    moveBy: (dx, dy) => { if (many.length) moveMany(dx, dy); else if (sel) { if (dx || dy) move(sel, dx, dy); } else base.moveBy(dx, dy); },
     remove: () => { if (sel) gone(sel); else base.remove(); },
     scale: () => (host.theirs() || isBar() ? 1 : ready?.k || 1),
     get sel() { return sel ? { ...sel, thing: true, key: 'thing' } : base.sel; },
-    set drag(v) { if (v?.target) drag = v; else { drag = null; base.drag = v; } }, get drag() { return drag || base.drag; },
+    set drag(v) { if (v?.target) { drag = v; base.drag = v.target.many ? { keys: new Set(many.map((m) => m.key).filter(Boolean)), dx: v.dx, dy: v.dy } : null; } else { drag = null; base.drag = v; } }, get drag() { return drag || base.drag; },
     changedIn: (s) => (UI ? Object.keys(base.data().places || {}).some((k) => k === s.cls || k.startsWith(`${s.cls}@`)) : base.changedIn(s)),
     changes() {
       const out = UI ? [] : base.changes(), all = (UI ? base.data().places : base.data().screens) || {};

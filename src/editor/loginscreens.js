@@ -27,6 +27,7 @@ const FIXED_BACKS = /^Map\/Back\/login\.img\/back\/(1[1-8]|3[0-3])$/;   // (the 
 export function loginUi(host) {
   const UI = !!host.ui, FILE = UI ? COLOURS : LOGIN, SCREENS = UI ? 'places' : 'screens', partName = (k) => (UI ? 'this window' : LOGIN_STEPS[k].toLowerCase());
   const winKey = (s) => (host.versionOf ? host.versionOf(s) : s.cls);   // (which window's it is in the file: the bar has versions)
+  const held = (k) => !!drag && (drag.key === k || !!drag.keys?.has(k));   // (dragged: by itself, or as one of several)
   let sel = null, screen = null, where = 'this', drag = null, running = false;
   const entries = new Map(), t0 = performance.now(), probe = document.createElement('canvas').getContext('2d');
   const data = () => (isObj(host.rec()?.tree[FILE]) ? host.rec().tree[FILE] : {}), file = () => (host.rec().tree[FILE] ??= {});
@@ -144,7 +145,7 @@ export function loginUi(host) {
   }
   /** Where one of yours, or a box, is now. */
   function boxAt(e) {
-    if (e.k === 'own') { const b = boxOf(probe, e.item, now(), view()); if (b && drag?.key === e.key) { b.x += drag.dx; b.y += drag.dy; } return b; }
+    if (e.k === 'own') { const b = boxOf(probe, e.item, now(), view()); if (b && held(e.key)) { b.x += drag.dx; b.y += drag.dy; } return b; }
     if (e.k !== 'box') return null;
     if (e.name === 'who') { const [dx, dy] = shift({ boxes: ['who'] }); return { x: WHO[0] - 22 + dx, y: WHO[1] - 72 + dy, w: 44, h: 72 }; }
     const some = screen.ops.filter((o) => o.boxes?.includes(e.name)), typed = some.find((o) => o.k === 't');
@@ -160,7 +161,7 @@ export function loginUi(host) {
     if (e.k !== 'own') return;
     const V = view();
     if (sel?.key === e.key && V.live) V.live = { ...V.live, when: null };   // (the one picked shows whatever it waits for)
-    drawItem(g, steady(drag?.key === e.key && !e.item.drift ? { ...e.item, x: (e.item.x || 0) + drag.dx, y: (e.item.y || 0) + drag.dy } : e.item), now(), image, V);
+    drawItem(g, steady(held(e.key) && !e.item.drift ? { ...e.item, x: (e.item.x || 0) + drag.dx, y: (e.item.y || 0) + drag.dy } : e.item), now(), image, V);
   }
   const nameOfItem = (i) => i.name || (i.text ? `“${i.text.split('\n')[0].slice(0, 24)}”` : 'Picture');
   const nameOf = (e) => (e.k === 'own' ? nameOfItem(e.item) : BOXES[e.name]);
@@ -197,7 +198,7 @@ export function loginUi(host) {
   function add(i, key = keyOf()) {
     let id = 0;
     const on = i.at === 'sky' ? null : view().on, menu = on && Object.keys(on)[0];
-    if (menu && i.at === menu) i.y = host.menuRow();   // (another one like it)
+    if (menu && i.at === menu) Object.assign(i, host.menuRow());   // (another one like it)
     else if (menu) { i.at = menu; i.x -= on[menu][0]; i.y -= on[menu][1]; }
     // (in a menu of the bar it is there in every size of the bar)
     change(() => { for (const k of menu ? new Set([key, ...host.sizesOf(key)]) : [key]) { const p = (part(k).pictures ??= {}), n = Math.max(-1, ...Object.keys(p).map(Number)) + 1; p[n] = k === key ? i : structuredClone(i); if (k === key) id = n; } });
@@ -268,21 +269,31 @@ export function loginUi(host) {
   const likeness = (i) => JSON.stringify([i?.name, i?.does, i?.text, Object.values(i?.frames || {})[0]?._canvas]);
   /** Deletes the one picked; on the bar the same one from its other sizes too (it would still be there on another screen). */
   /** On the bar: the one picked as it is in its other sizes. */
-  function twins() {
-    if (!item()) return [];
-    const me = likeness(item());
-    return (host.sizesOf?.(sel.part) || []).filter((k) => k !== sel.part).map((k) => { const all = data()[SCREENS]?.[k]?.pictures || {}; return likeness(all[sel.id]) === me ? all[sel.id] : Object.values(all).find((x) => likeness(x) === me); }).filter(Boolean);
+  const twins = () => (item() ? twinsOf(sel.part, sel.id) : []);
+  function twinsOf(on, id) {
+    const me = likeness(has(on).pictures?.[id]);
+    return (host.sizesOf?.(on) || []).filter((k) => k !== on).map((k) => { const all = data()[SCREENS]?.[k]?.pictures || {}; return likeness(all[id]) === me ? all[id] : Object.values(all).find((x) => likeness(x) === me); }).filter(Boolean);
   }
   /** What it does rather than where it is: said for every size of the bar. */
   const putAll = (k, v) => change(() => { for (const i of [item(), ...twins()]) if (v === undefined) delete i[k]; else i[k] = structuredClone(v); });
+  /** Several of yours moved (looks.js, Select): in a menu of the bar, in every size of the bar. */
+  function shift(keys, dx, dy) {
+    const all = keys.map((k) => /^own:(.+):(\d+)$/.exec(k)).filter(Boolean).map(([, on, id]) => [has(on).pictures?.[id], on, id]).filter(([i]) => i);
+    const each = new Set(all.flatMap(([i, on, id]) => [i, ...(MENUS.includes(i.at) ? twinsOf(on, id) : [])]));
+    for (const i of each) { i.x = Math.round((i.x || 0) + dx); i.y = Math.round((i.y || 0) + dy); }
+  }
   function remove() {
     if (!item()) return;
-    const s = sel, me = likeness(item());
+    const s = sel;
     sel = null;
-    change(() => {
-      delete part(s.part).pictures[s.id];
-      for (const k of host.sizesOf?.(s.part) || []) { const all = data()[SCREENS]?.[k]?.pictures || {}, id = k === s.part ? null : likeness(all[s.id]) === me ? s.id : Object.keys(all).find((n) => likeness(all[n]) === me); if (id !== null && id !== undefined) delete all[id]; }
-    });
+    change(() => drop(s));
+  }
+  /** Deletes one of yours: { part, id }. */
+  function drop(s) {
+    const me = likeness(has(s.part).pictures?.[s.id]);
+    if (!has(s.part).pictures?.[s.id]) return;
+    delete part(s.part).pictures[s.id];
+    for (const k of host.sizesOf?.(s.part) || []) { const all = data()[SCREENS]?.[k]?.pictures || {}, id = k === s.part ? null : likeness(all[s.id]) === me ? s.id : Object.keys(all).find((n) => likeness(all[n]) === me); if (id !== null && id !== undefined) delete all[id]; }
   }
   /** One of yours kept at another edge of the screen: it stays where it is on this one. */
   function keepAt(v) {
@@ -301,7 +312,7 @@ export function loginUi(host) {
     const words = says.value.trim() || opens.selectedOptions[0].textContent, menu = i?.at || openMenu(), of = {};
     try { for (const state of ['normal', 'mouseOver', 'pressed']) of[state] = { 0: await host.keepCanvas(menuButton(await host.pixels(`UI/UIWindow.img/${menu === 'menu' ? 'GameMenu/BtQuit' : 'ShortCut/BtItem'}/${state}/0`), words)) }; } catch (e) { toast(`The button could not be made: ${e.message}`, true); return; }
     const has = { name: words, does: opens.value, frames: of.normal, over: of.mouseOver, down: of.pressed };
-    if (i) change(() => Object.assign(item(), has)); else add({ ...has, x: 6, y: host.menuRow(), at: menu });
+    if (i) change(() => Object.assign(item(), has)); else add({ ...has, ...host.menuRow(), at: menu });
   }
   const addList = (at = null) => [...(openMenu() ? [['A button for this menu', 'It looks like the ones that are there: you say what is on it and what it opens', () => menuRow()]] : []), ['A picture of mine', 'From Pictures, or drawn there', () => picked((f) => addFrames(f, at?.[0], at?.[1]))], ['A picture from a file', 'PNG, JPG, or a GIF that moves', () => { const f = h('input', { type: 'file', accept: 'image/*', onchange: async () => { const x = f.files[0]; if (!x) return; try { const v = await framesOf(x); if (v) addFrames(v, at?.[0], at?.[1]); } catch (e) { toast(`${x.name} could not be used: ${e.message}`, true); } } }); f.click(); }],
     ['Text', 'Words of your own, in any size and colour', () => addText(at)], ...(UI ? Object.entries(READY).filter(([k]) => k !== 'button' || !openMenu()).map(([k, [name, , about]]) => [name, about || '', () => addReady(k, at)]) : [])];
@@ -386,7 +397,7 @@ export function loginUi(host) {
   }
   /** The game's sky on this screen: whether it shows, and whether it can (a background of yours is in its place). */
   const sky = { get on() { return hasSky(merged()); }, get can() { const m = merged(); return !m?.back && !m?.colour; }, set(v) { change(() => { const p = part(stepOf(screen)); if (v) { delete p.sky; if (has('all').sky === false) delete part('all').sky; } else p.sky = false; }); } };
-  return { addList, sky, hideItem: (key, id, v) => change(() => { const i = part(key).pictures[id]; if (v) i.hide = true; else delete i.hide; }), data, part, has, stepOf, change, live, colour, slide, choose, tick, btn, number, addSide, sizeSide, putOf, view, at: (s) => { screen = s; }, prepare, sequence, shift, boxAt, paint, nameOf, pick, moveBy, shiftBox, boardOf, pieceSide, screenSide, wholeSide, changes, dropped, remove,
+  return { addList, shift, drop: (key) => { const m = /^own:(.+):(\d+)$/.exec(key); if (m) drop({ part: m[1], id: m[2] }); }, sky, hideItem: (key, id, v) => change(() => { const i = part(key).pictures[id]; if (v) i.hide = true; else delete i.hide; }), data, part, has, stepOf, change, live, colour, slide, choose, tick, btn, number, addSide, sizeSide, putOf, view, at: (s) => { screen = s; }, prepare, sequence, shift, boxAt, paint, nameOf, pick, moveBy, shiftBox, boardOf, pieceSide, screenSide, wholeSide, changes, dropped, remove,
     get sel() { return sel; }, set drag(v) { drag = v; }, get drag() { return drag; },
     changedIn: (s) => ['all', ...(s.step === 'create' ? ['create'] : []), stepOf(s)].some((k) => { const p = data().screens?.[k]; return !!p && Object.keys(p).some((x) => x !== 'boxes' || Object.keys(p.boxes).some((b) => s.own.includes(b))); }),
     boxShift: (name) => merged()?.boxes[name] || [0, 0] };

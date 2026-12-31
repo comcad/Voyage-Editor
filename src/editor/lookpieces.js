@@ -10,6 +10,7 @@ import { LOGIN_STEPS } from './uilook.js';
 import { FACES, readPlaces, ruleFor, fontFor, wordsFor, isGround, versionFor, inArea, inSpot, inLayers, GROUPS } from './lookrules.js';
 import { spotsOf as spotsIn, KINDS, petPage, petScreen } from './lookspots.js';
 import { layBar, barParts, barSide, buttonSide, HOLD_NAMES } from './lookbar.js';
+import { askTab, pageBoard, pagesOf, plainTab, tabPicture, tabsOf, widthFor } from './looktabs.js';
 import { boxOf, isShown, menuMore, menuGone, menuRows } from './loginart.js';
 
 const near = (a, b, d) => Math.abs(a - b) <= d, NAMES = { text: 'Text', box: 'Box', area: 'Area', spot: 'Slot or tab' };
@@ -18,8 +19,68 @@ const bodyOf = (o) => /^Character\//.test(o.p || '');
 
 /** `host` as loginUi's, with keysOf(pic): the pictures of a piece, and nameOf(pic). */
 export function windowUi(host) {
-  const UI = !host.login, base = loginUi({ ...host, ui: UI, shifted, sizesOf: (key) => (/^StatusBar(@|$)/.test(key) ? ['StatusBar', ...versions()] : []), versionOf: (s) => keyOf(s), zoomOf: () => (isBar() ? barAt().k : 1), edgeOf: () => (isBar() ? edgeAt() : undefined), isSo: (k) => barIs(k), menuOn, menuRow, menuGap, openTab: () => ({ 'quest.1': 2, 'userlist.party': 2, 'userlist.guild': 3, 'userlist.alliance': 4, 'userlist.blacklist': 5, inventory: 2, 'inventory.full': 2, 'equip.pets': 2 })[screen?.id] || 1, partOf: () => (isBar() || !screen ? undefined : spotsOf(screen)[0]?.part), partNames: () => (screen?.cls === 'EquipWin' ? [['', 'both pages'], ['worn', 'page of what is worn'], ['pet', 'page of the pets']] : null) }), pen = document.createElement('canvas').getContext('2d'), keys = new Map();
-  let sel = null, screen = null, drag = null, ready = null, made = '';
+  const UI = !host.login, base = loginUi({ ...host, ui: UI, shifted, sizesOf: (key) => (/^StatusBar(@|$)/.test(key) ? ['StatusBar', ...versions()] : []), versionOf: (s) => keyOf(s), zoomOf: () => (isBar() ? barAt().k : 1), edgeOf: () => (isBar() ? edgeAt() : undefined), isSo: (k) => barIs(k), menuOn, menuRow, menuGap, openPage: () => pageNow(), canTab: () => can() && !menuKey(screen), addTab, openTab: () => ({ 'quest.1': 2, 'userlist.party': 2, 'userlist.guild': 3, 'userlist.alliance': 4, 'userlist.blacklist': 5, inventory: 2, 'inventory.full': 2, 'equip.pets': 2 })[screen?.id] || 1, partOf: () => (isBar() || !screen ? undefined : spotsOf(screen)[0]?.part), partNames: () => (screen?.cls === 'EquipWin' ? [['', 'both pages'], ['worn', 'page of what is worn'], ['pet', 'page of the pets']] : null) }), pen = document.createElement('canvas').getContext('2d'), keys = new Map();
+  let sel = null, screen = null, drag = null, ready = null, made = '', page = null, everyScreen = [];
+  // ---------------------------------------------------------------- tabs of the look's own (looktabs.js)
+  const pages = () => (UI && screen && !isBar() && !host.theirs() ? pagesOf(partOf(screen)?.pictures) : []);
+  /** The page of yours that is open here, 0: the window as it is. */
+  const pageNow = () => (page && screen && page.cls === screen.cls && !host.theirs() && pages().some((p) => p.n === page.n) ? page.n : 0);
+  const loaded = (src) => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error('a picture of it didn’t load')); i.src = src; });
+  async function addTab() {
+    const keys = isBar() ? ['StatusBar', ...versions()] : [keyOf()], first = keyOf(), have = tabsOf(base.has(first).pictures), used = [...have.values()].flat().map((t) => t.of), n = [1, 2, 3, 4].find((v) => !pages().some((p) => p.n === v));
+    const count = { InventoryWin: 5, QuestWin: 3, UserListWin: 5, SkillWin: 5, EquipWin: 2 }[screen.cls] || 0, turns = isBar() ? [['chat-whisper', 'Only whispers'], ['chat-alliance', 'Only alliance'], ['chat-talk', 'Only what is said on the map'], ['chat-notice', 'Only notices'], ['chat-all', 'Everything'], ['chat-party', 'Only party'], ['chat-buddy', 'Only buddies'], ['chat-guild', 'Only guild']]
+      : [...(n ? [[`page-${n}`, 'A new page of your own: you put on it what you like']] : []), ...pages().map((p) => [`page-${p.n}`, `Your page “${p.name}”`]), ...Array.from({ length: count }, (_, i) => [`tab-${i + 1}`, `This window’s tab ${i + 1}`])];
+    const t = await askTab(turns.sort((a, b) => used.includes(a[0]) - used.includes(b[0])));
+    if (!t) return;
+    const says = t.says || { chat: turns.find(([v]) => v === t.to)[1].replace(/^Only /, ''), tab: `Tab ${t.to.slice(4)}`, page: `Page ${t.to.slice(5)}` }[t.to.split('-')[0]], fresh = !isBar() && t.to === `page-${n}`, kept = new Map(), out = [];
+    const frame = async (px, w, words, of) => { const k = `${of}:${w}:${words}`; if (!kept.has(k)) kept.set(k, host.keepCanvas(tabPicture(px, w, words))); return structuredClone(await kept.get(k)); };
+    const redrawn = async (frames, w, words) => { const all = {}; for (const [k, f] of Object.entries(frames)) all[k] = { ...(await frame(await loaded(host.urlOf(f)), w, words, f._canvas)), ...(f.delay ? { delay: f.delay } : null) }; return all; };
+    try {
+      for (const key of keys) {
+        const pics = base.has(key).pictures || {}, rows = tabsOf(pics);
+        if (!rows.size) {
+          // (the first there is: with it one that turns back)
+          const at = isBar() ? { x: 8, y: -19, hold: 'log' } : { x: 8, y: -19 }, back = isBar() ? 'chat-all' : 'page-0';
+          let x = at.x;
+          for (const [of, words] of t.to === back ? [[t.to, says]] : [[back, isBar() ? 'All' : 'Main'], [t.to, says]]) { const w = Math.max(46, widthFor(words)); out.push([key, null, { ...at, x, name: `${words} tab`, does: of, when: `not-${of}`, at: 'front', frames: { 0: await frame(plainTab(false), w, words, 'plain') } }], [key, null, { ...at, x, name: `${words} tab, open`, when: of, at: 'front', frames: { 0: await frame(plainTab(true), w, words, 'plain open') } }]); x += w + 2; }
+          if (fresh) out.push([key, null, await boardFor('', n, 22)]);
+          continue;
+        }
+        for (const [part, row] of rows) {
+          const last = row[row.length - 1], gap = row[1] ? Math.max(0, Math.min(6, row[1].x - row[0].x - row[0].w)) : 2, [W] = isBar() ? [ready?.bar?.chat?.w || 580] : sizeFor(part), end = W - Math.max(4, row[0].x), need = widthFor(says), from = last.x + last.w + gap;
+          let x = from, w = Math.max(need, Math.min(last.w, end - from));
+          if (x + w > end) {
+            // (no room: all of them narrower, the new one like them)
+            w = Math.max(16, Math.floor((end - row[0].x - gap * row.length) / (row.length + 1)));
+            for (const [k, tab] of row.entries()) for (const id of tab.ids) { const i = structuredClone(pics[id]); i.x = row[0].x + k * (w + gap); for (const s of ['frames', 'over', 'down']) if (i[s]) i[s] = await redrawn(i[s], w, null); out.push([key, id, i]); }
+            x = row[0].x + row.length * (w + gap);
+          }
+          for (const id of last.ids) {
+            const i = structuredClone(pics[id]), open = i.when === last.of;
+            for (const s of ['frames', 'over', 'down']) if (i[s]) i[s] = await redrawn(i[s], w, says);
+            i.x = x; i.name = `${says} tab${open ? ', open' : ''}`; i.when = open ? t.to : `not-${t.to}`; if (open) delete i.does; else i.does = t.to;
+            out.push([key, null, i]);
+          }
+          if (fresh) out.push([key, null, await boardFor(part, n, last.y >= 0 ? last.y + Object.values(pics[last.ids[0]].frames)[0]._h + 3 : 22)]);
+        }
+      }
+    } catch (e) { toast(`The tab could not be made: ${e.message}`, true); return; }
+    base.change(() => { for (const [key, id, i] of out) { const all = (base.part(key).pictures ??= {}); all[id ?? Math.max(-1, ...Object.keys(all).map(Number)) + 1] = i; } });
+    turnTo(fresh ? n : pageNow());
+    toast(fresh ? `“${says}” is there, with a page of its own. This is that page: + Add puts things on it.` : `“${says}” is there.`);
+  }
+  /** What the window is on, on one part of it: [w, h, its picture]. */
+  function sizeFor(part) { const s = everyScreen.find((v) => v.cls === screen.cls && (spotsOf(v)[0]?.part || '') === part) || screen, g = s.ops.find((o) => o.k === 'i' && isGround(s, o.w, o.h)), z = g && host.sizeOf?.(g.p); return z ? [g.x + z[0], g.y + z[1], g] : [s.w, s.h, null]; }
+  async function boardFor(part, n, y) {
+    const [W, H, g] = sizeFor(part), px = g ? await host.pixels(g.p).catch(() => null) : null, w = W - 16, hh = Math.max(20, H - y - 10);
+    return { name: `Page ${n}`, x: 8, y, when: `page-${n}`, at: 'front', ...(part ? { part } : null), frames: { 0: await host.keepCanvas(pageBoard(px, 8 - (g?.x || 0), y - (g?.y || 0), w, hh)) } };
+  }
+  function turnTo(n) { page = n ? { cls: screen.cls, n } : null; host.paged(); }
+  /** Which page of the window is open here, to choose; null where there are none. */
+  function pageBar() {
+    const all = pages(), now = pageNow();
+    return all.length ? h('div', { class: 'segmented', role: 'group', 'aria-label': 'Which page of the window' }, [{ n: 0, name: 'The window' }, ...all].map((p) => h('button', { type: 'button', class: p.n === now ? 'on' : null, 'aria-pressed': p.n === now, title: p.n ? 'This page of yours, to put things on it' : 'The window as it is', onclick: () => turnTo(p.n) }, p.name))) : null;
+  }
   const IN_MENU = /\/(GameMenu|ShortCut)\//, menuKey = (s) => ({ 'bar.menu': 'menu', 'bar.shortcut': 'shortcut' })[UI && s?.id], menuBack = (s) => s?.ops.find((o) => IN_MENU.test(o.p || '') && /backgrnd$/.test(o.p));
   /** The menu that is open on the page of the bar: what is in it is counted from its corner. */
   function menuOn() { const k = menuKey(screen), b = k && menuBack(screen); return b ? { [k]: [b.x, b.y] } : null; }
@@ -151,7 +212,7 @@ export function windowUi(host) {
   const targetOf = (o0) => { if (o0.k === 'group') return { group: o0.group }; const o = o0.k === 'i' ? o0 : before ? before(o0) : at(o0); return o.k === 'i' ? { pic: host.pieceOf(o.p) } : o.k === 't' ? { kind: 'text', at: [o.x, o.y] } : { kind: 'box', at: [o.x, o.y, o.w, o.h] }; };
   const same = (a, b) => !!a && !!b && (a.group || b.group ? a.group === b.group : a.pic || b.pic ? a.pic === b.pic : a.kind === b.kind && a.part === b.part && a.at.every((v, i) => near(v, b.at[i], 1)));
   // ---------------------------------------------------------------- slots, rows and tabs (lookspots.js)
-  const spots = () => (UI && can() ? isBar() ? barSpots() : spotsOf(screen) : []), spotRule = (s) => ({ kind: s.kind === 'bar' ? 'bar' : 'spot', at: s.at, ...(s.part ? { part: s.part } : null) });
+  const spots = () => (UI && can() && !pageNow() ? isBar() ? barSpots() : spotsOf(screen) : []), spotRule = (s) => ({ kind: s.kind === 'bar' ? 'bar' : 'spot', at: s.at, ...(s.part ? { part: s.part } : null) });
   /** The chat and the quick slots of a look's own bar, to drag. */
   function barSpots() { const B = host.theirs() ? null : ready?.bar, p = B && barParts(B, edgeAt()), out = []; if (B?.chat) out.push({ kind: 'bar', part: 'chat', name: 'Chat', at: [p.log[0], p.log[1], p.log[2], p.line[1] + p.line[3] - p.log[1]].map(Math.round) }); if (B?.slots) out.push({ kind: 'bar', part: 'slots', name: 'Quick slots', at: p.slots.map(Math.round) }); return out; }
   const spotName = (t) => spots().find((s) => same(spotRule(s), t))?.name;
@@ -202,7 +263,9 @@ export function windowUi(host) {
     if (s.pets) { const page = paged(); s.ops = page ? s.pets.page : s.pets.panel; s.w = page ? 175 : 352; }
     // (with tabs of the look's own, the game's button for the pets is gone)
     if (s.cls === 'EquipWin') { s.whole ??= s.ops; const all = s.pets ? s.ops : s.whole; s.ops = paged() && ownTabs() ? (s.bare ??= new Map()).get(all) || s.bare.set(all, all.filter((o) => !/BtPetEquip/.test(o.p || ''))).get(all) : all; }
-    return host.theirs() ? base.sequence(s) : sorted(base.sequence(s));
+    const all = host.theirs() ? base.sequence(s) : sorted(base.sequence(s)), open = UI ? pageNow() : 0;
+    // (on a page of yours the window is only what it is on, and what is on another page isn't here)
+    return !UI || host.theirs() ? all : all.filter((o) => (o.key ? !/^page-[1-9]$/.test(o.item?.when || '') || o.item.when === `page-${open}` : !open || (o.k === 'i' && (isGround(s, o.w, o.h) || /^UI\/Basic\.img\/BtClose\//.test(o.p)))));
   }
   // ---------------------------------------------------------------- the layers: what is over what
   /** Whether a drawing can be put over or under others: not the sky, what is typed (a text box is over all), nor the black behind it all. */
@@ -410,7 +473,7 @@ export function windowUi(host) {
   const leaveOut = (t, v) => putAll(t, 'hide', v);
   const putAll = (t, k, v) => base.change(() => writeAll(t, (r) => { if (v === undefined) delete r[k]; else r[k] = v; }));
   /** What a button of the game's does, when it is shown and where it keeps to; `states`: the rows of its other pictures. */
-  const doesSide = (t, states) => (UI && can() && t.pic && host.isButton(t.pic) ? buttonSide(get(t), { choose: base.choose, isBar: isBar(), states }, (k, v) => (k === 'hold' ? put : putAll)(t, k, v)) : null);
+  const doesSide = (t, states) => (UI && can() && t.pic && host.isButton(t.pic) ? buttonSide(get(t), { choose: base.choose, isBar: isBar(), pages: pages(), states }, (k, v) => (k === 'hold' ? put : putAll)(t, k, v)) : null);
   const deleter = (t, area = false) => (get(t).hide ? base.btn('Put it back', () => leaveOut(t, undefined), { class: 'primary' })
     : base.btn(area ? 'Delete all that is in it' : 'Delete', () => gone(t), { class: 'danger', title: 'Players don’t have it any more here, to see or to click (the Delete key does this too)' }));
   function gone(t) {
@@ -444,7 +507,7 @@ export function windowUi(host) {
     }
     return [x, y, r - x, b - y].map(Math.round);
   }
-  return { ...base, sequence, ruleOf, rectOf, fontOf, wordsFor, seeAll, targetOf, selRects, tools, deleter, gone, doesSide, pieceSide, windowSide, spotSide, spotUnder, nameOf2: nameOf, spotsNow: () => (host.theirs() ? [] : spots().map((s) => ({ target: spotRule(s), name: s.name, kind: s.kind, box: seen(spotAt(s), putOf({ on: 'stage' })) }))), spotBox: (n) => spotAt(spots().find((s) => s.name === n)), spotNamed: (n) => { const s = spots().find((v) => v.name.toLowerCase() === String(n).toLowerCase()); return s ? spotRule(s) : null; }, placeSpot: (t, x, y) => base.change(() => write(t, (r) => { r.move = [Math.round(x - t.at[0]), Math.round(y - t.at[1])]; })), layersSide, groupOp, can, move, whole, pickThing,
+  return { ...base, prepare: (all) => { everyScreen = all; base.prepare(all); }, pageBar, sequence, ruleOf, rectOf, fontOf, wordsFor, seeAll, targetOf, selRects, tools, deleter, gone, doesSide, pieceSide, windowSide, spotSide, spotUnder, nameOf2: nameOf, spotsNow: () => (host.theirs() ? [] : spots().map((s) => ({ target: spotRule(s), name: s.name, kind: s.kind, box: seen(spotAt(s), putOf({ on: 'stage' })) }))), spotBox: (n) => spotAt(spots().find((s) => s.name === n)), spotNamed: (n) => { const s = spots().find((v) => v.name.toLowerCase() === String(n).toLowerCase()); return s ? spotRule(s) : null; }, placeSpot: (t, x, y) => base.change(() => write(t, (r) => { r.move = [Math.round(x - t.at[0]), Math.round(y - t.at[1])]; })), layersSide, groupOp, can, move, whole, pickThing,
     at: (s) => { screen = s; base.at(s); }, pick: (e) => { sel = null; many = []; base.pick(e); }, get many() { return many; }, within, manySide, moveMany, dropMany,
     selectAll: (list, add, again = false) => { base.pick(null); sel = null; if (!add) many = []; addMany(list, again); }, thingOf, isFrame: (o) => !o.key && !!menuKey(screen) && o === menuBack(screen), goesWith: (m, o) => (m.key ? o.key === m.key : !o.key && goes(m.t, o)), groupOp, spotRect: (t) => { const s = spots().find((x) => same(spotRule(x), t)); return s ? seen(spotAt(s), putOf({ on: 'stage' })) : null; }, isPicked: (o) => same(sel, targetOf(o)),
     shift, putOf, sizeSide, keyOf, isBar, versionsOf: (cls) => Object.keys(base.data().places || {}).filter((k) => k === cls || k.startsWith(`${cls}@`)),

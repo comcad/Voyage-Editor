@@ -216,8 +216,8 @@ export function throwableEditor(c) {
   function sortPanel() {
     const games = !!rec.state?.assets;
     return h('div', { class: 'form-group' }, h('div', { class: 'sort-checks', role: 'group', 'aria-label': 'What it is' }, sortsFor(rec.id).map((k) => h('label', { class: 'check', title: `Thrown with ${THROWN[k].with}` },
-      h('input', { type: 'checkbox', checked: k === kind, disabled: games && k !== kind, 'data-sort': k, onchange: async (ev) => { const el = ev.target; if (k === kind) { el.checked = true; return; } for (const b of side.querySelectorAll('.sort-checks input')) { b.checked = b === el; b.disabled = true; } if (!(await c.sortInto(k))) draw(); } }), THROWN[k].name))),
-      h('p', { class: 'muted' }, `Thrown with ${sort.with}. ${games ? 'It is one of the game’s own, so it stays what it is: make a copy to have it as something else.' : 'It is one of these at a time. Ticking another gives it a new number, as the number says what throws it.'}`));
+      h('input', { type: 'checkbox', checked: k === kind, 'data-sort': k, onchange: async (ev) => { const el = ev.target; if (k === kind) { el.checked = true; return; } for (const b of side.querySelectorAll('.sort-checks input')) { b.checked = b === el; b.disabled = true; } if (!(await c.sortInto(k))) draw(); } }), THROWN[k].name))),
+      h('p', { class: 'muted' }, `Thrown with ${sort.with}. ${games ? 'It is one of the game’s own, which stays as it is: ticking another makes a copy of your own that is that.' : 'It is one of these at a time. Ticking another gives it a new number, as the number says what throws it.'}`));
   }
   function rechargePanel() {
     if (sort.cover) return h('p', { class: 'muted' }, `It is only how the ${sort.cover} they throw look: it is never used up, so there is nothing to recharge.`);

@@ -536,14 +536,15 @@ export function thingsTab(host, kinds, blurb) {
     rec.state.live ? h('p', { class: 'muted' }, `It is published: ${k === 'equip' ? 'those' : 'pets'} ${was} that players have already will be gone from sight, as they keep the old number.`) : null, note, h('div', { class: 'dialog-foot' }, go)));
     await numbered2(k, what, done);
   }
-  /** Turns a star, an arrow or a bullet of yours into one of another sort: a free number of that sort. Whether it was done. */
+  /** Turns a star, an arrow or a bullet into one of another sort, with a free number of that sort (one of the game's: a copy of it). Whether it was done. */
   async function sortInto(sort) {
-    const was = rec.id, kept = rec.state.draft || rec.state.live, to = THROWN[sort].name.toLowerCase();
-    if (rec.state.live && !confirm(`It is published. As ${/^[aeiou]/.test(to) ? 'an' : 'a'} ${to} it gets a new number, and those that players have already keep the old one, so they lose them.\n\nTurn it into ${/^[aeiou]/.test(to) ? 'an' : 'a'} ${to}?`)) return false;
+    const was = rec.id, games = rec.state.assets, kept = !games && (rec.state.draft || rec.state.live), to = THROWN[sort].name.toLowerCase();
+    if (kept && rec.state.live && !confirm(`It is published. As ${/^[aeiou]/.test(to) ? 'an' : 'a'} ${to} it gets a new number, and those that players have already keep the old one, so they lose them.\n\nTurn it into ${/^[aeiou]/.test(to) ? 'an' : 'a'} ${to}?`)) return false;
     if (!(await flush())) return false;
     try {
       const { id } = await api(`/free/${sort}`);
-      if (!kept) { rec.tree = asSort(rec.tree, was, id); rec.id = id; rec.state = { assets: false, draft: false, live: false }; changed = true; board = null; draw(); toast(`It is ${to} ${id} now. Save it to keep it.`); return true; }
+      // (one of the game's stays as it is: this is a copy of it, of your own)
+      if (!kept) { show({ id, kind: 'item', tree: asSort(rec.tree, was, id), words: { ...rec.words }, layout: structuredClone(rec.layout || {}), folder: rec.folder, state: { assets: false, draft: false, live: false } }); changed = true; draw(); toast(games ? `This is a copy of your own now, ${to} ${id}. Save it to keep it. The game’s own stays as it is.` : `It is ${to} ${id} now. Save it to keep it.`); return true; }
       const done = await api(`/c/item/${was}/number`, { method: 'POST', body: { to: id, ...(changed ? body() : {}) } });
       await numbered2('item', to, done);
       lookup(find.value);

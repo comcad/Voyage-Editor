@@ -87,7 +87,10 @@ export function loginUi(host) {
       // where what is in front goes: over everything but a window that is open, and what is typed
       const ver = s.ops.findIndex((o) => o.version), first = s.ops.findIndex((o) => o.k === 't' && o.t === 'Typed text');
       const under = s.id === 'login.pic' ? screens.find((x) => x.id === 'login.viewall')?.ops.length : 0;
-      s.ops.forEach((o, i) => { o.on = o.part === 'sky' || o.part === 'sign' ? o.part : o.version ? 'version' : /Common\/frame$/.test(o.p || '') || (o.k === 'r' && o.w >= W) ? 'frame' : i > ver && (o.k === 'i' ? o.x + o.w : o.x) <= 152 && o.x >= 0 ? 'left' : 'stage'; });
+      // (the Events scroll and its words are the board's, however near the left edge they come)
+      let events = false;
+      for (const o of s.ops) { if (o.k === 'i') events = /\/WorldNotice\/BalloonForLoginProcess\//.test(o.p); if (events) o.events = true; }
+      s.ops.forEach((o, i) => { o.on = o.part === 'sky' || o.part === 'sign' ? o.part : o.version ? 'version' : /Common\/frame$/.test(o.p || '') || (o.k === 'r' && o.w >= W) ? 'frame' : i > ver && !o.events && (o.k === 'i' ? o.x + o.w : o.x) <= 152 && o.x >= 0 ? 'left' : 'stage'; });
       if (under || s.step === 'title') s.ops.forEach((o, i) => { o.window = i >= (under || ver + 1); });   // (a window that is open: over all else, whatever is moved)
       s.front = under || (s.step === 'title' ? ver + 1 : first < 0 ? s.ops.length : first);
       s.ui = s.ops.findIndex((o) => !o.part && !(o.k === 'r' && o.w >= W)); s.sign = s.ops.findIndex((o) => o.part === 'sign'); if (s.sign < 0) s.sign = s.ui;

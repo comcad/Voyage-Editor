@@ -18,7 +18,7 @@ const bodyOf = (o) => /^Character\//.test(o.p || '');
 
 /** `host` as loginUi's, with keysOf(pic): the pictures of a piece, and nameOf(pic). */
 export function windowUi(host) {
-  const UI = !host.login, base = loginUi({ ...host, ui: UI, shifted, versionOf: (s) => keyOf(s), zoomOf: () => (isBar() ? barAt().k : 1), edgeOf: () => (isBar() ? edgeAt() : undefined), isSo: (k) => barIs(k), openTab: () => ({ 'quest.1': 2, 'userlist.party': 2, 'userlist.guild': 3, 'userlist.alliance': 4, 'userlist.blacklist': 5, inventory: 2, 'inventory.full': 2, 'equip.pets': 2 })[screen?.id] || 1, partOf: () => (isBar() || !screen ? undefined : spotsOf(screen)[0]?.part), partNames: () => (screen?.cls === 'EquipWin' ? [['', 'both pages'], ['worn', 'page of what is worn'], ['pet', 'page of the pets']] : null) }), pen = document.createElement('canvas').getContext('2d'), keys = new Map();
+  const UI = !host.login, base = loginUi({ ...host, ui: UI, shifted, sizesOf: (key) => (/^StatusBar(@|$)/.test(key) ? ['StatusBar', ...versions()] : []), versionOf: (s) => keyOf(s), zoomOf: () => (isBar() ? barAt().k : 1), edgeOf: () => (isBar() ? edgeAt() : undefined), isSo: (k) => barIs(k), openTab: () => ({ 'quest.1': 2, 'userlist.party': 2, 'userlist.guild': 3, 'userlist.alliance': 4, 'userlist.blacklist': 5, inventory: 2, 'inventory.full': 2, 'equip.pets': 2 })[screen?.id] || 1, partOf: () => (isBar() || !screen ? undefined : spotsOf(screen)[0]?.part), partNames: () => (screen?.cls === 'EquipWin' ? [['', 'both pages'], ['worn', 'page of what is worn'], ['pet', 'page of the pets']] : null) }), pen = document.createElement('canvas').getContext('2d'), keys = new Map();
   let sel = null, screen = null, drag = null, ready = null, made = '';
   const keysOf = (pic) => { if (!keys.has(pic)) keys.set(pic, host.keysOf(pic)); return keys.get(pic); };
   const paged = () => UI && !host.theirs() && petPage(base.data()), spotsOf = (s) => spotsIn(s, paged());
@@ -293,8 +293,7 @@ export function windowUi(host) {
       area || (t.pic && host.isSet(t.pic)) ? null : base.slide('Size', Math.round(r.size || 100), 25, 400, '%', set('size', 100)), base.slide('Solid', Math.round((r.see ?? 1) * 100), 0, 100, '%', (v) => set('see', 1)(v / 100)),
       t.pic && !host.isSet(t.pic) ? base.tick('Turned round', !!r.flip, (v) => put(t, 'flip', v || undefined)) : null,
       /^player/.test(t.group || '') ? base.tick('Its lamp stays where it is', !!r.apart, (v) => put(t, 'apart', v || undefined)) : null,
-      base.tick(area ? 'Hide all that is in it' : 'Hide it here', !!r.hide, (v) => put(t, 'hide', v || undefined)),
-      h('div', { class: 'side-buttons' }, base.btn('Back as it was', () => { const id = idOf(t); if (id !== null) base.change(() => { delete base.part(keyOf()).pieces[id]; }); }, { disabled: idOf(t) === null }))];
+      h('div', { class: 'side-buttons' }, t.pic ? null : deleter(t, area), base.btn('Back as it was', () => { const id = idOf(t); if (id !== null) base.change(() => { delete base.part(keyOf()).pieces[id]; }); }, { disabled: idOf(t) === null }))];
   }
   function pieceSide() {
     if (!sel) return base.pieceSide();
@@ -334,9 +333,23 @@ export function windowUi(host) {
     if (on && !ownTabs()) toast('The game’s button goes from one page to the other. For tabs of your own, add two pictures that open tab 1 and tab 2.');
     host.resized(true);
   }
+  /** Deletes a piece of the game's: a look can only leave it out, so it can always be put back. */
+  /** Left out (or not) of the window; of the bar in each of its sizes, or it would still be there on another screen. */
+  const leaveOut = (t, v) => base.change(() => {
+    const was = bar;
+    for (const size of isBar() ? [[800, 600], ...versions().map((k) => k.split('@')[1].split('x').map(Number))] : [bar]) { bar = size; write(t, (r) => { if (v) r.hide = true; else delete r.hide; }); }
+    bar = was;
+  });
+  const deleter = (t, area = false) => (get(t).hide ? base.btn('Put it back', () => leaveOut(t, undefined), { class: 'primary' })
+    : base.btn(area ? 'Delete all that is in it' : 'Delete', () => gone(t), { class: 'danger', title: 'Players don’t have it any more here, to see or to click (the Delete key does this too)' }));
+  function gone(t) {
+    if (t.kind === 'bar') return;
+    leaveOut(t, true);
+    toast(`${nameOf(t)}: deleted.${isBar() && versions().length ? ' It is gone from every size of the bar.' : ''} Undo brings it back, or its eye in Layers.`);
+  }
   function changedHere() {
     const rules = Object.values(pieces()).filter((r) => r.kind !== 'spot');
-    return rules.length ? h('div', { class: 'login-items' }, h('span', { class: 'muted' }, 'Moved or changed here'), rules.map((r) => base.btn(`${nameOf(r)}${r.hide ? ' (hidden)' : ''}`, () => { if (r.pic) host.pickPic(r.pic); else { pickThing(r.group ? { group: r.group } : { kind: r.kind, at: r.at, ...(r.part ? { part: r.part } : null) }); host.picked(); } }))) : null;
+    return rules.length ? h('div', { class: 'login-items' }, h('span', { class: 'muted' }, 'Moved or changed here'), rules.map((r) => base.btn(`${nameOf(r)}${r.hide ? ' (deleted)' : ''}`, () => { if (r.pic) host.pickPic(r.pic); else { pickThing(r.group ? { group: r.group } : { kind: r.kind, at: r.at, ...(r.part ? { part: r.part } : null) }); host.picked(); } }))) : null;
   }
   function pickThing(t) { base.pick(null); sel = t; }
   /** An area drawn across a box takes in all of it, not the few of its nine small pictures that are inside: those would be torn off. */
@@ -360,7 +373,7 @@ export function windowUi(host) {
     }
     return [x, y, r - x, b - y].map(Math.round);
   }
-  return { ...base, sequence, ruleOf, rectOf, fontOf, wordsFor, seeAll, targetOf, selRects, tools, pieceSide, windowSide, spotSide, spotUnder, nameOf2: nameOf, spotsNow: () => (host.theirs() ? [] : spots().map((s) => ({ target: spotRule(s), name: s.name, kind: s.kind, box: seen(spotAt(s), putOf({ on: 'stage' })) }))), spotBox: (n) => spotAt(spots().find((s) => s.name === n)), spotNamed: (n) => { const s = spots().find((v) => v.name.toLowerCase() === String(n).toLowerCase()); return s ? spotRule(s) : null; }, placeSpot: (t, x, y) => base.change(() => write(t, (r) => { r.move = [Math.round(x - t.at[0]), Math.round(y - t.at[1])]; })), layersSide, groupOp, can, move, whole, pickThing,
+  return { ...base, sequence, ruleOf, rectOf, fontOf, wordsFor, seeAll, targetOf, selRects, tools, deleter, gone, pieceSide, windowSide, spotSide, spotUnder, nameOf2: nameOf, spotsNow: () => (host.theirs() ? [] : spots().map((s) => ({ target: spotRule(s), name: s.name, kind: s.kind, box: seen(spotAt(s), putOf({ on: 'stage' })) }))), spotBox: (n) => spotAt(spots().find((s) => s.name === n)), spotNamed: (n) => { const s = spots().find((v) => v.name.toLowerCase() === String(n).toLowerCase()); return s ? spotRule(s) : null; }, placeSpot: (t, x, y) => base.change(() => write(t, (r) => { r.move = [Math.round(x - t.at[0]), Math.round(y - t.at[1])]; })), layersSide, groupOp, can, move, whole, pickThing,
     at: (s) => { screen = s; base.at(s); }, pick: (e) => { sel = null; base.pick(e); }, isPicked: (o) => same(sel, targetOf(o)),
     shift, putOf, sizeSide, keyOf, isBar, versionsOf: (cls) => Object.keys(base.data().places || {}).filter((k) => k === cls || k.startsWith(`${cls}@`)),
     canvas: () => (isBar() ? { w: bar[0], h: bar[1] } : null),
@@ -369,7 +382,7 @@ export function windowUi(host) {
     ...(UI ? { boardOf: () => null, screenSide: () => null, wholeSide: () => null } : null),
     nameOf: (e) => (e.key ? base.nameOf(e) : nameOf(targetOf(e))),
     moveBy: (dx, dy) => { if (sel) { if (dx || dy) move(sel, dx, dy); } else base.moveBy(dx, dy); },
-    remove: () => { if (sel) { put(sel, 'hide', true); toast('Hidden. The eye beside it in Layers shows it again.'); } else base.remove(); },
+    remove: () => { if (sel) gone(sel); else base.remove(); },
     scale: () => (host.theirs() || isBar() ? 1 : ready?.k || 1),
     get sel() { return sel ? { ...sel, thing: true, key: 'thing' } : base.sel; },
     set drag(v) { if (v?.target) drag = v; else { drag = null; base.drag = v; } }, get drag() { return drag || base.drag; },

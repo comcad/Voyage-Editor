@@ -102,8 +102,10 @@ export function mapsTab(host) {
     empty.hidden = true; canvas.hidden = false; side.hidden = false;
     view.doc = doc; view.listItems(); view.picked = null;
     refresh(); inspect(null);
-    if (using) play.show(true);
+    if (using) { using = false; play.show(false); }
+    refreshView();
     await view.open(doc);
+    was = seen();
     for (const kind of ['Npc', 'Mob']) strings[kind] ??= await view.assets.json(`String/${kind}.img`);
     inspect(view.item());
     if (doc.tree.info?.link) toast(`This map takes everything but its info from map ${doc.tree.info.link} (info/link): edit that one for what is on it.`);
@@ -542,7 +544,7 @@ export function mapsTab(host) {
   }
 
   // ---------------------------------------------------------------- trying it
-  let using = true, was = null;   // using: the game runs on the map; was: what was seen as Edit began
+  let using = false, was = null;   // using: the game runs on the map; was: what was seen as Edit began
   const play = mapPlay({ doc: () => doc, moved: (id) => { if (using && doc) status.hint.textContent = id === doc.id ? HOW : `The game is on map ${id} now: Edit opens it.`; } });
   const HOW = 'Arrows walk, Alt jumps, Ctrl attacks, Up goes through a portal. Edit changes what you see.';
   const seen = () => JSON.stringify([view.cam, view.zoom]);

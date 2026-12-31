@@ -52,7 +52,7 @@ Voyage-Bots/
 
 | | Area | What's included |
 |---|---|---|
-| 🗺️ | **Maps** | Open any of the game's maps and see it as players do: backgrounds, tiles, objects, NPCs, monsters and portals, drawn by the game's own renderer. **Try it** runs the game on the map as it is being made: walk, fight, sit, break boxes and take portals to other maps (scripts, shops and what NPCs say are the server's, so not there). **Edit** opens what you see, at the same place, and **+ Add** puts things on it |
+| 🗺️ | **Maps** | Open any of the game's maps and see it as players do: backgrounds, tiles, objects, NPCs, monsters and portals, drawn by the game's own renderer. A map opens to be edited; **Try it** runs the game on it as it is being made: walk, fight, sit, break boxes and take portals to other maps (scripts, shops and what NPCs say are the server's, so not there). **Edit** opens what you see, at the same place, and **+ Add** puts things on it |
 | 🧱 | **Map making** | Start a map of your own, empty or as a copy of another; its name and street name, and every setting of its `info` |
 | 👾 | **Life** | Add, move and remove NPCs and monsters, picked by name or number |
 | 🚪 | **Portals** | Add and move portals and wire them to another map's portal, with every portal type explained |
@@ -263,7 +263,8 @@ A **look** is what you change of the game's UI. The **UI** tab opens on what pla
 | Move anything | **Move** and drag it, or use the arrow keys: buttons, pictures, text and boxes. It is clicked where it is seen |
 | Move many things at once | With **Move**, drag across the background: everything inside the frame moves together |
 | Move item slots, rows and tabs | With **Move**, drag one, or set them all under **Slots and tabs**: where the first goes, the step to the next, and how much around each can be clicked |
-| Hide, resize, fade or turn a piece | Its panel, under **In this window**. That goes for this window only, even when others have the same button |
+| Delete a button, or anything else | **Edit**, click it, then **Delete** in its panel or the Delete key. Players then have it neither to see nor to click. **Put it back**, Undo or its eye in **Layers** brings it back |
+| Resize, fade or turn a piece | Its panel, under **In this window**. That goes for this window only, even when others have the same button |
 | Change words | Click the text: other words (`{}` is where the game's go), colour, outline, font and size |
 | Add your own | **Add a picture...** or **Add text** on the window: behind everything or in front, still, drifting or floating |
 | Make a whole window larger | **Size** in the window's panel, 50 to 300%. **Solid** makes it see-through |
@@ -299,7 +300,7 @@ The **Login Screens** tab works like the UI tab, for what players see before the
 | Move the game's own pieces | **Move** and drag: buttons, boxes to type in, lamps, scrolls, text. Drag across the background to move a whole part, such as the channel list |
 | Move the characters | On **Characters**, drag one: the character goes with its name, light and lamp, and players click it where it stands. The scroll about the character picked moves as one too. Click again to get at one part |
 | Put a piece over or under another | **Layers**, as in the UI tab. The game's sky is always at the bottom |
-| Hide, resize or reword a piece | Click it and use its panel, or the eye in **Layers** |
+| Delete, resize or reword a piece | Click it and use its panel, or the eye in **Layers** |
 | Make it larger or wider | **Size of the login**, up to 3840 by 2160. **Signs and buttons** says how large those are on it. Everyone sees all of it, fitted to their window |
 | Change the music | **Music**: a track of the game's, one of yours, or none |
 

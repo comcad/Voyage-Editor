@@ -379,6 +379,7 @@ export function looksTab(host, kind = 'ui') {
     const key = (m.key || '').replace(/#\d+$/, ''), shows = (path) => { const n = art.node(path); return !!n && `${path.split('/')[0]}/${n._canvas}` === key; };
     const isIt = (o) => o.k === 'i' && !!placeOf(o.p) && art.piece(o.p).parts.some((x) => shows(x.path)), far = (o) => Math.hypot(o.x + (o.w || 0) / 2 - m.dx, o.y + (o.h || 0) / 2 - m.dy), nearest = (l) => l.sort((a, b) => far(a) - far(b))[0];
     const mine = (s) => { own.at(s); return own.sequence(s).filter((o) => o.key && o.item && [o.item.frames, o.item.over, o.item.down, o.item.on].some((f) => Object.values(f || {}).some((n) => `UI/${n?._canvas}` === key))); };
+    if (m.cls === 'StatusBar' && m.size) win.sizeBar(m.size);   // (the bar for screens of the size it runs at)
     const s = screenOf(m, (x) => !!key && (x.ops.some(isIt) || !!mine(x).length));
     if (!s) { toast('That can’t be edited here.'); return; }
     using = false; picking = false;
@@ -407,7 +408,7 @@ export function looksTab(host, kind = 'ui') {
     return d ? [(d.x + d.w / 2) * t.kx + t.x, (d.y + d.h / 2) * t.ky + t.y] : null;
   }
   async function addOne() {
-    if (using) { const m = await play.top(), s = (m && screenOf(m)) || screen || screens[0]; using = false; picking = false; go(s); fit(); }
+    if (using) { const m = await play.top(); if (m?.size) win.sizeBar(m.size); const s = (m && screenOf(m)) || screen || screens[0]; using = false; picking = false; go(s); fit(); }
     if (!screen || onPhone) return;
     if (theirs) { theirs = false; drawBar(); redraw(); }
     const at = middle(), on = piece ? `${screen.name}, on ${piece.name}` : own.sel?.key ? `${screen.name}, on ${own.nameOf(own.sequence(screen).find((x) => x.key === own.sel.key) || own.sel)}` : screen.name;
@@ -627,7 +628,6 @@ export function looksTab(host, kind = 'ui') {
   stage.addEventListener('keydown', (e) => {
     const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (by && own?.sel) { e.preventDefault(); const k = e.shiftKey ? 10 : 1; own.moveBy(by[0] * k, by[1] * k); return; }
-    if (own?.sel && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); own.remove(); return; }
     if (own?.sel && e.key === 'Escape') { pick(null); return; }
     if (by && piece && moves(piece) && mode === 'move') { e.preventDefault(); const k = e.shiftKey ? 10 : 1; moveBy(piece, by[0] * k, by[1] * k); }
     if (e.key === 'Escape' && piece) pick(null);
@@ -672,7 +672,8 @@ export function looksTab(host, kind = 'ui') {
         btn('Copy', async () => { copied = { kind: e.kind, parts: await Promise.all(e.parts.map(async (x) => ({ ...x, px: await art.pixels(x.path) }))), at: e.parts.indexOf(here) }; toast('Copied. Pick another piece and paste.'); drawSide(); }, { title: 'Copy this piece as it looks now' }),
         btn('Paste', paste, { disabled: !copied, title: 'Give this piece the look of the one copied' }),
         e.kind === 'button' && e.parts.length > 1 ? btn('Other states from normal', () => statesFromNormal(e), { title: 'Lighter under the mouse, darker pressed, grey when off' }) : null,
-        btn('Hide', () => setAll(e.parts.map((x) => [x.path, () => { const n = art.node(x.path); return n ? canvasOf(n._w, n._h) : null; }])), { title: 'Make it see-through; it is still there to click' }),
+        win && screen && win.can() ? win.deleter({ pic: pieceOf(part) }) : null,
+        btn('Make see-through', () => setAll(e.parts.map((x) => [x.path, () => { const n = art.node(x.path); return n ? canvasOf(n._w, n._h) : null; }])), { title: 'Its picture empty, everywhere it is used; it is still there to click' }),
         btn('Back to the game’s', () => back(e.parts.map((x) => x.path)), { disabled: !isChanged(e) })),
       can ? h('div', { class: 'look-move' }, h('label', null, 'Moved right', h('input', { type: 'number', value: shift[0], onchange: moveTo(0) })), h('label', null, 'down', h('input', { type: 'number', value: shift[1], onchange: moveTo(1) })), h('span', { class: 'muted' }, board ? 'pixels, or drag it with Move: what is on it goes along' : 'pixels, or drag it with Move')) : screen && !win ? h('p', { class: 'muted' }, 'The game always draws this one here, so it can’t be moved.') : null);
   }
@@ -880,6 +881,10 @@ export function looksTab(host, kind = 'ui') {
   });
   window.addEventListener('resize', () => { if (onPhone && rec) phone.size(); });
   window.addEventListener('keydown', (e) => {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !using && !onPhone && rec && !theirs && host.isConnected && !host.closest('[hidden]') && !document.querySelector('dialog[open]') && !e.target.closest?.('input, textarea, select, [contenteditable]')) {
+      if (own?.sel) { e.preventDefault(); own.remove(); } else if (piece && win && screen && win.can()) { e.preventDefault(); win.gone({ pic: pieceOf(part) }); }
+      return;
+    }
     if (!(e.ctrlKey || e.metaKey) || !rec || !host.isConnected || host.closest('[hidden]') || document.querySelector('dialog[open]')) return;
     const k = e.key.toLowerCase(), typing = /^(input|textarea)$/i.test(e.target.tagName) && !/^(range|color|checkbox|radio)$/.test(e.target.type);
     if (k === 's') { e.preventDefault(); save(); } else if (k === 'z' && !typing) { e.preventDefault(); if (e.shiftKey) step(redo, undo); else step(undo, redo); } else if (k === 'y' && !typing) { e.preventDefault(); step(redo, undo); }

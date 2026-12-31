@@ -255,9 +255,19 @@ export function loginUi(host) {
       i.text === undefined ? tick('Turned round', !!i.flip, (v) => put('flip', v, false)) : null,
       UI ? null : h('label', { class: 'look-word' }, 'Opens a page when clicked', h('input', { type: 'url', placeholder: 'https://', value: i.link || '', onchange: (e) => { const v = e.target.value.trim(); if (v && !/^https?:\/\/[^\s"<>]{3,300}$/.test(v)) { toast('It has to begin with https:// or http://', true); return; } put('link', v || undefined); } })),
       h('label', { class: 'look-word' }, 'Its name here', h('input', { type: 'text', maxLength: 60, value: i.name || '', onchange: (e) => put('name', e.target.value.trim() || undefined) })),
-      h('div', { class: 'side-buttons' }, btn('Copy', () => add(again, sel.part), { title: 'Another one like it' }), btn('Take it off', remove)));
+      h('div', { class: 'side-buttons' }, btn('Copy', () => add(again, sel.part), { title: 'Another one like it' }), btn('Delete', remove, { class: 'danger', title: 'The Delete key does this too' })));
   }
-  function remove() { if (item()) { const s = sel; sel = null; change(() => { delete part(s.part).pictures[s.id]; }); } }
+  const likeness = (i) => JSON.stringify([i?.name, i?.does, i?.text, Object.values(i?.frames || {})[0]?._canvas]);
+  /** Deletes the one picked; on the bar the same one from its other sizes too (it would still be there on another screen). */
+  function remove() {
+    if (!item()) return;
+    const s = sel, me = likeness(item());
+    sel = null;
+    change(() => {
+      delete part(s.part).pictures[s.id];
+      for (const k of host.sizesOf?.(s.part) || []) { const all = data()[SCREENS]?.[k]?.pictures || {}, id = k === s.part ? null : likeness(all[s.id]) === me ? s.id : Object.keys(all).find((n) => likeness(all[n]) === me); if (id !== null && id !== undefined) delete all[id]; }
+    });
+  }
   /** One of yours kept at another edge of the screen: it stays where it is on this one. */
   function keepAt(v) {
     const i = item(), was = boxOf(probe, i, 0, view()), to = { ...i, hold: v || undefined };

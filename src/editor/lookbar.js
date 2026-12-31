@@ -93,14 +93,17 @@ const whens = (isBar) => [['', 'Always'], ...WHEN.filter((w) => (isBar ? !/tab-/
 
 /** The tools for what one of yours tells or does. `t`: { item(), put(k, v, plain), change, choose, number, btn, fileButton, picked, urlOf, isBar, keepCanvas, live }. */
 export function smartSide(i, t) {
+  // (the picture of a tab that is open: a click on it is for that tab, whether it says so or not)
+  const lit = /^(tab-\d|chat-\w+)$/.test(i.when || '') && DOES.includes(i.when) ? i.when : '', does = i.does === 'nothing' ? '' : i.does || lit;
   const text = typeof i.text === 'string', me = i.shows === 'me', opt = (all) => [['', 'Nothing'], ...all];
   const state = (k, name) => h('div', { class: 'phone-pic' }, h('span', null, name), i[k] ? h('img', { src: t.urlOf(Object.values(i[k])[0]), alt: '' }) : null, t.btn('Use a picture...', () => t.picked((f) => t.putAll(k, f))), t.fileButton('From a file...', (f) => t.putAll(k, f)), i[k] ? t.btn('×', () => t.putAll(k), { class: 'quiet', title: 'Without it', 'aria-label': `${name}: without it` }) : null);
   return h('section', { class: 'group look-smart' }, h('h3', null, 'What it does'),
     text ? h('label', { class: 'phone-fit' }, 'Put in', h('select', { onchange: (e) => { const w = e.target.value; e.target.value = ''; if (w) t.change(() => { const v = t.item(); v.text = `${v.text === 'Text' ? '' : v.text}{${w}}`; }); } }, [['', 'Something that is kept up to date...'], ...Object.entries(WORD_NAMES)].map(([v, n]) => h('option', { value: v }, n)))) : null,
     text ? [t.choose('Its place is', i.align || '', [['', 'where it begins'], ['center', 'its middle'], ['right', 'its end']], (v) => t.put('align', v || undefined)), digitsSide(i, t)] : null,
     text || me ? null : t.choose('Fills up with', i.shows || '', [['', 'Nothing: all of it shows'], ['hp', 'HP'], ['mp', 'MP'], ['exp', 'EXP']], (v) => t.put('shows', v || undefined)),
-    t.choose('A click opens', i.does || '', opt(doings(t.isBar)), (v) => t.change(() => { for (const x of [t.item(), ...t.twins()]) if (v) x.does = v; else { delete x.does; delete x.over; delete x.down; } })),
-    i.does && !text ? [state('over', 'Under the mouse'), state('down', 'Pressed')] : null,
+    t.choose('A click opens', does, opt(doings(t.isBar)), (v) => t.change(() => { for (const x of [t.item(), ...t.twins()]) if (v && v !== lit) x.does = v; else { if (!v && lit) x.does = 'nothing'; else delete x.does; delete x.over; delete x.down; } })),
+    lit && does === lit ? h('p', { class: 'muted' }, 'This is how the tab looks while it is open. While it isn’t, another picture is in its place: the one without “open” in its name, in Layers.') : null,
+    i.does && i.does !== 'nothing' && !text ? [state('over', 'Under the mouse'), state('down', 'Pressed')] : null,
     t.choose('Shown', i.when || '', whens(t.isBar), (v) => t.putAll('when', v || undefined)),
     t.parts ? t.choose('In the', i.part || '', Array.isArray(t.parts) ? t.parts : [['', 'small and the wide window'], ['small', 'small window'], ['full', 'wide window']], (v) => t.put('part', v || undefined)) : null,
     t.isBar && !/^(menu|shortcut)$/.test(i.at) ? t.choose('Keeps to', i.hold || '', [...HOLDS, ...(text ? [] : [['across', 'Both edges: as wide as the screen']]), ['log', 'The top of the chat log'], ['line', 'The line the chat is typed in']], (v) => t.keepAt(v))

@@ -607,6 +607,7 @@ ul.nb-list { list-style: none; padding: 0; }
 .type-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
 .type-cards button { display: grid; gap: 2px; text-align: left; align-content: start; padding: 9px 11px; white-space: normal; }
 .type-cards button span { font-size: 12.5px; color: var(--ink-2); font-weight: 400; }
+.sort-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 12px; }
 .type-cards button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 4px 8px; margin: 6px 0; }
 .level-ends { border-collapse: collapse; width: 100%; }

@@ -43,7 +43,7 @@ import { isChair } from './chairs.js';
 import { effectEditor, effectProblems, newEffect } from './cashfx.js';
 import { isEffectItem } from './effectitems.js';
 import { newThrowable, throwableEditor, throwableProblems } from './throwable.js';
-import { THROWN, isThrowable, thrownKind } from './throwables.js';
+import { THROWN, asSort, isThrowable, thrownKind } from './throwables.js';
 import { mountEditor, newMount } from './mount.js';
 import { isMount, isSaddle, mountProblems } from './mounts.js';
 import { petToDress } from './petfit.js';
@@ -535,6 +535,21 @@ export function thingsTab(host, kinds, blurb) {
     } }, h('label', null, 'New number', to), h('p', { class: 'muted' }, isTool(was) ? `${TOOL_NUMBERS}. What of yours gives or sells it names the new one.` : k === 'equip' ? '1802064 to 1802099, or 1803000 to 1809099 with the last three digits below 100. What of yours gives or sells it names the new one.' : '5000200 to 5000999. What of yours gives, sells or wears it names the new one.'),
     rec.state.live ? h('p', { class: 'muted' }, `It is published: ${k === 'equip' ? 'those' : 'pets'} ${was} that players have already will be gone from sight, as they keep the old number.`) : null, note, h('div', { class: 'dialog-foot' }, go)));
     await numbered2(k, what, done);
+  }
+  /** Turns a star, an arrow or a bullet of yours into one of another sort: a free number of that sort. Whether it was done. */
+  async function sortInto(sort) {
+    const was = rec.id, kept = rec.state.draft || rec.state.live, to = THROWN[sort].name.toLowerCase();
+    if (rec.state.live && !confirm(`It is published. As ${/^[aeiou]/.test(to) ? 'an' : 'a'} ${to} it gets a new number, and those that players have already keep the old one, so they lose them.\n\nTurn it into ${/^[aeiou]/.test(to) ? 'an' : 'a'} ${to}?`)) return false;
+    if (!(await flush())) return false;
+    try {
+      const { id } = await api(`/free/${sort}`);
+      if (!kept) { rec.tree = asSort(rec.tree, was, id); rec.id = id; rec.state = { assets: false, draft: false, live: false }; changed = true; board = null; draw(); toast(`It is ${to} ${id} now. Save it to keep it.`); return true; }
+      const done = await api(`/c/item/${was}/number`, { method: 'POST', body: { to: id, ...(changed ? body() : {}) } });
+      await numbered2('item', to, done);
+      lookup(find.value);
+      if (done.live) restartNotice(`It is published as ${to} ${id} now.`);
+      return true;
+    } catch (e) { toast(e.message, true); return false; }
   }
   /** Shows it by its new number, and says what of yours names that now. */
   async function numbered2(k, what, done) {
@@ -1684,7 +1699,7 @@ export function thingsTab(host, kinds, blurb) {
   /** What the boards of a class and of a skill (classes.js) need of this tab. */
   const forMade = () => ({ names, pickRow, gameSounds: () => gameSounds, redraw: () => { picked = null; board = null; draw(); }, rec, edits, touch, side, showBoard, save, flush, reloadMade, thumbs, picSrc, paintDialog, wordsPanel, animateButton, preview, made: () => mine, flat, gameTop: () => gameTop, jobSkills: () => jobSkills, skillName: (id) => jobSkills?.find((x) => x.id === id)?.name || `Skill ${id}`, dropEdit: (n) => { if (n) edits.delete(n); },
     pickPicture: () => picturesWindow(picsOf(rec.kind), { pick: true }),   // (where one was last picked: the folder of its own holds what was made for it)
-    things: () => petThings, statFields: () => fields(rec.tree.info, MORE.equip), animateOn: (p) => showOn(p, 'studio'), tryOn: (p) => showOn(p, 'try'), petNow, copyWear: () => { if (leave()) makeWear({ id: rec.id, name: rec.words?.name || '' }); }, showing: (r) => rec === r && !!board, changed: () => changed, tryIt: () => { view = 'try'; picked = null; board = null; draw(); }, changeNumber, copyIt: () => { if (leave()) copyPet({ id: rec.id, name: rec.words?.name || '' }); }, poseFrames, pictureRow, ownFrames,
+    things: () => petThings, statFields: () => fields(rec.tree.info, MORE.equip), animateOn: (p) => showOn(p, 'studio'), tryOn: (p) => showOn(p, 'try'), petNow, copyWear: () => { if (leave()) makeWear({ id: rec.id, name: rec.words?.name || '' }); }, showing: (r) => rec === r && !!board, changed: () => changed, tryIt: () => { view = 'try'; picked = null; board = null; draw(); }, changeNumber, sortInto, copyIt: () => { if (leave()) copyPet({ id: rec.id, name: rec.words?.name || '' }); }, poseFrames, pictureRow, ownFrames,
     mobSkillUsers: () => skillUsers, retype, giveTo, copySkill: () => { if (leave()) copySkill({ id: rec.id, name: isOwnSkill(rec.id) ? rec.words?.name || '' : '' }); },
     openHere: async (k, id) => { await open(k, id); if (rec?.kind === k && rec.id === id) { toKind(k, id); lookup(find.value); } }, select: (id) => { picked = id; board?.select(id, false); side(); } });
   function makeSpec() {

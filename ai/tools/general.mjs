@@ -179,7 +179,7 @@ export async function publish(kind, id, answer, { along = true, seen = new Set()
 
 // ---------------------------------------------------------------- the tools
 /** What change_number takes: the others are named by too much that can’t be followed. */
-const NUMBERED = ['map', 'pet', 'equip', 'hair', 'face', 'skin', 'mobskill'];
+const NUMBERED = ['map', 'pet', 'equip', 'hair', 'face', 'skin', 'mobskill', 'item'];
 const CHANGE = obj({
   path: str('Where, with slashes, from the record: "tree/info/price", "words/name", "drops/0/chance". What is on the way and missing is made'),
   set: any('The new value (any JSON)'), merge: { type: 'object', description: 'Put these values into the { ... } there' }, add: any('Put this at the end of the list there (an array, or a numbered { "0": ... })'), remove: bool('Take it out'),
@@ -331,7 +331,7 @@ export default [
   },
   {
     name: 'change_number', title: 'Give something another number', destructive: true, idempotent: false,
-    description: 'Gives something of the person’s another number: a map, a pet, what pets wear or use, a hair, a face, a skin colour. What is published of it moves too, and whatever of the person’s names it follows (portals, dialogues, quests, shops, parlours, coupons). Scripts written by hand don’t: the answer lists those. Players who have the old one keep the old number, so do it before many do.',
+    description: 'Gives something of the person’s another number: a map, a pet, what pets wear or use, a hair, a face, a skin colour, a star, arrow or bullet (a number of another sort turns it into that: 2071000 on is a throwing star, 2060100 a bow’s arrow, 2061100 a crossbow’s, 2333000 a bullet). What is published of it moves too, and whatever of the person’s names it follows (portals, dialogues, quests, shops, parlours, coupons). Scripts written by hand don’t: the answer lists those. Players who have the old one keep the old number, so do it before many do.',
     input: obj({ kind: one(NUMBERED), id: str('Its number, or its name'), to: int('The new number. Left out: the next free one') }, ['kind', 'id']),
     async run({ kind, id, to }, a) {
       const n = await idOf(kind, id, a), rec = await open(kind, n), s = await stateOf(kind, n), name = nameOf(kind, rec);

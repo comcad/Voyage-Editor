@@ -32,6 +32,18 @@ export function setRecharges(id, info, on) {
   if (on === rechargesAnyway(id)) delete info.rechargeable; else info.rechargeable = on ? 1 : 0;
   if (on && !(Number(info.unitPrice) >= LEAST_UNIT)) info.unitPrice = UNIT_PRICE;
 }
+/** The sorts one of number `id` can be turned into: what is thrown stays that, and a cover stays one. */
+export const sortsFor = (id) => { const now = THROWN[thrownKind(id)]; return now ? ['star', 'arrow', 'bolt', 'bullet', 'fire', 'ice', 'starcover', 'arrowcover', 'bulletcover'].filter((k) => !THROWN[k].cover === !now.cover) : []; };
+/** What is in one of number `from`, made right for the number `to`, which can be one of another sort. */
+export function asSort(tree, from, to) {
+  const a = THROWN[thrownKind(from)], b = THROWN[thrownKind(to)], t = structuredClone(tree), info = (t.info ??= {});
+  if (!a || !b || a === b) return t;
+  // (nothing said: it is as the new sort usually is)
+  if (!b.cover) setRecharges(to, info, info.rechargeable === undefined ? rechargesAnyway(to) : recharges(from, info));
+  if (t.bullet && a.spins && !b.spins) delete t.bullet.rotatePeriod;
+  if (t.bullet && !a.spins && b.spins && Object.keys(t.bullet).filter((k) => /^\d+$/.test(k)).length === 1) t.bullet.rotatePeriod ??= 300;
+  return t;
+}
 /** The numbers for another one of the same sort: yours first, then any of its sort. */
 export function* throwableNumbers(id) {
   const k = THROWN[thrownKind(id)];

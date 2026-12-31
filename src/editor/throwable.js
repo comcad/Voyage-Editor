@@ -25,7 +25,7 @@ import { sellPanel } from './petextras.js';
 import { lookOf, model } from './playerstage.js';
 import { iconFrom } from './chair.js';
 import { plainEffect } from './effectitems.js';
-import { LEAST_UNIT, THROWN, UNIT_PRICE, recharges, setRecharges, thrownKind, staysApart } from './throwables.js';
+import { LEAST_UNIT, THROWN, UNIT_PRICE, recharges, setRecharges, sortsFor, staysApart, thrownKind } from './throwables.js';
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), isPic = (v) => isObj(v) && typeof v._canvas === 'string';
 const numbered = (o) => Object.keys(isObj(o) ? o : {}).filter((k) => /^\d+$/.test(k)).sort((a, b) => a - b);
@@ -212,6 +212,13 @@ export function throwableEditor(c) {
       fs.length > 1 && !one ? h('label', { class: 'field' }, h('span', null, 'Each picture shows for'), h('input', { type: 'number', min: 10, max: 60000, value: delayOf(fs[0]), onchange: (ev) => { const v = Math.max(10, Math.round(Number(ev.target.value)) || 100); for (const f of fs) f.delay = v; did(); } }), h('span', { class: 'muted' }, 'ms')) : null,
       fs.length && part === 'bullet' ? [h('label', { class: 'check', title: 'The game turns it round and round on its way' }, h('input', { type: 'checkbox', checked: !!Number(n.rotatePeriod), onchange: (ev) => { if (ev.target.checked) n.rotatePeriod = 300; else delete n.rotatePeriod; did(); } }), 'It spins as it flies'), Number(n.rotatePeriod) ? num(n, 'rotatePeriod', 'A whole turn takes', 'Lower is faster', 'ms', 300) : null] : null);
   }
+  /** What it is: one of them is ticked, and ticking another turns it into that. */
+  function sortPanel() {
+    const games = !!rec.state?.assets;
+    return h('div', { class: 'form-group' }, h('div', { class: 'sort-checks', role: 'group', 'aria-label': 'What it is' }, sortsFor(rec.id).map((k) => h('label', { class: 'check', title: `Thrown with ${THROWN[k].with}` },
+      h('input', { type: 'checkbox', checked: k === kind, disabled: games && k !== kind, 'data-sort': k, onchange: async (ev) => { const el = ev.target; if (k === kind) { el.checked = true; return; } for (const b of side.querySelectorAll('.sort-checks input')) { b.checked = b === el; b.disabled = true; } if (!(await c.sortInto(k))) draw(); } }), THROWN[k].name))),
+      h('p', { class: 'muted' }, `Thrown with ${sort.with}. ${games ? 'It is one of the game’s own, so it stays what it is: make a copy to have it as something else.' : 'It is one of these at a time. Ticking another gives it a new number, as the number says what throws it.'}`));
+  }
   function rechargePanel() {
     if (sort.cover) return h('p', { class: 'muted' }, `It is only how the ${sort.cover} they throw look: it is never used up, so there is nothing to recharge.`);
     const now = recharges(rec.id, info);
@@ -221,7 +228,7 @@ export function throwableEditor(c) {
   }
   function draw() {
     const at = side.scrollTop, best = framesOf(t.bullet)[part === 'bullet' && frame !== null ? frame : 0];
-    fill(side, file, h('h3', null, sort.name), h('p', { class: 'muted' }, `Thrown with ${sort.with}.`), h('h4', null, 'Its name'), c.wordsPanel(), h('h4', null, 'How it looks'), lookPanel(),
+    fill(side, file, h('h3', null, sort.name), h('h4', null, 'What it is'), sortPanel(), h('h4', null, 'Its name'), c.wordsPanel(), h('h4', null, 'How it looks'), lookPanel(),
       h('h4', null, 'Whether it can be recharged'), rechargePanel(),
       sort.cover ? null : [h('h4', null, 'What it does'), h('div', { class: 'fields' }, num(info, 'incPAD', 'Attack', 'Weapon attack it adds to whoever throws it'), num(info, 'reqLevel', 'From level', 'Nobody below it can throw it'), num(info, 'slotMax', 'Most in one slot', 'How many a stack holds', '', 100, 1, 30000), num(info, 'price', 'Sells for', recharges(rec.id, info) ? 'What a shop gives for the stack, besides what is left in it' : 'What a shop gives for one'))],
       check(info, 'tradeBlock', 'It can’t be traded'), check(info, 'notSale', 'It can’t be sold'),

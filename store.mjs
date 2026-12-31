@@ -74,7 +74,7 @@ import { addPacks, packRoutes } from './packs.mjs';
 import { packFileRoutes } from './packfiles.mjs';
 import { CHAIR_OWN, isChair } from './src/editor/chairs.js';
 import { EFFECT_OWN, isEffectItem } from './src/editor/effectitems.js';
-import { THROWN, isThrowable } from './src/editor/throwables.js';
+import { THROWN, asSort, isThrowable, sortsFor, thrownKind } from './src/editor/throwables.js';
 import { CALLED_BY, isMount, isSaddle, mountNumbers, riddenWith } from './src/editor/mounts.js';
 import { OWN_PAGES, TOP_PAGE, isPageId, pageFile, pageId, pageName, pageProblem, rowsOf as pageRows } from './src/editor/worldmaps.js';
 import { linesOf, gameQuests, gameBook, gameJobName, gameLevel, beforeGame, GAME_JOB_IDS, madeFiles, lineChecks, jobsOf, skillJobs, bookFile, isMadeJob, classNumbers, isPassive, topOf, listed, MOST_SKILLS, TIER } from './src/editor/made.js';
@@ -1219,7 +1219,9 @@ Object.assign(CustomStore.prototype, {
     this.checkId(kind, from); this.checkId(kind, to); this.checkStyle(kind, to);
     if (kind === 'equip' && !(isTool(from) ? canBeTool(from) && canBeTool(to) : isClothes(from) && canBeClothes(to))) throw bad(isTool(from) ? `A pet tool of your own has a number from ${TOOL_NUMBERS}.` : CLOTHES_NUMBERS);
     if (kind === 'mobskill' && (partsOfSkill(from).level < OWN_LEVELS[0] || partsOfSkill(to).level < OWN_LEVELS[0])) throw bad(`Skills of yours have the levels ${OWN_LEVELS[0]} to ${OWN_LEVELS[1]}: the last three digits.`);
+    if (kind === 'item' && !sortsFor(from).includes(thrownKind(to))) throw bad(isThrowable(from) ? 'That is not the number of anything thrown or shot like it.' : 'Only stars, arrows and bullets of yours can have another number.');
     const was = this.state(kind, from), there = this.state(kind, to);
+    if (kind === 'item' && was.assets) throw bad('It is one of the game’s own, which keeps its number. Make a copy of it.');
     // (one that does something else from now on comes with everything in it, and nobody has the old one yet)
     if (kind === 'mobskill' && partsOfSkill(from).type !== partsOfSkill(to).type && (!whole || was.live)) throw bad(`The first three digits say what it does, so they stay ${partsOfSkill(from).type}${was.live ? ' while it is published' : ''}.`);
     if (from === to) throw bad(`It is ${called} ${to} already.`);
@@ -1230,7 +1232,7 @@ Object.assign(CustomStore.prototype, {
     for (const [has, file, next] of [[was.draft, this.draftFile(kind, from), this.draftFile(kind, to)], [was.live, this.liveFile(kind, from), this.liveFile(kind, to)]]) {
       const rec = has ? readJson(file) : null;
       if (has && !rec?.tree) throw bad(`${path.basename(file)} can’t be read, so nothing was changed.`);
-      if (rec) { rec.id = to; renumber(kind, rec, now); writes.push([next, rec]); }
+      if (rec) { if (kind === 'item') rec.tree = asSort(rec.tree, from, to); rec.id = to; renumber(kind, rec, now); writes.push([next, rec]); }
     }
     if (links) for (const k of Object.keys(KINDS)) for (const [id, own] of this.own(k)) {
       if (k === kind && id === from) continue;
@@ -1449,8 +1451,8 @@ export function customRoutes(api, guard, store) {
   api.get('/made', guard, wrap((req, res) => res.json(store.made())));
   api.get('/mob-skill-looks/:type', guard, wrap((req, res) => res.json(store.mobSkillStart(Number(req.params.type)))));
   api.get('/mob-skills/:id/users', guard, wrap((req, res) => { const id = Number(req.params.id); store.checkId('mobskill', id); res.json(store.mobSkillUsers(id)); }));
-  api.post('/c/:kind(map|pet|equip|hair|face|skin|mobskill)/:id/number', guard, wrap((req, res) => {
-    const { kind } = req.params, id = Number(req.params.id), to = req.body?.to, called = { map: 'Map', pet: 'Pet', equip: 'Equip', hair: 'Hair', face: 'Face', skin: 'Skin', mobskill: 'Monster skill' }[kind];
+  api.post('/c/:kind(map|pet|equip|hair|face|skin|mobskill|item)/:id/number', guard, wrap((req, res) => {
+    const { kind } = req.params, id = Number(req.params.id), to = req.body?.to, called = { map: 'Map', pet: 'Pet', equip: 'Equip', hair: 'Hair', face: 'Face', skin: 'Skin', mobskill: 'Monster skill', item: 'Item' }[kind];
     if (!/^\d{1,9}$/.test(req.params.id) || !Number.isInteger(to)) throw bad('That is not a number.');
     if (req.body.tree) { const s = store.state(kind, store.checkId(kind, to)); if (s.assets || s.draft || s.live) throw bad(`${called} ${to} is there already. Pick a free number.`); store.save(kind, id, req.body); }
     res.json(store.moveThing(kind, id, to, req.body.links !== false, !!req.body.tree)); console.log(`${kind} ${id} is ${kind} ${to} now`);

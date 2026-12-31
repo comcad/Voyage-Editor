@@ -74,6 +74,7 @@ import { addPacks, packRoutes } from './packs.mjs';
 import { packFileRoutes } from './packfiles.mjs';
 import { CHAIR_OWN, isChair } from './src/editor/chairs.js';
 import { EFFECT_OWN, isEffectItem } from './src/editor/effectitems.js';
+import { THROWN, isThrowable } from './src/editor/throwables.js';
 import { CALLED_BY, isMount, isSaddle, mountNumbers, riddenWith } from './src/editor/mounts.js';
 import { OWN_PAGES, TOP_PAGE, isPageId, pageFile, pageId, pageName, pageProblem, rowsOf as pageRows } from './src/editor/worldmaps.js';
 import { linesOf, gameQuests, gameBook, gameJobName, gameLevel, beforeGame, GAME_JOB_IDS, madeFiles, lineChecks, jobsOf, skillJobs, bookFile, isMadeJob, classNumbers, isPassive, topOf, listed, MOST_SKILLS, TIER } from './src/editor/made.js';
@@ -635,9 +636,9 @@ export class CustomStore {
    */
   search(k, q, limit = 0, pets = null, all = false) {
     this.kind(k);
-    const few = k === 'pet' || k === 'reactor' || k === 'worldmap' || (k === 'equip' && (pets === '1' || pets === 'mounts')) || (k === 'item' && (pets === 'chairs' || pets === 'effects')), apart = k === 'item' && ['chairs', 'effects', 'others'].includes(pets) ? pets : null;
-    const wanted = (id) => (apart ? (isChair(id) ? 'chairs' : isEffectItem(id) ? 'effects' : 'others') === apart : k !== 'equip' ? true : pets === 'mounts' ? isMount(id) : pets === '1' ? isPetEquip(id) : pets !== '0' || (!isPetEquip(id) && !isMount(id)));
-    limit ||= all || apart === 'chairs' || apart === 'effects' || pets === 'mounts' ? 800 : k === 'reactor' ? 1000 : k === 'gjob' || few ? 200 : 60;
+    const few = k === 'pet' || k === 'reactor' || k === 'worldmap' || (k === 'equip' && (pets === '1' || pets === 'mounts')) || (k === 'item' && ['chairs', 'effects', 'throwables'].includes(pets)), apart = k === 'item' && ['chairs', 'effects', 'throwables', 'others'].includes(pets) ? pets : null;
+    const wanted = (id) => (apart ? (isChair(id) ? 'chairs' : isEffectItem(id) ? 'effects' : isThrowable(id) ? 'throwables' : 'others') === apart : k !== 'equip' ? true : pets === 'mounts' ? isMount(id) : pets === '1' ? isPetEquip(id) : pets !== '0' || (!isPetEquip(id) && !isMount(id)));
+    limit ||= all || (apart && apart !== 'others') || pets === 'mounts' ? 800 : k === 'reactor' ? 1000 : k === 'gjob' || few ? 200 : 60;
     const own = this.own(k), lines = k === 'quest' ? this.lines() : null, words = String(q || '').trim().toLowerCase(), out = [], seen = new Set();
     const add = (id, name, sub) => { if (!seen.has(id) && out.length < limit && wanted(id)) { seen.add(id); out.push({ id, name: name || '', sub: sub || '', draft: !!own.get(id)?.draft, live: !!own.get(id)?.live, line: lines?.get(id)?.job }); } };
     const hit = (id, name, sub) => !words || String(id).startsWith(words) || `${sub || ''} ${name || ''}`.toLowerCase().includes(words);
@@ -1068,6 +1069,7 @@ Object.assign(CustomStore.prototype, {
     if (k === 'worldmap') { for (let n = OWN_PAGES[0]; n <= OWN_PAGES[1]; n++) { const s = this.state(k, n); if (!s.assets && !s.draft && !s.live) return n; } throw bad('There is no number left for another page.'); }
     if (k === 'chair') return this.freeItem(...CHAIR_OWN);
     if (k === 'effect') return this.freeItem(...EFFECT_OWN);
+    if (THROWN[k]) return this.freeItem(...THROWN[k].own);
     if (k === 'mount' || k === 'saddle') { for (const n of mountNumbers(k === 'saddle')) { const s = this.state('equip', n); if (!s.assets && !s.draft && !s.live) return n; } throw bad('There is no number left for another one.'); }
     if (k === 'mobskill') {
       if (!canMake(from)) throw bad('Say what it does first: the number of one of the things a monster can do.');

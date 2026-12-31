@@ -17,6 +17,7 @@ import path from 'path';
 import { placeOf } from './src/editor/files.js';
 import { isChair } from './src/editor/chairs.js';
 import { isEffectItem } from './src/editor/effectitems.js';
+import { isThrowable } from './src/editor/throwables.js';
 import { isMount } from './src/editor/mounts.js';
 import { isPetEquip } from './src/editor/petwear.js';
 import { inColourNo, isStyle, styleOf } from './src/editor/player.js';
@@ -145,8 +146,8 @@ export function addPacks(Store, { writeFile, removeFile, bad }) { Object.assign(
    * what is asked for), types: [[the first digits of their numbers, how many]] }. `type`: only those of these digits.
    */
   packSearch(k, q, type = '', from = 0, only = '') {
-    const sort = (id) => (isChair(id) ? 'chair' : isEffectItem(id) ? 'effect' : 'others'), apart = k === 'chair' || k === 'effect' ? k : k === 'item' && only === 'others' ? only : null;
-    if (k === 'chair' || k === 'effect') k = 'item';
+    const sort = (id) => (isChair(id) ? 'chair' : isEffectItem(id) ? 'effect' : isThrowable(id) ? 'throwable' : 'others'), ofItem = ['chair', 'effect', 'throwable'].includes(k), apart = ofItem ? k : k === 'item' && only === 'others' ? only : null;
+    if (ofItem) k = 'item';
     const ids = this.packs()?.ids[this.kind(k) && k], words = String(q || '').trim().toLowerCase(), own = this.own(k), types = new Map(), hits = [];
     for (const id of [...(ids?.keys() || [])].sort((a, b) => a - b)) {
       if (apart && sort(id) !== apart) continue;
@@ -160,11 +161,11 @@ export function addPacks(Store, { writeFile, removeFile, bad }) { Object.assign(
   },
   /**
    * What there is of a kind, a part at a time: `whose` is 'all', 'game' (the game's own), 'mine' (what you made or changed)
-   * or 'pack' (what packs brought). `k` may be 'chair' or 'effect' (of the items), 'petequip' or 'mount' (of the equips), which the lists of
+   * or 'pack' (what packs brought). `k` may be 'chair', 'effect' or 'throwable' (of the items), 'petequip' or 'mount' (of the equips), which the lists of
    * items and equips then leave out. Gives { rows, all (how many), types (of equips: [[first digits, how many]]) }.
    */
   browse(k, q, whose = 'all', type = '', from = 0) {
-    const real = k === 'chair' || k === 'effect' ? 'item' : k === 'petequip' || k === 'mount' ? 'equip' : k, only = { chair: 'chairs', effect: 'effects', item: 'others', petequip: '1', mount: 'mounts', equip: '0' }[k] ?? null, types = new Map(), hits = [];
+    const real = k === 'chair' || k === 'effect' || k === 'throwable' ? 'item' : k === 'petequip' || k === 'mount' ? 'equip' : k, only = { chair: 'chairs', effect: 'effects', throwable: 'throwables', item: 'others', petequip: '1', mount: 'mounts', equip: '0' }[k] ?? null, types = new Map(), hits = [];
     const there = (r) => { try { return this.inAssets(r.kind, r.id); } catch { return false; } };   // (some have a name and nothing else)
     const is = { all: (r) => r.draft || r.live || there(r), game: (r) => !this.packOf(r.kind, r.id) && there(r), mine: (r) => (r.changed ?? (r.draft || r.live)) && !r.came, pack: (r) => r.came || !!this.packOf(r.kind, r.id) }[whose];
     if (!is) throw Object.assign(new Error('No such list.'), { status: 404 });
@@ -231,13 +232,13 @@ function pictureOf(tree) {
 }
 /** The routes for finding what packs brought. */
 export function packRoutes(api, guard, store) {
-  api.get('/packs/:kind(equip|item|pet|chair|effect)', guard, (req, res, next) => { try { res.json(store.packSearch(req.params.kind, req.query.q, String(req.query.type || ''), Math.max(0, Number(req.query.from) || 0), String(req.query.only || ''))); } catch (e) { next(e); } });
-  api.get('/browse/:kind(equip|petequip|mount|item|chair|effect|pet|npc|mob|reactor|quest|job|skill|mobskill|map)', guard, (req, res, next) => { try { res.json(store.browse(req.params.kind, req.query.q, String(req.query.whose || 'all'), String(req.query.type || ''), Math.max(0, Number(req.query.from) || 0))); } catch (e) { next(e); } });
+  api.get('/packs/:kind(equip|item|pet|chair|effect|throwable)', guard, (req, res, next) => { try { res.json(store.packSearch(req.params.kind, req.query.q, String(req.query.type || ''), Math.max(0, Number(req.query.from) || 0), String(req.query.only || ''))); } catch (e) { next(e); } });
+  api.get('/browse/:kind(equip|petequip|mount|item|chair|effect|throwable|pet|npc|mob|reactor|quest|job|skill|mobskill|map)', guard, (req, res, next) => { try { res.json(store.browse(req.params.kind, req.query.q, String(req.query.whose || 'all'), String(req.query.type || ''), Math.max(0, Number(req.query.from) || 0))); } catch (e) { next(e); } });
   api.post('/thumbs/:kind(map|equip|item|pet|npc|mob|reactor|quest|job|skill|gjob|gskill|mobskill)', guard, (req, res) => {
     const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).slice(0, 60).map(Number).filter(Number.isSafeInteger);
     res.json(Object.fromEntries(ids.map((id) => { try { return [id, store.thumb(req.params.kind, id)]; } catch { return [id, '']; } })));
   });
   api.post('/c/:kind(equip|item|pet|hair|face)/:id(\\d{1,9})/imported', guard, (req, res, next) => { try { res.json(store.asImported(req.params.kind, Number(req.params.id))); } catch (e) { next(e); } });
   api.get('/own-counts', guard, (req, res, next) => { try { res.json(store.ownCounts()); } catch (e) { next(e); } });
-  api.get('/packs', guard, (req, res) => { const p = store.packs(); const chair = [...(p?.ids.item.keys() || [])].filter(isChair).length, effect = [...(p?.ids.item.keys() || [])].filter(isEffectItem).length, petequip = [...(p?.ids.equip.keys() || [])].filter(isPetEquip).length, mount = [...(p?.ids.equip.keys() || [])].filter(isMount).length; res.json({ petequip, mount, ...Object.fromEntries(['equip', 'item', 'pet', 'hair', 'face'].map((k) => [k, p?.ids[k].size || 0])), chair, effect }); });
+  api.get('/packs', guard, (req, res) => { const p = store.packs(); const chair = [...(p?.ids.item.keys() || [])].filter(isChair).length, effect = [...(p?.ids.item.keys() || [])].filter(isEffectItem).length, throwable = [...(p?.ids.item.keys() || [])].filter(isThrowable).length, petequip = [...(p?.ids.equip.keys() || [])].filter(isPetEquip).length, mount = [...(p?.ids.equip.keys() || [])].filter(isMount).length; res.json({ petequip, mount, ...Object.fromEntries(['equip', 'item', 'pet', 'hair', 'face'].map((k) => [k, p?.ids[k].size || 0])), chair, effect, throwable }); });
 }

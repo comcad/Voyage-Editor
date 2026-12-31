@@ -18,7 +18,7 @@ export function petPicture(t, pose, f) {
 }
 
 // ---------------------------------------------------------------- where players get it
-/** `sell`: how the Cash Shop has it: its place there, a price to begin with, and what it is called. */
+/** `sell`: how the Cash Shop has it: its place there (null: not at all), a price to begin with, and what it is called; `npc`: a shop's price and the most at once; `count`: how many a monster or a quest gives. */
 export function sellPanel(c, sell = { shop: 'cat=6&sub=0', price: 4900, what: 'pet' }) {
   const { rec } = c, find = (kind, title) => pickFromList(title, async (q) => (await api(`/c/${kind}?q=${encodeURIComponent(q)}`)).map((x) => ({ id: x.id, label: x.name || '(no name)' })));
   const ready = async () => { if (rec.state?.draft && !c.changed()) return true; return c.save(); };   // (what gives it needs it to be there)
@@ -53,25 +53,25 @@ export function sellPanel(c, sell = { shop: 'cat=6&sub=0', price: 4900, what: 'p
     const r = await find('mob', 'Which monster drops it?');
     if (r) await change('mob', r.id, (m) => {
       if (!Array.isArray(m.drops)) { if (!confirm(`${r.label} drops what the game server has for it. With a list of its own it drops only what is on that list: this ${sell.what}, and what you add. Go on?`)) return false; m.drops = []; }
-      if (!m.drops.some((d) => d.item === rec.id)) m.drops.push({ item: rec.id, chance: 1000, min: 1, max: 1, quest: 0 });
+      if (!m.drops.some((d) => d.item === rec.id)) m.drops.push({ item: rec.id, chance: 1000, min: 1, max: sell.count || 1, quest: 0 });
       return true;
     }, `${r.label} drops it, 0.1% of the time.`);
   }
   async function seller() {
     if (!(await ready())) return;
-    const r = await find('npc', 'Which NPC sells it?');
-    if (r) await change('npc', r.id, (n) => { n.shop = isObj(n.shop) ? n.shop : { sells: [], buys: [], wish: false, closed: false }; if (!n.shop.sells.some((s) => s.item === rec.id)) n.shop.sells.push({ item: rec.id, price: 1000000, max: 1, off: false }); return true; }, `${r.label} sells it for 1,000,000 mesos.`);
+    const r = await find('npc', 'Which NPC sells it?'), [price, many] = sell.npc || [1000000, 1];
+    if (r) await change('npc', r.id, (n) => { n.shop = isObj(n.shop) ? n.shop : { sells: [], buys: [], wish: false, closed: false }; if (!n.shop.sells.some((s) => s.item === rec.id)) n.shop.sells.push({ item: rec.id, price, max: many, off: false }); return true; }, `${r.label} sells it for ${price.toLocaleString('en')} mesos.`);
   }
   async function quest() {
     if (!(await ready())) return;
     const r = await find('quest', 'Which quest gives it?');
     if (r) await change('quest', r.id, (q) => {
       const act = (q.tree.Act ??= {}), end = (act[1] = isObj(act[1]) ? act[1] : {}), items = (end.item = isObj(end.item) ? end.item : {});
-      if (!Object.values(items).some((x) => x?.id === rec.id)) items[numbered(items).reduce((m, k) => Math.max(m, Number(k) + 1), 0)] = { id: rec.id, count: 1 };
+      if (!Object.values(items).some((x) => x?.id === rec.id)) items[numbered(items).reduce((m, k) => Math.max(m, Number(k) + 1), 0)] = { id: rec.id, count: sell.count || 1 };
       return true;
     }, `Quest ${r.id} gives it when it is finished.`);
   }
-  return h('div', { class: 'form-group' }, h('h4', null, 'Where players get it'), h('div', { class: 'side-buttons' }, [['The Cash Shop...', shop], ['A monster drops it...', monster], ['An NPC sells it...', seller], ['A quest gives it...', quest]].map(([label, run]) => h('button', { type: 'button', onclick: run }, label))));
+  return h('div', { class: 'form-group' }, h('h4', null, 'Where players get it'), h('div', { class: 'side-buttons' }, [...(sell.shop ? [['The Cash Shop...', shop]] : []), ['A monster drops it...', monster], ['An NPC sells it...', seller], ['A quest gives it...', quest]].map(([label, run]) => h('button', { type: 'button', onclick: run }, label))));
 }
 
 // ---------------------------------------------------------------- clothes

@@ -42,6 +42,8 @@ import { petGif } from './petextras.js';
 import { isChair } from './chairs.js';
 import { effectEditor, effectProblems, newEffect } from './cashfx.js';
 import { isEffectItem } from './effectitems.js';
+import { newThrowable, throwableEditor, throwableProblems } from './throwable.js';
+import { THROWN, isThrowable, thrownKind } from './throwables.js';
 import { mountEditor, newMount } from './mount.js';
 import { isMount, isSaddle, mountProblems } from './mounts.js';
 import { petToDress } from './petfit.js';
@@ -74,7 +76,7 @@ const WORDS = { name: 'Name', desc: 'Description', descD: 'Description once it i
 const MORE = {
   equip: ['reqLevel', 'reqJob', 'reqSTR', 'reqDEX', 'reqINT', 'reqLUK', 'incSTR', 'incDEX', 'incINT', 'incLUK', 'incPAD', 'incMAD', 'incPDD', 'incMDD', 'incACC', 'incEVA', 'incSpeed', 'incJump', 'incMHP', 'incMMP',
     'tuc', 'price', 'cash', 'attackSpeed', 'tradeBlock', 'only', 'notSale', 'timeLimited', 'knockback', 'equipTradeBlock', 'expireOnLogout', 'reqPOP'],
-  item: ['price', 'slotMax', 'tradeBlock', 'only', 'quest', 'notSale', 'cash', 'timeLimited', 'success', 'cursed', 'incSTR', 'incDEX', 'incINT', 'incLUK', 'incPAD', 'incMAD', 'incPDD', 'incMDD', 'incACC', 'incEVA', 'incSpeed', 'incJump', 'incMHP', 'incMMP', 'reqLevel'],
+  item: ['price', 'slotMax', 'tradeBlock', 'only', 'quest', 'notSale', 'cash', 'timeLimited', 'success', 'cursed', 'incSTR', 'incDEX', 'incINT', 'incLUK', 'incPAD', 'incMAD', 'incPDD', 'incMDD', 'incACC', 'incEVA', 'incSpeed', 'incJump', 'incMHP', 'incMMP', 'reqLevel', 'unitPrice', 'rechargeable'],
   spec: ['hp', 'mp', 'hpR', 'mpR', 'time', 'pad', 'mad', 'pdd', 'mdd', 'acc', 'eva', 'speed', 'jump', 'moveTo', 'thaw', 'prob'],
   npc: [],
   mob: ['level', 'maxHP', 'maxMP', 'exp', 'speed', 'flySpeed', 'PADamage', 'PDDamage', 'MADamage', 'MDDamage', 'acc', 'eva', 'pushed', 'bodyAttack', 'undead', 'boss', 'firstAttack', 'noFlip', 'hpRecovery', 'mpRecovery',
@@ -85,7 +87,7 @@ const HINTS = {
   incSTR: 'STR it adds.', incDEX: 'DEX it adds.', incINT: 'INT it adds.', incLUK: 'LUK it adds.', incPAD: 'Weapon attack it adds.', incMAD: 'Magic attack it adds.', incPDD: 'Weapon defense it adds.', incMDD: 'Magic defense it adds.',
   incACC: 'Accuracy it adds.', incEVA: 'Avoidability it adds.', incSpeed: 'Speed it adds.', incJump: 'Jump it adds.', incMHP: 'Max HP it adds.', incMMP: 'Max MP it adds.',
   tuc: 'How many scrolls it can take.', price: 'What it sells for.', cash: '1: a Cash item.', attackSpeed: 'How fast it swings (lower is faster).', tradeBlock: '1: can’t be traded.', only: '1: only one can be owned.',
-  notSale: '1: can’t be sold.', slotMax: 'How many fit in one slot.', success: 'A scroll’s chance to work, in percent.', cursed: 'A scroll’s chance to destroy the item, in percent.',
+  notSale: '1: can’t be sold.', slotMax: 'How many fit in one slot.', unitPrice: 'What a shop asks for each one it fills up.', rechargeable: 'For stars, arrows and bullets. 1: a stack that runs out stays, to be filled up at a shop. 0: it is gone.', success: 'A scroll’s chance to work, in percent.', cursed: 'A scroll’s chance to destroy the item, in percent.',
   hp: 'HP it restores.', mp: 'MP it restores.', hpR: 'HP it restores, in percent.', mpR: 'MP it restores, in percent.', time: 'How long it lasts, in milliseconds.',
   pad: 'Weapon attack while it lasts.', mad: 'Magic attack while it lasts.', pdd: 'Weapon defense while it lasts.', mdd: 'Magic defense while it lasts.', acc: 'Accuracy while it lasts.', eva: 'Avoidability while it lasts.',
   speed: 'Speed while it lasts.', jump: 'Jump while it lasts.', moveTo: 'The map it takes you to.',
@@ -96,14 +98,14 @@ const LABELS = {
   incSTR: 'STR', incDEX: 'DEX', incINT: 'INT', incLUK: 'LUK', incPAD: 'Weapon attack', incMAD: 'Magic attack', incPDD: 'Weapon defense', incMDD: 'Magic defense', incACC: 'Accuracy', incEVA: 'Avoidability',
   incSpeed: 'Speed', incJump: 'Jump', incMHP: 'Max HP', incMMP: 'Max MP', tuc: 'Upgrade slots', price: 'Sells for', cash: 'Cash item', attackSpeed: 'Attack speed', tradeBlock: 'Can’t be traded',
   only: 'One of a kind', notSale: 'Can’t be sold', timeLimited: 'Has an expiry', knockback: 'Knockback chance', equipTradeBlock: 'Can’t be traded once worn', expireOnLogout: 'Gone on logging out',
-  slotMax: 'Most in one slot', quest: 'Quest item', success: 'Works, % of the time', cursed: 'Destroys it, % of the time', hp: 'HP restored', mp: 'MP restored', hpR: 'HP restored (%)', mpR: 'MP restored (%)',
+  slotMax: 'Most in one slot', unitPrice: 'Recharging, each', rechargeable: 'Rechargeable', quest: 'Quest item', success: 'Works, % of the time', cursed: 'Destroys it, % of the time', hp: 'HP restored', mp: 'MP restored', hpR: 'HP restored (%)', mpR: 'MP restored (%)',
   time: 'Lasts (ms)', pad: 'Weapon attack', mad: 'Magic attack', pdd: 'Weapon defense', mdd: 'Magic defense', acc: 'Accuracy', eva: 'Avoidability', speed: 'Speed', jump: 'Jump', moveTo: 'Takes you to map',
   thaw: 'Warms you up', prob: 'Chance (%)', level: 'Level', maxHP: 'Max HP', maxMP: 'Max MP', exp: 'EXP it gives', flySpeed: 'Flying speed', PADamage: 'Weapon attack', PDDamage: 'Weapon defense',
   MADamage: 'Magic attack', MDDamage: 'Magic defense', pushed: 'Damage that knocks it back', bodyAttack: 'Hurts on touch', undead: 'Undead', boss: 'A boss', firstAttack: 'Attacks first', noFlip: 'Never turns round',
   hpRecovery: 'HP it gets back', mpRecovery: 'MP it gets back', explosiveReward: 'Drops scatter wide', publicReward: 'Drops are for everyone', invincible: 'Can’t be hurt', fs: 'Friction', elemAttr: 'Elements', link: 'Looks of monster', islot: 'Where it is worn', vslot: 'What it covers', walk: 'Walk style', stand: 'Stand style', attack: 'Attack style', afterImage: 'Swing trail', sfx: 'Sound',
 };
 /** Values that are yes (1) or no (0): a tick box. */
-const FLAGS = new Set(['cash', 'tradeBlock', 'only', 'notSale', 'timeLimited', 'equipTradeBlock', 'expireOnLogout', 'quest', 'accountSharable', 'tradeAvailable', 'bodyAttack', 'undead', 'boss', 'firstAttack', 'noFlip', 'explosiveReward', 'publicReward', 'invincible']);
+const FLAGS = new Set(['rechargeable', 'cash', 'tradeBlock', 'only', 'notSale', 'timeLimited', 'equipTradeBlock', 'expireOnLogout', 'quest', 'accountSharable', 'tradeAvailable', 'bodyAttack', 'undead', 'boss', 'firstAttack', 'noFlip', 'explosiveReward', 'publicReward', 'invincible']);
 const labelOf = (k) => h('span', null, LABELS[k] || k, LABELS[k] ? h('small', { class: 'key' }, ` ${k}`) : null);
 /** The poses a character takes, in a few words. */
 const POSES = {
@@ -229,6 +231,7 @@ const POSED = new Set(['pet', 'mob', 'npc', 'reactor']);
 const VIEWS = {
   mount: [['mount', 'Mount', 'Somebody riding it, and everything there is to set'], ['look', 'Board', 'Every value the game keeps of it']],
   effect: [['effect', 'Effect', 'Somebody with it on, and everything there is to set'], ['look', 'Board', 'Every value the game keeps of it']],
+  throwable: [['throwable', 'Throwable', 'Somebody throwing it, and everything there is to set'], ['look', 'Board', 'Every value the game keeps of it']],
   chair: [['chair', 'Chair', 'Somebody sitting on it, and everything there is to set'], ['look', 'Board', 'Every value the game keeps of it']],
   wear: [['look', 'Board', 'How it is made: its stats, its icon and the pets that wear it'], ['studio', 'Animate', 'Worn by a pet, large: move, turn and paint it, frame by frame'], ['try', 'Try it', 'See it on a pet that follows you about, before it is in the game']],
   equip: [['look', 'Board', 'How it is made: its stats, icon, looks and poses'], ['studio', 'Animate', 'Worn by a character, large: move, turn and paint its parts, live']],
@@ -256,8 +259,8 @@ export function thingsTab(host, kinds, blurb) {
   let gameTop = 0, jobSkills = null, gameSounds = null;   // a game skill's levels as the game has it; a game job's skills
   const petThings = { equips: [], foods: [] };   // what pets wear and eat (filled in once it is asked for: a board open already has it too)
   /** What pets wear is stored with the equips, and has a list and a board of its own here. */
-  const real = (k) => (k === 'petequip' || k === 'mount' ? 'equip' : k === 'chair' || k === 'effect' ? 'item' : k), wear = (r = rec) => r?.kind === 'equip' && isPetEquip(r.id), seat = (r = rec) => r?.kind === 'item' && isChair(r.id), glow = (r = rec) => r?.kind === 'item' && isEffectItem(r.id), ride = (r = rec) => r?.kind === 'equip' && isMount(r.id), called = (r = rec) => (wear(r) ? 'Pet equip' : seat(r) ? 'Chair' : glow(r) ? 'Effect' : ride(r) ? (isSaddle(r.id) ? 'Saddle' : 'Mount') : NAMES[r.kind]);
-  const wearList = kinds.some((k) => k[0] === 'petequip'), listOf2 = (k, q) => `/c/${real(k)}?q=${encodeURIComponent(q)}${k === 'petequip' ? '&pets=1' : k === 'mount' ? '&pets=mounts' : k === 'equip' && wearList ? '&pets=0' : k === 'chair' ? '&only=chairs' : k === 'effect' ? '&only=effects' : k === 'item' && wearList ? '&only=others' : ''}`;
+  const real = (k) => (k === 'petequip' || k === 'mount' ? 'equip' : k === 'chair' || k === 'effect' || k === 'throwable' ? 'item' : k), wear = (r = rec) => r?.kind === 'equip' && isPetEquip(r.id), seat = (r = rec) => r?.kind === 'item' && isChair(r.id), glow = (r = rec) => r?.kind === 'item' && isEffectItem(r.id), thrown = (r = rec) => r?.kind === 'item' && isThrowable(r.id), ride = (r = rec) => r?.kind === 'equip' && isMount(r.id), called = (r = rec) => (wear(r) ? 'Pet equip' : seat(r) ? 'Chair' : glow(r) ? 'Effect' : thrown(r) ? THROWN[thrownKind(r.id)].name : ride(r) ? (isSaddle(r.id) ? 'Saddle' : 'Mount') : NAMES[r.kind]);
+  const wearList = kinds.some((k) => k[0] === 'petequip'), listOf2 = (k, q) => `/c/${real(k)}?q=${encodeURIComponent(q)}${k === 'petequip' ? '&pets=1' : k === 'mount' ? '&pets=mounts' : k === 'equip' && wearList ? '&pets=0' : k === 'chair' ? '&only=chairs' : k === 'effect' ? '&only=effects' : k === 'throwable' ? '&only=throwables' : k === 'item' && wearList ? '&only=others' : ''}`;
   let onPet = null;   // the pet one of them is shown on, read (petfit.js)
   let mine = null;   // your classes and skills, as the boards of either list them
   let kind = kinds[0][0], rec = null, changed = false, view = 'look', picked = null, board = null, spec = null, preview = null, npcQuests = null, npcSalon = null, anim = null, animPose = null, skillUsers = null, alsoRead = null;
@@ -273,7 +276,7 @@ export function thingsTab(host, kinds, blurb) {
   /** One line of the list: its picture, its name, and under it its number and how it stands. */
   const listRow = (r, run, k = r.kind || real(kind)) => h('button', { type: 'button', 'data-id': r.id, class: rec && rec.id === r.id && rec.kind === k ? 'on' : null, onclick: run },
     h('span', { class: 'pack-pic' }, thumbImg(thumbOf.get(`${k}${r.id}`))), h('span', { class: 'pk-name', title: r.name || null }, h('span', { class: 'pk-words' }, r.name || '(no name)'),
-      h('span', { class: 'pk-under' }, h('span', { class: 'pk-id' }, r.id, r.sub && kind !== 'petequip' && kind !== 'chair' && kind !== 'effect' && kind !== 'mount' ? `  ${r.sub}` : ''), r.live ? h('span', { class: 'chip on' }, 'published') : null, r.draft ? h('span', { class: 'chip' }, 'draft') : null)));
+      h('span', { class: 'pk-under' }, h('span', { class: 'pk-id' }, r.id, r.sub && !['petequip', 'chair', 'effect', 'throwable', 'mount'].includes(kind) ? `  ${r.sub}` : ''), r.live ? h('span', { class: 'chip on' }, 'published') : null, r.draft ? h('span', { class: 'chip' }, 'draft') : null)));
   const thumbImg = (src) => (src ? h('img', { src: `/assets/${src}`, alt: '', loading: 'lazy', onerror: (e) => e.target.remove() }) : null);
   /** The little pictures of the rows listed, a part at a time; what is listed anew meanwhile is left to its own. */
   async function thumbsIn(rows) {
@@ -319,7 +322,7 @@ export function thingsTab(host, kinds, blurb) {
   }, name))) : null;
 
   /** Lists the kind `k`, when it is one of this tab's. */
-  function toKind(k, id = 0) { k = TWIN[k] || k; if (k === 'equip' && wearList && isPetEquip(id)) k = 'petequip'; if (k === 'equip' && wearList && isMount(id)) k = 'mount'; if (k === 'item' && wearList && isChair(id)) k = 'chair'; if (k === 'item' && wearList && isEffectItem(id)) k = 'effect'; if (!kinds.some((x) => x[0] === k)) return; kind = k; if (pickKind) for (const b of pickKind.children) { const on = b.textContent === kinds.find((x) => x[0] === k)[1]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
+  function toKind(k, id = 0) { k = TWIN[k] || k; if (k === 'equip' && wearList && isPetEquip(id)) k = 'petequip'; if (k === 'equip' && wearList && isMount(id)) k = 'mount'; if (k === 'item' && wearList && isChair(id)) k = 'chair'; if (k === 'item' && wearList && isEffectItem(id)) k = 'effect'; if (k === 'item' && wearList && isThrowable(id)) k = 'throwable'; if (!kinds.some((x) => x[0] === k)) return; kind = k; if (pickKind) for (const b of pickKind.children) { const on = b.textContent === kinds.find((x) => x[0] === k)[1]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
   const leave = () => !changed || confirm('It has changes that aren’t saved. Leave them?');
   async function open(k, id) {
     if (!leave()) return;
@@ -333,7 +336,7 @@ export function thingsTab(host, kinds, blurb) {
   /** Puts a record in the editor: a new board for it. */
   function show(next) {
     preview?.stop?.(); anim?.stop(); anim = null; animPose = null; edits.clear();
-    rec = next; picked = null; view = seat(next) ? 'chair' : glow(next) ? 'effect' : ride(next) ? 'mount' : 'look'; board = null; spec = null;
+    rec = next; picked = null; view = seat(next) ? 'chair' : glow(next) ? 'effect' : thrown(next) ? 'throwable' : ride(next) ? 'mount' : 'look'; board = null; spec = null;
     rec.layout = isObj(rec.layout) ? rec.layout : {};
     if (rec.kind === 'npc') rec.dialogue = isObj(rec.dialogue) && Array.isArray(rec.dialogue.nodes) ? rec.dialogue : { nodes: [{ id: 'start', type: 'start', x: 0, y: 0, data: {} }], wires: [] };
     if (rec.kind === 'mob') rec.drops = Array.isArray(rec.drops) ? rec.drops : null;
@@ -418,7 +421,7 @@ export function thingsTab(host, kinds, blurb) {
       if (made.problems.length && made.script && !confirm(`Its dialogue has problems:\n\n${made.problems.join('\n')}\n\nPublish anyway?`)) return;
     }
     if (rec.kind === 'job' || rec.kind === 'gjob') await reloadMade();
-    const wrong = MADE.has(rec.kind) ? makeSpec().problems() : rec.kind === 'pet' ? petProblems(rec).stop : wear() ? wearProblems(rec).stop : seat() ? chairProblems(rec) : glow() ? effectProblems(rec) : ride() ? mountProblems(rec) : rec.kind === 'mobskill' ? mobSkillProblems(rec).stop : rec.kind === 'reactor' ? reactorProblems(rec).stop : [];
+    const wrong = MADE.has(rec.kind) ? makeSpec().problems() : rec.kind === 'pet' ? petProblems(rec).stop : wear() ? wearProblems(rec).stop : seat() ? chairProblems(rec) : glow() ? effectProblems(rec) : thrown() ? throwableProblems(rec) : ride() ? mountProblems(rec) : rec.kind === 'mobskill' ? mobSkillProblems(rec).stop : rec.kind === 'reactor' ? reactorProblems(rec).stop : [];
     if (wrong.length && !confirm(`Not all of it is ready:\n\n${wrong.join('\n')}\n\nPublish anyway?`)) return;
     if (!(await flush())) return;
     if (rec.kind === 'job' || rec.kind === 'skill') { await publishMade(); return; }
@@ -588,6 +591,7 @@ export function thingsTab(host, kinds, blurb) {
   const makeWear = (like) => newWear(like).then((made) => { if (made) { show(made); changed = true; draw(); toast('A new one. Save it to keep it.'); } });
   const makeChair = (like) => newChair(like).then((made) => { if (made) { toKind('chair'); show(made); changed = true; draw(); toast('A new one. Save it to keep it.'); } });
   const makeEffect = (like) => newEffect(like).then((made) => { if (made) { toKind('effect'); show(made); changed = true; draw(); toast('A new one. Save it to keep it.'); } });
+  const makeThrowable = (like) => newThrowable(like).then((made) => { if (made) { toKind('throwable'); show(made); changed = true; draw(); toast('A new one. Save it to keep it.'); } });
   const makeMount = (like) => newMount(like).then((made) => { if (made) { toKind('mount'); show(made); changed = true; draw(); toast('A new one. Save it to keep it.'); } });
   const copyPet = (like) => newPet(like).then((made) => { if (made) { show(made); changed = true; draw(); toast('A new one. Save it to keep it.'); } });
   function newOne() {
@@ -597,6 +601,7 @@ export function thingsTab(host, kinds, blurb) {
     if (kind === 'petequip') { makeWear(null); return; }
     if (kind === 'chair') { makeChair(null); return; }
     if (kind === 'effect') { makeEffect(null); return; }
+    if (kind === 'throwable') { makeThrowable(null); return; }
     if (kind === 'mount') { makeMount(null); return; }
     if (kind === 'mobskill') { copySkill(null); return; }
     const k = kind, id = h('input', { type: 'number', required: true, min: 1 }), note = h('p', { class: 'error', role: 'alert' });
@@ -635,7 +640,7 @@ export function thingsTab(host, kinds, blurb) {
   // ---------------------------------------------------------------- the head
   const head = h('div', { class: 'thing-head' });
   /** What the one open can be shown as: a tool or a ring of a pet's has nothing but a board. */
-  const views = () => (wear() ? isClothes(rec.id) && wearersOf(rec.tree).length ? VIEWS.wear : null : seat() ? VIEWS.chair : glow() ? VIEWS.effect : ride() ? VIEWS.mount : VIEWS[rec.kind]);
+  const views = () => (wear() ? isClothes(rec.id) && wearersOf(rec.tree).length ? VIEWS.wear : null : seat() ? VIEWS.chair : glow() ? VIEWS.effect : thrown() ? VIEWS.throwable : ride() ? VIEWS.mount : VIEWS[rec.kind]);
   /** What saves the one open as a GIF, when it moves: the button of the stage it is on, or a window that asks which animation. */
   const gifOf = () => anim?.gif || (POSED.has(rec.kind) ? petPoses(rec.tree).some((p) => hasFrames(rec.tree, p)) && (() => petGif({ rec, picSrc }, posePicked() || undefined)) : preview?.gif) || null;
   function drawHead() {
@@ -1758,6 +1763,7 @@ export function thingsTab(host, kinds, blurb) {
     }
     if (view === 'mount') { board = null; anim = mountEditor(forMade()); fill(editor, anim.el); return; }
     if (view === 'effect') { board = null; anim = effectEditor(forMade()); fill(editor, anim.el); return; }
+    if (view === 'throwable') { board = null; anim = throwableEditor(forMade()); fill(editor, anim.el); return; }
     if (view === 'chair') { board = null; anim = chairEditor(forMade()); fill(editor, anim.el); return; }
     if (view === 'studio') { board = null; anim = makeAnim(); fill(editor, anim.el); return; }
     if (view === 'try' && rec.kind === 'reactor') { board = null; anim = tryReactor(forMade()); fill(editor, anim.el); return; }

@@ -3,6 +3,7 @@
  * or name.
  */
 import { isClothes, isTool } from '../src/editor/petwear.js';
+import { isThrowable, thrownKind } from '../src/editor/throwables.js';
 import { api } from '../src/editor/api.js';
 import { refs, isObj } from '../src/editor/refs.js';
 import { gameJobName, GAME_JOBS, jobsOf } from '../src/editor/made.js';
@@ -163,6 +164,7 @@ export const newNumber = (kind, like = 0) => {
   if (kind === 'equip' && isClothes(like)) return api('/free/wear').then((r) => r.id);   // (what pets wear has few numbers the game takes)
   // (what a scroll goes on is in its number: 20430xx is one-handed swords)
   if (kind === 'item' && Math.floor(like / 10000) === 204) { const p = Math.floor(like / 100) * 100; return freeNumber('item', p + 20, p + 99).catch(() => wrong(`There is no free number left for another scroll like ${like}: give an id.`)); }
+  if (kind === 'item' && isThrowable(like)) return api(`/free/${thrownKind(like)}`).then((r) => r.id);   // (its number says what throws it)
   if (kind === 'equip' || kind === 'item') { const p = Math.floor(like / 10000) * 10000; return freeNumber(kind, p + 9000, p + 9998).catch(() => freeNumber(kind, p + 1, p + 9999)); }
   return freeNumber(kind);
 };

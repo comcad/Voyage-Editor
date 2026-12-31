@@ -37,6 +37,7 @@ import { MADE_PIC } from './uilook.js';
 import { MOST_SKILLS, isMadeJob, kindOf, classOf, classNumbers } from './made.js';
 import { OWN_PAGES, isOwnPage, isPageId } from './worldmaps.js';
 import { isOwnSkill, isSkillId, ownSkillNumbers } from './mobskills.js';
+import { isThrowable, throwableNumbers, thrownKind } from './throwables.js';
 import { SCRIPT_PATH, scriptsOf, scriptLeads, movedPath, movedScript, namedScripts, renamedIn } from './scripts.js';
 
 const FORMAT = 'voyage-pack', VERSION = 1, OWN_MUSIC = 'BgmCustom/', MOST = 300 * 1024 * 1024;
@@ -53,7 +54,7 @@ const inRange = (kind, id) => Number.isInteger(id) && id >= RANGE[kind][0] && id
 /** Whether a thing can have number `n` here: an equip's says what it is, a class's what it fights as. */
 /** What the Player tab makes: each goes in a zip by itself, and what it has to do with the others there is only offered. */
 const onPlayerTab = (kind, id) => isStyle(kind) || ['salon', 'emote', 'hits'].includes(kind) || (kind === 'item' && (isCoupon(id) || isExpression(id) || isHits(id)));
-export const canBe = (t, n) => inRange(t.kind, n) && (!FIXED.has(t.kind) || n === t.id) && (t.kind !== 'worldmap' || (isOwnPage(t.id) ? isOwnPage(n) : n === t.id)) && (t.kind !== 'equip' || Math.floor(n / 10000) === Math.floor(t.id / 10000)) && (t.kind !== 'equip' || !isClothes(t.id) || isClothes(n)) && (t.kind !== 'equip' || !isTool(t.id) || (canBeTool(t.id) ? canBeTool(n) : n === t.id)) && (t.kind !== 'job' || kindOf(n) === kindOf(t.id)) && (t.kind !== 'mobskill' || (isOwnSkill(t.id) ? isOwnSkill(n) && Math.floor(n / 1000) === Math.floor(t.id / 1000) : n === t.id)) && (t.kind !== 'item' || (isCoupon(n) === isCoupon(t.id) && isExpression(n) === isExpression(t.id) && isHits(n) === isHits(t.id)));   // (a coupon, an expression and hit numbers are what their number says)
+export const canBe = (t, n) => inRange(t.kind, n) && (!FIXED.has(t.kind) || n === t.id) && (t.kind !== 'worldmap' || (isOwnPage(t.id) ? isOwnPage(n) : n === t.id)) && (t.kind !== 'equip' || Math.floor(n / 10000) === Math.floor(t.id / 10000)) && (t.kind !== 'item' || thrownKind(n) === thrownKind(t.id)) && (t.kind !== 'equip' || !isClothes(t.id) || isClothes(n)) && (t.kind !== 'equip' || !isTool(t.id) || (canBeTool(t.id) ? canBeTool(n) : n === t.id)) && (t.kind !== 'job' || kindOf(n) === kindOf(t.id)) && (t.kind !== 'mobskill' || (isOwnSkill(t.id) ? isOwnSkill(n) && Math.floor(n / 1000) === Math.floor(t.id / 1000) : n === t.id)) && (t.kind !== 'item' || (isCoupon(n) === isCoupon(t.id) && isExpression(n) === isExpression(t.id) && isHits(n) === isHits(t.id)));   // (a coupon, an expression and hit numbers are what their number says)
 
 const urlOfPic = (key) => { const [dir, name] = key.split('/'); return pictureUrl(KIND_OF_DIR[dir], name); };
 const bytesOf = async (url) => { const r = await fetch(url, { cache: 'no-store' }); return r.ok ? new Uint8Array(await r.arrayBuffer()) : null; };
@@ -380,6 +381,7 @@ function* numbersFrom(kind, id) {
   if (kind === 'item' && (isCoupon(id) || isExpression(id) || isHits(id))) { const [a, b] = isCoupon(id) ? COUPONS : isHits(id) ? HITS : EXPRESSIONS; for (let n = a; n <= b; n++) if (n !== id) yield n; return; }
   if (kind === 'equip' && isClothes(id)) { for (const n of clothesNumbers()) if (n !== id) yield n; return; }   // (the game puts no others on a pet)
   if (kind === 'equip' && isTool(id)) { if (canBeTool(id)) for (const n of toolNumbers()) if (n !== id) yield n; return; }   // (the game's own tools are what their number says)
+  if (kind === 'item' && isThrowable(id)) { for (const n of throwableNumbers(id)) if (n !== id) yield n; return; }   // (its number says what throws it)
   if (kind === 'equip' || kind === 'item') { const start = Math.floor(id / 10000) * 10000; for (let i = 1; i < 10000; i++) yield start + ((id - start + i) % 10000); return; }
   if (kind === 'cash') { const start = Math.floor(id / 100000) * 100000; for (let i = 1; i < 100000; i++) yield start + ((id - start + i) % 100000); return; }   // (its number says its tab)
   for (let n = kind === 'pet' ? Math.max(id + 1, PET_OWN) : id + 1; n <= hi; n++) yield n;

@@ -982,6 +982,9 @@ dialog progress { width: 100%; }
 .chair-side > *, .chair-side .form-group > * { min-width: 0; }
 .chair-side textarea { width: 100%; resize: vertical; }
 .chair-frame { padding: 3px; line-height: 0; }
+.throw-stage { grid-template-rows: auto minmax(0, 1.25fr) auto minmax(0, 1fr) auto; }
+.throw-stage .throw-near { min-height: 170px; cursor: move; }
+.throw-stage .studio-bar ~ .studio-bar { border-top: 1px solid var(--border); }
 .chair-frame.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 @media (max-width: 900px) { .chair-view { grid-template-columns: minmax(0, 1fr); height: auto; } .chair-view .studio-stage { height: 60vh; } }
 

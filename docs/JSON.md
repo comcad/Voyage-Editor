@@ -453,6 +453,16 @@ This one heals 50 HP and gives 5 weapon attack for 3 minutes. `icon` is the pict
 
 Which equips a scroll fits comes from its number, so make a new one from a copy of a scroll for the same kind of equip.
 
+**Throwing stars, arrows and bullets** also have these. The number says what throws one: 2071000 to 2079999 for stars of your own, 2060100 to 2060999 for arrows for bows, 2061100 to 2061999 for crossbows, 2333000 to 2339999 for bullets.
+
+| Field | What it does |
+|---|---|
+| `incPAD` | The weapon attack it adds to whoever throws it |
+| `rechargeable` | `1`: a stack that runs out stays, and shops fill it up. `0`: it is gone. Without it, stars and bullets are rechargeable and arrows aren't |
+| `unitPrice` | What a shop asks for each one it fills up, such as `0.3`. It is counted in 1/32 of a meso, and a rechargeable one needs it |
+
+Beside `info` they have `bullet`: what flies, as numbered frames pointing left, each with an `origin` (the point that goes along the line) and a `delay`. `rotatePeriod` in it turns it round as it flies, once in that many milliseconds. The Cash Shop's covers (5021100 to 5021999 for stars, 5020100 to 5020999 for arrows, 5022100 to 5022999 for bullets) have `bullet` and `hit`, played where it strikes.
+
 ### `spec`: what using it does
 
 | Field | What it does |

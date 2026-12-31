@@ -133,7 +133,7 @@ export function localeTab(host) {
       why: { pictures: 'A language has no pictures: those with words in them are changed on the UI tab', gif: 'Nothing here moves', exportZip: 'There is nothing in it yet', json: 'There is nothing in it yet', publish: l?.live ? 'Players have it as it is' : 'There is nothing in it yet' },
       titles: { exportZip: 'Save the language as a zip, to keep, pass on or import', save: 'What you write is kept as you type; this keeps it now (Ctrl+S)', publish: 'Give it to players: they get it the next time they open the game' },
       more: [['Find and replace...', () => replace()], ['Save as a spreadsheet...', () => sheet()], ['Bring in a spreadsheet or game files...', () => bring()], !english() && ['Name, code, and who gets it...', () => settings()],
-        has && l.live && l.draft && ['Throw away the draft', throwAway, !l.waits, 'Back to what is published'], l?.live && ['No longer publish it', unpublish], has && [english() ? 'Put all of the English back' : 'Delete the language', remove, false, null, 'danger']],
+        has && l.live && l.draft && ['Throw away the draft', throwAway, !l.waits, 'Back to what is published'], l?.live && ['Unpublish', unpublish], has && [english() ? 'Put all of the English back' : 'Delete the language', remove, false, null, 'danger']],
       about: [l?.live ? h('span', { class: 'chip on' }, 'published') : null, l?.waits ? h('span', { class: 'chip' }, l.live ? 'changed since it was published' : 'a draft: players don’t have it yet') : null, english() ? h('span', { class: 'muted' }, 'Change what the game says as it is. Other languages fall back on this where they say nothing.') : h('span', { class: 'muted' }, `${N(l?.done || 0)} of ${N(list.total)} texts`), state],
     });
   }
@@ -200,8 +200,8 @@ export function localeTab(host) {
   }
   async function first(on) { try { list = await api('/locale/first', { method: 'POST', body: { id: on ? id : 0 } }); drawSide(); } catch (e) { say(e); } }
   async function unpublish() {
-    if (!await ask(english() ? 'Players get the game’s own English again. Your changes stay here as a draft.' : `Players can no longer play in ${lang().name}. It stays here as a draft.`, 'No longer publish it')) return;
-    try { await flush(); if (!lang().draft) await api(url(''), { method: 'PUT', body: await api(url('')) }); await api(url('/live'), { method: 'DELETE' }); await reload(); toast('It is no longer published.'); } catch (e) { say(e); }
+    if (!await ask(english() ? 'Players get the game’s own English again. Your changes stay here as a draft.' : `Players can no longer play in ${lang().name}. It stays here as a draft.`, 'Unpublish')) return;
+    try { await flush(); if (!lang().draft) await api(url(''), { method: 'PUT', body: await api(url('')) }); await api(url('/live'), { method: 'DELETE' }); await reload(); toast('It is unpublished. Your draft is still here.'); } catch (e) { say(e); }
   }
   async function throwAway() { if (!await ask('What you changed since it was published goes.', 'Throw it away', true)) return; waiting.clear(); try { await api(url('/draft'), { method: 'DELETE' }); trail = []; ahead = []; await reload(); } catch (e) { say(e); } }
   async function remove() {

@@ -12,6 +12,7 @@ import { cashShopTab } from './cashshop.js';
 import { playerTab } from './playertab.js';
 import { importTab } from './import.js';
 import { fileBar, filesMoved } from './filebar.js';
+import { seeStart } from './see.js';
 import { aiTab, listenAi, stopAi } from './ai.js';
 
 config.sheets = false;   // the editor's server sends every file as it is
@@ -94,4 +95,5 @@ function shell() {
 }
 
 addEventListener('unhandledrejection', (e) => { if (e.reason?.message && e.reason.message !== 'Signed out.') toast(e.reason.message, true); });
+seeStart();
 start();

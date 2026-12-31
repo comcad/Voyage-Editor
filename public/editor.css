@@ -276,7 +276,7 @@ textarea { border: 1px solid var(--border); background: var(--surface); border-r
 .mini { gap: 4px; font-size: 12px; }
 .mini input { width: 62px; padding: 2px 5px; }
 .pic-frame { width: 132px; height: 132px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
-  background: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 50% / 16px 16px; }
+  background: var(--behind, repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 50% / 16px 16px); }
 .pic-frame.small { width: 64px; height: 64px; flex: none; }
 .pic-frame img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
 
@@ -463,7 +463,7 @@ pre.script { max-height: 60vh; overflow: auto; font: 12px/1.45 var(--mono); back
 .studio-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border-bottom: 1px solid var(--border); background: var(--surface); }
 .studio-bar select { max-width: 230px; }
 .studio-holder { position: relative; min-height: 0; overflow: hidden;
-  background: repeating-conic-gradient(rgba(128, 128, 128, 0.12) 0% 25%, transparent 0% 50%) 50% / 24px 24px; }
+  background: var(--behind, repeating-conic-gradient(rgba(128, 128, 128, 0.12) 0% 25%, transparent 0% 50%) 50% / 24px 24px); }
 .studio-canvas { position: absolute; inset: 0; display: block; image-rendering: pixelated; touch-action: none; outline: none; }
 
 .studio-hint { padding: 6px 10px; font-size: 12.5px; color: var(--ink-2); border-top: 1px solid var(--border); background: var(--surface); }
@@ -477,7 +477,7 @@ pre.script { max-height: 60vh; overflow: auto; font: 12px/1.45 var(--mono); back
 .part-list button > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .part-list button.on { border-color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); background: var(--wash); }
 .part-list img { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; flex: none; border-radius: 4px;
-  background: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 50% / 10px 10px; }
+  background: var(--behind, repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 50% / 10px 10px); }
 .picked { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
 .picked .note { margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--warn-bg); color: var(--ink); font-size: 13px; }
 .picked button { justify-self: start; }
@@ -495,7 +495,7 @@ pre.script { max-height: 60vh; overflow: auto; font: 12px/1.45 var(--mono); back
 .px-swatches:empty { display: none; }
 .px-swatch { width: 20px; height: 20px; padding: 0; border-radius: 4px; border: 1px solid var(--border); }
 .px-scroll { max-width: 100%; max-height: 380px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; justify-self: start;
-  background: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 50% / 12px 12px; }
+  background: var(--behind, repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 50% / 12px 12px); }
 .px-view { display: block; image-rendering: pixelated; cursor: crosshair; touch-action: none; outline: none; }
 .px-bars { display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .px-kinds { flex-wrap: wrap; }
@@ -537,7 +537,7 @@ dialog.wide.draw { width: min(1500px, calc(100vw - 24px)); max-height: calc(100v
 @media (max-width: 900px) { .draw-cols { grid-template-columns: minmax(0, 1fr); height: auto; } .draw-cols .px-scroll { height: 52vh; } .draw-side { overflow: visible; } .px-editor.big .px-kinds button span { display: none; } }
 .paint-now { display: flex; gap: 10px; align-items: center; }
 .paint-shot { image-rendering: pixelated; max-height: 96px; min-width: 32px; min-height: 32px; object-fit: contain; border: 1px solid var(--border); border-radius: 6px; padding: 4px;
-  background: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 50% / 10px 10px; }
+  background: var(--behind, repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 50% / 10px 10px); }
 @media (max-width: 900px) { .studio { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(360px, 1fr) auto; } }
 
 /* a friendlier look: plain names for values (the game's own small beneath), welcome pages, quieter boards */
@@ -641,7 +641,7 @@ ul.nb-list { list-style: none; padding: 0; }
 .look-tile { display: grid; gap: 4px; padding: 6px; grid-template-rows: 64px auto; min-width: 0; }
 .look-tile > span { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .look-tile.on, .look-parts button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.look-thumb { display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: repeating-conic-gradient(rgba(127,127,127,.22) 0 25%, transparent 0 50%) 0 0 / 12px 12px; min-height: 32px; min-width: 0; }
+.look-thumb { display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: var(--behind, repeating-conic-gradient(rgba(127,127,127,.22) 0 25%, transparent 0 50%) 0 0 / 12px 12px); min-height: 32px; min-width: 0; }
 .look-thumb img, .look-thumb canvas { max-width: 100%; max-height: 100%; object-fit: contain; image-rendering: pixelated; min-height: 0; }
 .look-tile .look-thumb { height: 64px; }
 .look-thumb.big { padding: 8px; } .look-thumb.big img, .look-thumb.big canvas { max-height: 180px; }
@@ -917,7 +917,7 @@ dialog progress { width: 100%; }
 .pl-emotes button.none { opacity: 0.65; }
 .pl-emotes small, .part-list small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
 .pl-side .part-list button > span:nth-child(2) { white-space: normal; }
-.pl-pic { width: 40px; height: 40px; flex: none; image-rendering: pixelated; border-radius: 4px; background: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 50% / 10px 10px; }
+.pl-pic { width: 40px; height: 40px; flex: none; image-rendering: pixelated; border-radius: 4px; background: var(--behind, repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 50% / 10px 10px); }
 .pl-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; max-height: 50vh; overflow: auto; align-content: start; }
 .pl-pick button { display: grid; justify-items: center; gap: 2px; font-size: 12.5px; padding: 6px; }
 .pl-pick button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--wash); }
@@ -932,7 +932,7 @@ dialog progress { width: 100%; }
 .ph-bar .segmented button { white-space: nowrap; font-size: 12.5px; padding: 4px 8px; }
 .ph-groups { flex-wrap: wrap; justify-self: start; }
 .ph-ten-cells { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-.ph-cell { padding: 3px; display: grid; place-items: center; background: repeating-conic-gradient(rgba(128, 128, 128, 0.18) 0% 25%, transparent 0% 50%) 50% / 10px 10px; }
+.ph-cell { padding: 3px; display: grid; place-items: center; background: var(--behind, repeating-conic-gradient(rgba(128, 128, 128, 0.18) 0% 25%, transparent 0% 50%) 50% / 10px 10px); }
 .ph-cell canvas { image-rendering: pixelated; }
 .ph-cell:not(.own) canvas { opacity: 0.55; }
 .ph-cell.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -944,7 +944,7 @@ dialog progress { width: 100%; }
 .ph-colours { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr); gap: 14px; }
 .ph-try, .ph-how { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .ph-try .ph-holder { height: 270px; }
-.ph-tenbox, .ph-sheetbox { overflow: auto; max-height: 46vh; border-radius: 8px; background: repeating-conic-gradient(rgba(128, 128, 128, 0.18) 0% 25%, transparent 0% 50%) 50% / 12px 12px; }
+.ph-tenbox, .ph-sheetbox { overflow: auto; max-height: 46vh; border-radius: 8px; background: var(--behind, repeating-conic-gradient(rgba(128, 128, 128, 0.18) 0% 25%, transparent 0% 50%) 50% / 12px 12px); }
 .ph-ten { display: block; image-rendering: pixelated; }
 .ph-sheet { display: block; max-width: 100%; }
 .ph-stop { display: inline-flex; align-items: center; }
@@ -979,3 +979,12 @@ a.button { display: inline-block; padding: 5px 12px; border: 1px solid var(--bor
 .ns-list button.on { background: var(--wash); box-shadow: inset 0 0 0 1px var(--accent); }
 .ns-pic { width: 40px; height: 40px; flex: none; display: grid; place-items: center; }
 .ns-pic img { max-width: 40px; max-height: 40px; object-fit: contain; image-rendering: pixelated; }
+
+/* How pictures are looked at (see.js) */
+.see-behind :is(.look-stage:not(.phone), .worn-canvas, .fx-canvas, .try-canvas, .thing-icon, .list-pic) { background: var(--behind) !important; }
+.see-faint .tab-body :is(img, canvas), .see-faint dialog :is(img, canvas) { filter: url(#see-faint); }
+.see-edges .tab-body :is(img, canvas), .see-edges dialog :is(img, canvas) { filter: url(#see-edges); }
+.see-faint.see-edges .tab-body :is(img, canvas), .see-faint.see-edges dialog :is(img, canvas) { filter: url(#see-both); }
+.see-edges :is(.tab-body, dialog) img { outline: 1px dashed rgba(255, 47, 160, 0.55); outline-offset: -1px; }
+.see-faint .map-stage canvas, .see-edges .map-stage canvas { filter: none !important; }
+.menu-list .menu-split { border-top: 1px solid var(--border); }

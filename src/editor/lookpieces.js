@@ -9,6 +9,8 @@ import { loginUi } from './loginscreens.js';
 import { LOGIN_STEPS } from './uilook.js';
 import { FACES, readPlaces, ruleFor, fontFor, wordsFor, isGround, versionFor, inArea, inSpot, inLayers, GROUPS } from './lookrules.js';
 import { spotsOf, KINDS } from './lookspots.js';
+import { layBar, barParts, barSide, HOLD_NAMES } from './lookbar.js';
+import { boxOf } from './loginart.js';
 
 const near = (a, b, d) => Math.abs(a - b) <= d, NAMES = { text: 'Text', box: 'Box', area: 'Area', spot: 'Slot or tab' };
 const GROUP_NAMES = { player1: 'First character', player2: 'Second character', player3: 'Third character', info: 'Character info, all of it' };
@@ -16,7 +18,7 @@ const bodyOf = (o) => /^Character\//.test(o.p || '');
 
 /** `host` as loginUi's, with keysOf(pic): the pictures of a piece, and nameOf(pic). */
 export function windowUi(host) {
-  const UI = !host.login, base = loginUi({ ...host, ui: UI, shifted, versionOf: (s) => keyOf(s), zoomOf: () => (isBar() ? barAt().k : 1) }), pen = document.createElement('canvas').getContext('2d'), keys = new Map();
+  const UI = !host.login, base = loginUi({ ...host, ui: UI, shifted, versionOf: (s) => keyOf(s), zoomOf: () => (isBar() ? barAt().k : 1), edgeOf: () => (isBar() ? edgeAt() : undefined), isSo: (k) => barIs(k), partOf: () => (isBar() || !screen ? undefined : spotsOf(screen)[0]?.part) }), pen = document.createElement('canvas').getContext('2d'), keys = new Map();
   let sel = null, screen = null, drag = null, ready = null, made = '';
   const keysOf = (pic) => { if (!keys.has(pic)) keys.set(pic, host.keysOf(pic)); return keys.get(pic); };
   const can = (s = screen) => !!s && s.cls !== 'Tip';
@@ -25,7 +27,21 @@ export function windowUi(host) {
   const isBar = (s = screen) => UI && s?.cls === 'StatusBar', named = ([w, h], by = ' × ') => `${w}${by}${h}`, versions = () => Object.keys(base.data().places || {}).filter((k) => /^StatusBar@/.test(k));
   /** Where the bar begins on that screen, and whether its quick slots are beside it: as the client lays it out (statusbar.js). */
   function barAt() { const k = host.theirs() ? 1 : ready?.k || 1, w = bar[0] / k, side = w >= 955; return { k, side, x: Math.floor(side ? Math.min((w - 800) >> 1, w - 955) : (w - 800) >> 1), y: Math.ceil(bar[1] / k) - 600 }; }
-  const isQuick = (o) => o.x >= 647 && o.y >= 449 && (o.k === 't' ? o.y : o.y + o.h) <= 529 && isBar();
+  /** How far the ends of the screen are from the bar's, and where a look's chat is on it. */
+  function edgeAt() { const v = barAt(), e = { l: -v.x, r: Math.floor(bar[0] / v.k) - v.x - 800 }, p = barParts(host.theirs() ? null : ready?.bar, e); e.log = p.log.slice(0, 2); e.line = p.line.slice(0, 2); return e; }
+  /** Whether what one of yours waits for is so, on the page of the bar that is open. */
+  function barIs(k) { if (k.startsWith('not-')) return !barIs(k.slice(4)); if (k.startsWith('chat-')) return k === 'chat-all'; return isBar() && screen.id === 'bar.closed' ? !['typing', 'log', 'noslots'].includes(k) : k !== 'noslots'; }
+  /** Has the bar be what the look's settings make of it (lookbar.js), from what was recorded of it. */
+  function lay(s) {
+    s.raw ??= s.ops;
+    const B = host.theirs() ? null : ready?.bar, e = edgeAt(), key = B ? JSON.stringify([B, e, partOf(s)?.pictures]) : '';
+    if (s.laid === key) return;
+    s.laid = key;
+    const over = (does) => { const i = Object.values(partOf(s)?.pictures || {}).find((x) => x.does === does), b = i && boxOf(pen, i, 0, { w: 800, h: 600, edge: e }); return b && { ...b, x: b.x - 0 }; };
+    s.ops = layBar(s.raw, B, e, (p) => host.sizeOf?.(p), over);
+    s.front = s.ops.length; s.ui = B?.own ? 0 : s.ops.findIndex((o) => !(o.k === 'i' && isGround(s, o.w, o.h))); if (s.ui < 0) s.ui = s.ops.length;
+  }
+  const isQuick = (o) => !o.of && o.x >= 647 && o.y >= 449 && (o.k === 't' ? o.y : o.y + o.h) <= 529 && isBar();
   /** How far a drawing is from where it was recorded: with the board it is on, or beside the bar on a wide screen. */
   const shift = (o) => (isBar() ? (isQuick(o) && barAt().side ? [155, 71] : [0, 0]) : UI ? grown(o) : base.shift(o));
   /** The buttons that keep to a window's right edge, when a look's background is of another size: as the client places them. */
@@ -50,6 +66,7 @@ export function windowUi(host) {
   const get = (t) => { const id = idOf(t); return id === null ? {} : pieces()[id]; };
   /** Writes to a thing's rule, made when there is none yet and gone when it says nothing. */
   function write(t, fn) {
+    if (t.kind === 'bar') { const r = {}, b = base.part(keyOf()).bar?.[t.part]; fn(r); if (r.move && b) { b.at = [Math.round(b.at[0] + r.move[0]), Math.round(b.at[1] + r.move[1])]; t.at = [t.at[0] + r.move[0], t.at[1] + r.move[1], ...t.at.slice(2)]; } return; }
     const all = (base.part(keyOf()).pieces ??= {});
     let id = idOf(t);
     if (id === null) { id = String(Math.max(-1, ...Object.keys(all).map(Number)) + 1); all[id] = t.group ? { group: t.group } : t.pic ? { pic: t.pic } : { kind: t.kind, at: t.at.map(Math.round), ...(t.part ? { part: t.part } : null) }; }
@@ -65,7 +82,9 @@ export function windowUi(host) {
   const targetOf = (o0) => { if (o0.k === 'group') return { group: o0.group }; const o = o0.k === 'i' ? o0 : before ? before(o0) : at(o0); return o.k === 'i' ? { pic: host.pieceOf(o.p) } : o.k === 't' ? { kind: 'text', at: [o.x, o.y] } : { kind: 'box', at: [o.x, o.y, o.w, o.h] }; };
   const same = (a, b) => !!a && !!b && (a.group || b.group ? a.group === b.group : a.pic || b.pic ? a.pic === b.pic : a.kind === b.kind && a.part === b.part && a.at.every((v, i) => near(v, b.at[i], 1)));
   // ---------------------------------------------------------------- slots, rows and tabs (lookspots.js)
-  const spots = () => (UI && can() ? spotsOf(screen) : []), spotRule = (s) => ({ kind: 'spot', at: s.at, ...(s.part ? { part: s.part } : null) });
+  const spots = () => (UI && can() ? isBar() ? barSpots() : spotsOf(screen) : []), spotRule = (s) => ({ kind: s.kind === 'bar' ? 'bar' : 'spot', at: s.at, ...(s.part ? { part: s.part } : null) });
+  /** The chat and the quick slots of a look's own bar, to drag. */
+  function barSpots() { const B = host.theirs() ? null : ready?.bar, p = B && barParts(B, edgeAt()), out = []; if (B?.chat) out.push({ kind: 'bar', part: 'chat', name: 'Chat', at: [p.log[0], p.log[1], p.log[2], p.line[1] + p.line[3] - p.log[1]].map(Math.round) }); if (B?.slots) out.push({ kind: 'bar', part: 'slots', name: 'Quick slots', at: p.slots.map(Math.round) }); return out; }
   const spotName = (t) => spots().find((s) => same(spotRule(s), t))?.name;
   /** Where a slot or tab is now, from the window's corner. */
   const spotAt = (s) => { const t = spotRule(s), m = (!host.theirs() && get(t).move) || [0, 0], d = drag && same(drag.target, t) ? drag : { dx: 0, dy: 0 }; return { x: s.at[0] + m[0] + d.dx, y: s.at[1] + m[1] + d.dy, w: s.at[2], h: s.at[3] }; };
@@ -86,6 +105,7 @@ export function windowUi(host) {
   }
   /** All the slots, the rows of one list or the tabs of a window laid out at once: where the first is, how far on the next, how many to a line. */
   function spotSide() {
+    if (isBar()) return barSide({ data: partOf(screen)?.bar, edge: edgeAt(), set: (fn) => { base.change(() => { const p = base.part(keyOf()); fn(p.bar ??= {}); if (!Object.keys(p.bar).length) delete p.bar; }); host.sized(); }, live: () => (base.part(keyOf()).bar ??= {}), choose: base.choose, number: base.number, tick: base.tick, btn: base.btn, colour: base.colour });
     const all = spots();
     if (!all.length) return null;
     const sets = new Map();
@@ -108,7 +128,8 @@ export function windowUi(host) {
     screen = s;
     const own = partOf(s), part = UI ? own : own?.pieces || own?.layers ? { pieces: own.pieces, layers: own.layers } : null, now = JSON.stringify([s.id, keyOf(s), part || null]);
     if (now !== made) { made = now; ready = readPlaces(part, keysOf); }
-    if (ready) ready.part = UI ? spotsOf(s)[0]?.part : undefined;
+    if (ready) { ready.part = UI ? spotsOf(s)[0]?.part : undefined; ready.edge = isBar(s) ? edgeAt() : undefined; }
+    if (isBar(s)) lay(s);
     return host.theirs() ? base.sequence(s) : sorted(base.sequence(s));
   }
   // ---------------------------------------------------------------- the layers: what is over what
@@ -211,7 +232,7 @@ export function windowUi(host) {
     let r = ready ? ruleFor(ready, o.k === 'i' ? 'picture' : o.k === 't' ? 'text' : 'box', o.k === 't' ? o.t : o.p, o.x, o.y, o.k === 't' ? 0 : o.w, o.k === 't' ? 0 : o.h, g) : null;
     if (drag) {
       const t = drag.target, w = o.k === 't' ? 0 : o.w, hh = o.k === 't' ? 0 : o.h;
-      if (t.group ? t.group === o.group && !(o.lamp && get(t).apart) : t.kind === 'area' ? inArea(t.at, o.x, o.y, w, hh, g) : t.kind === 'spot' ? !g && inSpot(t.at, o.x, o.y, w, hh) : same(t, targetOf(o0))) r = { size: 1, see: 1, hide: false, ...r, dx: (r?.dx || 0) + drag.dx, dy: (r?.dy || 0) + drag.dy };
+      if (t.group ? t.group === o.group && !(o.lamp && get(t).apart) : t.kind === 'area' ? inArea(t.at, o.x, o.y, w, hh, g) : t.kind === 'bar' ? (o0.of === t.part || (t.part === 'chat' && ['log', 'line', 'list'].includes(o0.of))) : t.kind === 'spot' ? !g && inSpot(t.at, o.x, o.y, w, hh) : same(t, targetOf(o0))) r = { size: 1, see: 1, hide: false, ...r, dx: (r?.dx || 0) + drag.dx, dy: (r?.dy || 0) + drag.dy };
     }
     return r;
   }
@@ -228,19 +249,26 @@ export function windowUi(host) {
     if (o.k !== 't') return { x: o.x + dx - (o.w * (k - 1)) / 2, y: o.y + dy - (o.h * (k - 1)) / 2, w: o.w * k, h: o.h * k };
     pen.font = fontOf(o, r);
     const w = pen.measureText(wordsFor(o.t, r)).width, size = Number(/([\d.]+)px/.exec(pen.font)?.[1]) || 12;
-    return { x: o.x + dx - (o.al === 'center' ? w / 2 : o.al === 'right' || o.al === 'end' ? w : 0), y: o.y + dy - (o.b === 'top' ? 0 : o.b === 'middle' ? size / 2 : size), w, h: size + 2 };
+    const al = r?.align || o.al;
+    return { x: o.x + dx - (al === 'center' ? w / 2 : al === 'right' || al === 'end' ? w : 0), y: o.y + dy - (o.b === 'top' ? 0 : o.b === 'middle' ? size / 2 : size), w, h: size + 2 };
   }
   const seen = (d, t) => ({ x: d.x * t.kx + t.x, y: d.y * t.ky + t.y, w: d.w * t.kx, h: d.h * t.ky });
   /** Where what is picked is: its frame on the window (on the login as it is sized). */
   function selRects() {
     if (!sel) return [];
-    if (sel.kind === 'area' || sel.kind === 'spot') { const m = get(sel).move || [0, 0]; return [seen({ x: sel.at[0] + m[0] + (drag?.dx || 0), y: sel.at[1] + m[1] + (drag?.dy || 0), w: sel.at[2], h: sel.at[3] }, putOf({ on: 'stage' }))]; }
+    if (sel.kind === 'area' || sel.kind === 'spot' || sel.kind === 'bar') { const m = get(sel).move || [0, 0]; return [seen({ x: sel.at[0] + m[0] + (drag?.dx || 0), y: sel.at[1] + m[1] + (drag?.dy || 0), w: sel.at[2], h: sel.at[3] }, putOf({ on: 'stage' }))]; }
     if (sel.group) { const o = groupOp(sel.group); return o.ops.length ? [seen(rectOf(o), putOf(o))] : []; }
     return screen.ops.filter((o) => o.k !== 'i' && same(sel, targetOf(o))).map((o) => seen(rectOf(o), putOf(o)));
   }
   const words = (t) => screen.ops.find((o) => o.k === 't' && same(t, targetOf(o)));
-  const nameOf = (t) => (t.group ? GROUP_NAMES[t.group] : t.pic ? host.nameOf(t.pic) : t.kind === 'text' ? `“${(get(t).say || words(t)?.t || 'Text').trim().slice(0, 24)}”` : t.kind === 'spot' ? spotName(t) || NAMES.spot : NAMES[t.kind]);
+  const nameOf = (t) => (t.group ? GROUP_NAMES[t.group] : t.pic ? host.nameOf(t.pic) : t.kind === 'text' ? `“${(get(t).say || words(t)?.t || 'Text').trim().slice(0, 24)}”` : t.kind === 'bar' ? { chat: 'Chat', slots: 'Quick slots' }[t.part] : t.kind === 'spot' ? spotName(t) || NAMES.spot : NAMES[t.kind]);
 
+  /** The colours of the texts and boxes in an area, each with what it is turned into. */
+  function tints(t, r) {
+    const [ax, ay, aw, ah] = t.at, map = r.tint || {}, dot = document.createElement('canvas').getContext('2d'), plain = (c) => { dot.fillStyle = '#000'; dot.fillStyle = c; return dot.fillStyle; };
+    const there = [...new Set([...Object.keys(map), ...screen.ops.filter((o) => (o.k === 't' || o.k === 'r') && o.c && o.x >= ax && o.y >= ay && o.x <= ax + aw && o.y <= ay + ah).map((o) => plain(o.c))])].filter((c) => /^#[0-9a-f]{6}$/.test(c)).slice(0, 12);
+    return there.length ? [h('p', { class: 'muted' }, 'The colours of what is written and filled in here:'), there.map((c) => base.colour(c, map[c] || c, (to) => write(t, (x) => { x.tint = { ...x.tint, [c]: to }; }), map[c] ? () => write(t, (x) => { const m = { ...x.tint }; delete m[c]; if (Object.keys(m).length) x.tint = m; else delete x.tint; }) : null))] : null;
+  }
   /** The tools for one thing of the window; `more`: those a picture has already (moving it where every window has it). */
   function tools(t, { moves = true } = {}) {
     const r = get(t), o = t.kind === 'text' ? words(t) : t.kind === 'box' ? screen.ops.find((x) => x.k === 'r' && same(t, targetOf(x))) : null, m = r.move || [0, 0], area = t.kind === 'area' || t.kind === 'spot', set = (k, plain) => (v) => write(t, (x) => { if (v === plain) delete x[k]; else x[k] = v; });
@@ -250,8 +278,11 @@ export function windowUi(host) {
       t.kind === 'text' ? [h('label', { class: 'look-word' }, 'What it says', h('input', { type: 'text', maxLength: 200, value: r.say ?? o?.t ?? '', oninput: (e) => say.on(e.target.value), onchange: say.done })), h('p', { class: 'muted' }, 'For words that are always the same. For a number or a name, write {} where the game’s goes: “{} mesos”.'),
         base.colour('Colour', r.ink || o?.c, (c) => write(t, (x) => { x.ink = c; }), r.ink ? () => put(t, 'ink') : null), base.colour('Outline', r.edge, (c) => write(t, (x) => { x.edge = c; }), () => put(t, 'edge')),
         base.slide('Letters', Math.round(r.font || Number(/([\d.]+)px/.exec(o?.f || '')?.[1]) || 12), 6, 48, ' px', (v) => write(t, (x) => { x.font = v; })),
+        base.choose('Written', r.align || '', [['', 'As it is'], ['left', 'from its place to the right'], ['center', 'with its middle on its place'], ['right', 'up to its place']], (v) => put(t, 'align', v || undefined)),
         base.choose('Font', r.face || '', [['', 'As it is'], ...FACES.map((f) => [f, f])], (v) => put(t, 'face', v || undefined)), base.tick('Bold', r.bold ?? /bold/.test(o?.f || ''), (v) => put(t, 'bold', v === /bold/.test(o?.f || '') ? undefined : v))] : null,
       t.kind === 'box' ? base.colour('Colour', r.ink || o?.c, (c) => write(t, (x) => { x.ink = c; }), r.ink ? () => put(t, 'ink') : null) : null,
+      t.kind === 'area' ? tints(t, r) : null,
+      isBar() ? base.choose('Keep to', r.hold || '', HOLD_NAMES, (v) => put(t, 'hold', v || undefined)) : null,
       t.kind === 'spot' ? h('div', { class: 'look-move' }, base.number('Room around it', r.room || 0, (v) => put(t, 'room', Math.max(0, Math.round(v)) || undefined)), h('span', { class: 'muted' }, 'pixels that take the mouse too')) : null,
       area || (t.pic && host.isSet(t.pic)) ? null : base.slide('Size', Math.round(r.size || 100), 25, 400, '%', set('size', 100)), base.slide('Solid', Math.round((r.see ?? 1) * 100), 0, 100, '%', (v) => set('see', 1)(v / 100)),
       t.pic && !host.isSet(t.pic) ? base.tick('Turned round', !!r.flip, (v) => put(t, 'flip', v || undefined)) : null,
@@ -261,6 +292,7 @@ export function windowUi(host) {
   }
   function pieceSide() {
     if (!sel) return base.pieceSide();
+    if (sel.kind === 'bar') return h('section', { class: 'group look-piece' }, h('h3', null, nameOf(sel)), h('p', { class: 'muted' }, 'Drag it with Move, or say where it is below, under How the bar is made.'));
     return h('section', { class: 'group look-piece' }, h('h3', null, nameOf(sel)), h('p', { class: 'muted' }, sel.group ? sel.group === 'info' ? 'The scroll with all that is told of the character picked. It moves the same whichever is picked.' : 'Whoever stands in this place, on every page: the character with its name, its lights and its lamp. It is picked where you put it.' : sel.kind === 'spot' ? `${{ slot: 'A slot: the item in it', row: 'A row: its icon and words', tab: 'A tab with its name' }[spots().find((s) => same(spotRule(s), sel))?.kind || 'slot']}, and where it is clicked${/Tab/.test(nameOf(sel)) ? '' : ' and dropped on'}.` : sel.kind === 'area' ? 'Everything wholly inside the frame: pictures, text, icons, and where they are clicked. It goes for every page of it.' : sel.kind === 'text' ? UI ? 'What this window writes here, on every page of it.' : 'What the login writes here.' : UI ? 'A plain box this window fills with a colour.' : 'A plain box the login fills with a colour.'), tools(sel));
   }
   /** The window itself: its size, how solid it is, its font, what is yours on it and what was changed in it. */

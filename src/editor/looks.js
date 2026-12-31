@@ -5,6 +5,7 @@
  * shows is under All the pictures. The phone's UI has screens of its own (looksphone.js). One look at a time is in the
  * game. With no look open, it is the game's own UI, to look through: what is changed there begins a look.
  */
+import { seeNow, whenSeen } from './see.js';
 import { h, fill, toast, dialog, settled, restartNotice, askedToOpen, download } from './ui.js';
 import { filesMoved } from './filebar.js';
 import { topBar } from './topbar.js';
@@ -224,7 +225,7 @@ export function looksTab(host, kind = 'ui') {
   const pictureOf = (p) => ({ _canvas: `_custom/ui/${p.name}.png`, _w: p.w, _h: p.h });
   const own = windowUi({ login: LOG, rec: () => rec, theirs: () => theirs, keep: () => keep(), touched: () => touched(), redraw: () => redraw(), side: () => drawSide(), hidden: () => !stage.isConnected || !!host.closest('[hidden]') || document.hidden,
     picked: () => { piece = null; part = null; drawSide(); redraw(); }, resized: (light) => { fit(); redraw(); if (!light) drawSide(); },
-    keysOf: (pic) => { const rel = anyPlaceOf(pic)?.[0]; return rel ? art.paths(rel).filter((x) => x === pic || x.startsWith(`${pic}/`)) : [pic]; }, isPiece: (path) => !!placeOf(path), grownBy: (path) => { const a = art.node(path, true), b = art.node(path, false); return a && b ? [b._w - a._w, b._h - a._h] : [0, 0]; }, pieceOf, isSet, sized: () => { zoom = 0; piece = part = null; drawBar(); fit(); redraw(); drawSide(); marks(); }, nameOf: (pic) => { if (isSet(pic)) return nameOf(pic); const x = placeOf(pic) ? art.paths(placeOf(pic)[0]).find((y) => y === pic || y.startsWith(`${pic}/`)) : null; return x ? art.piece(x).name : 'Icon'; },
+    keysOf: (pic) => { const rel = anyPlaceOf(pic)?.[0]; return rel ? art.paths(rel).filter((x) => x === pic || x.startsWith(`${pic}/`)) : [pic]; }, isPiece: (path) => !!placeOf(path), sizeOf: (path) => { const n = art.node(path, false) || art.node(path, true); return n ? [n._w, n._h] : null; }, hotOf: (i) => (mode === 'try' && over?.item === i ? (down ? 'down' : 'over') : null), grownBy: (path) => { const a = art.node(path, true), b = art.node(path, false); return a && b ? [b._w - a._w, b._h - a._h] : [0, 0]; }, pieceOf, isSet, sized: () => { zoom = 0; piece = part = null; drawBar(); fit(); redraw(); drawSide(); marks(); }, nameOf: (pic) => { if (isSet(pic)) return nameOf(pic); const x = placeOf(pic) ? art.paths(placeOf(pic)[0]).find((y) => y === pic || y.startsWith(`${pic}/`)) : null; return x ? art.piece(x).name : 'Icon'; },
     picPicked: () => (piece && part ? pieceOf(part) : null), thumbOf: (p) => { const n = art.node(p, theirs); return n ? h('img', { src: art.urlOf(p, n), alt: '', loading: 'lazy', draggable: false }) : null; }, pointAt: (o) => { over = o; redraw(); },
     pickPic: (pic) => { if (!pic) { piece = part = null; return; } const o = screen?.ops.find((x) => x.k === 'i' && placeOf(x.p) && pieceOf(x.p) === pic); if (o) pick(o.p); else toast('It isn’t on the page that is open here.'); }, windowName: (cls) => screens.find((s) => s.cls === cls)?.name || cls, image: (url) => art.image(url), settled: (url) => art.settled(url), urlOf: (n) => (n ? art.urlOf('UI/', n) : ''), keepCanvas: (c) => art.keep(c, true),
     pickPicture: async () => { const p = await picturesWindow('ui', { pick: true, folder: null }); return p ? pictureOf(p) : null; }, bringFile: async (file) => (await bring(file)).value });
@@ -441,14 +442,14 @@ export function looksTab(host, kind = 'ui') {
       } else if (o.k === 't') {
         const r = win.ruleOf(o), [mx, my] = own.shift(o), sx = mx + (r?.dx || 0), sy = my + (r?.dy || 0), says = wordsFor(o.t, r);
         if (r?.hide) return;
-        g.font = win ? win.fontOf(o, r) : o.f; g.textAlign = o.al; g.textBaseline = o.b; g.globalAlpha = (r?.see ?? 1) * all1;
+        g.font = win ? win.fontOf(o, r) : o.f; g.textAlign = r?.align || o.al; g.textBaseline = o.b; g.globalAlpha = (r?.see ?? 1) * all1;
         if (r?.edge) { g.strokeStyle = r.edge; g.lineWidth = 3; g.lineJoin = 'round'; g.strokeText(says, o.x + sx, o.y + sy); }
-        g.fillStyle = r?.ink || col(o.c); g.fillText(says, o.x + sx, o.y + sy); g.globalAlpha = 1;
+        g.fillStyle = r?.ink || r?.tint?.[solid(col(o.c))] || col(o.c); g.fillText(says, o.x + sx, o.y + sy); g.globalAlpha = 1;
       } else if (win) {
         const r = win.ruleOf(o), b = win.rectOf(o);
         if (r?.hide) return;
         g.globalAlpha = (r?.see ?? 1) * all1;
-        if (o.k === 'r') { g.fillStyle = r?.ink || col(o.c); g.fillRect(b.x, b.y, b.w, b.h); } else { g.strokeStyle = r?.ink || o.c; g.strokeRect(b.x, b.y, b.w, b.h); }
+        if (o.k === 'r') { g.fillStyle = r?.ink || r?.tint?.[solid(col(o.c))] || col(o.c); g.fillRect(b.x, b.y, b.w, b.h); } else { g.strokeStyle = r?.ink || o.c; g.strokeRect(b.x, b.y, b.w, b.h); }
         g.globalAlpha = 1;
       }
       else if (o.k === 'r') { g.fillStyle = col(o.c); g.fillRect(o.x, o.y, o.w, o.h); } else { g.strokeStyle = o.c; g.strokeRect(o.x, o.y, o.w, o.h); }
@@ -457,6 +458,8 @@ export function looksTab(host, kind = 'ui') {
     const dash = (d, strong) => { for (const [c, off] of [['#fff', 0], ['#d6246e', 3]]) { g.strokeStyle = c; g.setLineDash([3, 3]); g.lineDashOffset = off; g.globalAlpha = strong ? 1 : 0.55; g.strokeRect(d.x - 0.5, d.y - 0.5, d.w + 1, d.h + 1); } g.setLineDash([]); g.globalAlpha = 1; };
     for (const [d, strong] of sel) dash(d, strong);
     if (win?.sel?.thing) for (const d of win.selRects()) dash(d, true);
+    // (pieces with nothing on them to see: a line around where they are)
+    if (seeNow().edges && mode !== 'try') { g.strokeStyle = '#ff2fa0'; g.setLineDash([2, 2]); for (const o of all) { const d = o.k === 'i' && placed(o); if (!d || d.hide || !clearAll(o, d)) continue; const b = seen(d, putOf(o)); g.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); } g.setLineDash([]); }
     if (win?.spotsNow && mode === 'move' && screen) for (const s of win.spotsNow()) { const on = spotOver && s.name === spotOver; g.strokeStyle = on ? '#1f66bd' : 'rgba(31, 102, 189, 0.55)'; g.setLineDash(on ? [] : [2, 2]); g.strokeRect(s.box.x + 0.5, s.box.y + 0.5, s.box.w - 1, s.box.h - 1); g.setLineDash([]); if (on) { g.fillStyle = 'rgba(31, 102, 189, 0.16)'; g.fillRect(s.box.x, s.box.y, s.box.w, s.box.h); } }
     if (marquee) dash(marquee, true);
     if (own?.sel && mode !== 'try') { const e = all.find((o) => o.key === own.sel.key), d = e && own.boxAt(e); if (d) dash(seen(d, putOf(e)), true); }
@@ -466,6 +469,20 @@ export function looksTab(host, kind = 'ui') {
   /** A place on the login's own 800x600, on the screen as it is sized. */
   const seen = (d, t) => ({ x: d.x * t.kx + t.x, y: d.y * t.ky + t.y, w: d.w * t.kx, h: d.h * t.ky });
   const probe = canvasOf(1, 1).getContext('2d', { willReadFrequently: true });
+  /** A colour as the game's canvas says it, which a rule's tint goes by. */
+  function solid(c) { probe.fillStyle = '#000'; probe.fillStyle = c; return probe.fillStyle; }
+  const clears = new Map();
+  /** Whether a piece's picture is see-through (or as good as) all over. */
+  function clearAll(o, d) {
+    if (clears.has(d.url)) return clears.get(d.url);
+    const img = art.image(d.url);
+    if (!img) return false;
+    const c = canvasOf(d.node._w, d.node._h), x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    const a = x.getImageData(0, 0, c.width, c.height).data; let is = true;
+    for (let i = 3; i < a.length; i += 4) if (a[i] > 24) { is = false; break; }
+    clears.set(d.url, is); return is;
+  }
+  whenSeen(() => redraw());
   /** The pieces under a point, the one on top first; one that is see-through there comes after those that aren't. */
   function under2(sx, sy) {
     const solid = [], clear = [], add = (list, o) => { if (o.group) { const g = win.groupOp(o.group); if (!solid.includes(g)) list.push(g); } if (o.k !== 'i' || placeOf(o.p)) list.push(o); };   // (a character comes before the pieces it is of)
@@ -496,7 +513,7 @@ export function looksTab(host, kind = 'ui') {
     const spot = mode === 'move' && win?.spotUnder && !theirs ? spotHere(x, y) : null, spotName = spot && win.nameOf2(spot);
     if ((spotName || null) !== spotOver) { spotOver = spotName || null; redraw(); }
     if (spot) { if (over) { over = null; redraw(); } stage.style.cursor = 'move'; stage.title = spotName; return; }
-    const all = under2(x, y), hit = mode === 'try' ? all.find((o) => !o.key && o.k === 'i' && stateOf(o, 'mouseOver') !== o.p) : mode === 'move' ? all.find((o) => canDrag(o)) : all[0];
+    const all = under2(x, y), hit = mode === 'try' ? all.find((o) => (o.key ? !!o.item?.does : o.k === 'i' && stateOf(o, 'mouseOver') !== o.p)) : mode === 'move' ? all.find((o) => canDrag(o)) : all[0];
     if (hit !== over) { over = hit || null; stage.style.cursor = hit ? (mode === 'move' || hit.key ? 'move' : 'pointer') : ''; stage.title = hit && mode !== 'try' ? (hit.key || hit.k !== 'i' ? own.nameOf(hit) : art.piece(hit.p).name) : ''; redraw(); }
   });
   stage.addEventListener('pointerleave', () => { if (!drag) { over = null; redraw(); } });

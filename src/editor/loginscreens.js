@@ -10,6 +10,7 @@ import { h, fill, toast, dialog } from './ui.js';
 import { COLOURS, LOGIN, LOGIN_STEPS } from './uilook.js';
 import { W, H, screenOf, hasSky, hasScenery, drawBehind, drawItem, boxOf, layerOf, moves, viewOf } from './loginart.js';
 import { isGround } from './lookrules.js';
+import { smartSide, READY, SAMPLE, drawFigure } from './lookbar.js';
 import { partsOfColour, withAlpha } from './uiart.js';
 import { musicList, importTrack, playButton, trackLength } from './music.js';
 import { readGif } from './gif.js';
@@ -30,7 +31,8 @@ export function loginUi(host) {
   const entries = new Map(), t0 = performance.now(), probe = document.createElement('canvas').getContext('2d');
   const data = () => (isObj(host.rec()?.tree[FILE]) ? host.rec().tree[FILE] : {}), file = () => (host.rec().tree[FILE] ??= {});
   /** The screen as it is sized. */
-  const view = () => (UI ? { w: screen?.w || W, h: screen?.h || H, z: host.zoomOf?.() || 1, ox: 0, oy: 0, plain: true } : viewOf(host.theirs() ? null : data()));
+  const told = { ...SAMPLE, me: drawFigure, hot: (i) => host.hotOf?.(i), when: (k) => host.isSo?.(k) ?? true };
+  const view = () => (UI ? { w: screen?.w || W, h: screen?.h || H, z: host.zoomOf?.() || 1, ox: 0, oy: 0, plain: true, edge: host.edgeOf?.(), part: host.partOf?.(), tab: 1, live: told } : viewOf(host.theirs() ? null : data()));
   const stepOf = (s) => (UI ? winKey(s) : s.step === 'create' ? RACE[s.id.split('.')[2]] || 'explorer' : s.step);
   const image = (n) => (n?._canvas ? host.image(host.urlOf(n)) : null), now = () => performance.now() - t0;
   /**
@@ -152,7 +154,9 @@ export function loginUi(host) {
     if (e.k === 'behind') { const m = merged(); if (m) drawBehind(g, m, image, view()); return; }
     if (e.name === 'who') { const b = boxAt(e); g.save(); g.globalAlpha = 0.55; g.fillStyle = '#8fa3b8'; g.beginPath(); g.arc(b.x + 22, b.y + 20, 17, 0, 7); g.roundRect(b.x + 10, b.y + 38, 24, 34, 7); g.fill(); g.restore(); return; }
     if (e.k !== 'own') return;
-    drawItem(g, steady(drag?.key === e.key && !e.item.drift ? { ...e.item, x: (e.item.x || 0) + drag.dx, y: (e.item.y || 0) + drag.dy } : e.item), now(), image, view());
+    const V = view();
+    if (sel?.key === e.key && V.live) V.live = { ...V.live, when: null };   // (the one picked shows whatever it waits for)
+    drawItem(g, steady(drag?.key === e.key && !e.item.drift ? { ...e.item, x: (e.item.x || 0) + drag.dx, y: (e.item.y || 0) + drag.dy } : e.item), now(), image, V);
   }
   const nameOfItem = (i) => i.name || (i.text ? `“${i.text.split('\n')[0].slice(0, 24)}”` : 'Picture');
   const nameOf = (e) => (e.k === 'own' ? nameOfItem(e.item) : BOXES[e.name]);
@@ -240,23 +244,31 @@ export function loginUi(host) {
     return h('section', { class: 'group look-piece' }, h('h3', null, nameOfItem(i)), h('p', { class: 'muted' }, `On ${partName(sel.part)}${n > 1 ? `. ${n} pictures, one after the other` : ''}.`),
       i.text !== undefined ? [h('label', { class: 'look-word' }, 'Text', h('textarea', { rows: 3, value: i.text, maxLength: 500, oninput: (e) => text.on(e.target.value), onchange: text.done })), colour('Colour', i.ink || '#ffffff', (c) => { item().ink = c; }), colour('Outline', i.edge, (c) => { item().edge = c; }, () => put('edge')), slide('Letters', i.font || 14, 8, 96, ' px', (v) => { item().font = v; }),
         choose('Font', i.face || 'Arial', FACES.map((f) => [f, f]), (v) => put('face', v, 'Arial')), tick('Bold', !!i.bold, (v) => put('bold', v, false))]
-        : h('div', { class: 'phone-pic' }, h('span', null, 'Picture'), h('img', { src: host.urlOf(first(i.frames)), alt: '' }), btn('Use a picture...', () => picked((f) => put('frames', f))), fileButton('From a file...', (f) => put('frames', f)), n < MOST_FRAMES ? btn('Add a frame...', () => picked((f) => put('frames', { ...i.frames, [n]: { ...f[0], delay: 150 } })), { title: 'Shown after the ones it has, over and over' }) : null),
+        : i.shows === 'me' ? null : h('div', { class: 'phone-pic' }, h('span', null, 'Picture'), h('img', { src: host.urlOf(first(i.frames)), alt: '' }), btn('Use a picture...', () => picked((f) => put('frames', f))), fileButton('From a file...', (f) => put('frames', f)), n < MOST_FRAMES ? btn('Add a frame...', () => picked((f) => put('frames', { ...i.frames, [n]: { ...f[0], delay: 150 } })), { title: 'Shown after the ones it has, over and over' }) : null),
       n > 1 ? slide('Each frame', i.frames[0].delay || 100, 20, 1000, ' ms', (v) => { for (const f of Object.values(item().frames)) f.delay = v; }) : null,
       h('div', { class: 'look-move' }, number('Right', i.x || 0, (v) => put('x', v)), number('down', i.y || 0, (v) => put('y', v)), h('span', { class: 'muted' }, 'pixels, or drag it')),
       slide('Size', Math.round(i.size || 100), 5, 400, '%', (v) => { item().size = v; }), slide('Solid', Math.round((i.see ?? 1) * 100), 0, 100, '%', (v) => { item().see = v / 100; }),
       choose('Where it is', layerOf(i), UI ? [['sky', 'Behind the window'], ['back', 'On its background'], ['front', 'In front of everything']] : [['sky', 'Behind the signs'], ['back', 'Behind the buttons'], ['front', 'In front of everything']], (v) => { change(() => { unlayer(); if (v === 'back') delete item().at; else item().at = v; }); }),
       slide('Drifts right', drift[0], -200, 200, '', (v) => { const d = [v, (item().drift || [0, 0])[1]]; if (d[0] || d[1]) item().drift = d; else delete item().drift; }), slide('Drifts down', drift[1], -200, 200, '', (v) => { const d = [(item().drift || [0, 0])[0], v]; if (d[0] || d[1]) item().drift = d; else delete item().drift; }),
       slide('Floats', i.bob ? bob[0] : 0, 0, 60, ' px', (v) => { if (v) item().bob = [v, (item().bob || bob)[1] || 3]; else delete item().bob; }),
+      UI ? smartSide(i, { item, put, change, choose, number, tick, btn, fileButton, picked, urlOf: (f) => host.urlOf(f), isBar: !!host.edgeOf?.(), keepCanvas: host.keepCanvas, keepAt, parts: host.partOf?.() }) : null,
       i.text === undefined ? tick('Turned round', !!i.flip, (v) => put('flip', v, false)) : null,
       UI ? null : h('label', { class: 'look-word' }, 'Opens a page when clicked', h('input', { type: 'url', placeholder: 'https://', value: i.link || '', onchange: (e) => { const v = e.target.value.trim(); if (v && !/^https?:\/\/[^\s"<>]{3,300}$/.test(v)) { toast('It has to begin with https:// or http://', true); return; } put('link', v || undefined); } })),
       h('label', { class: 'look-word' }, 'Its name here', h('input', { type: 'text', maxLength: 60, value: i.name || '', onchange: (e) => put('name', e.target.value.trim() || undefined) })),
       h('div', { class: 'side-buttons' }, btn('Copy', () => add(again, sel.part), { title: 'Another one like it' }), btn('Take it off', remove)));
   }
   function remove() { if (item()) { const s = sel; sel = null; change(() => { delete part(s.part).pictures[s.id]; }); } }
+  /** One of yours kept at another edge of the screen: it stays where it is on this one. */
+  function keepAt(v) {
+    const i = item(), was = boxOf(probe, i, 0, view()), to = { ...i, hold: v || undefined };
+    change(() => { if (v) i.hold = v; else delete i.hold; if (v === 'across') { i.x = 0; return; } const is = boxOf(probe, { ...to, x: i.x || 0 }, 0, view()); if (was && is && to.hold !== 'across') { i.x = Math.round((i.x || 0) + was.x - is.x); i.y = Math.round((i.y || 0) + was.y - is.y); } });
+  }
+  async function addReady(k) { const i = await READY[k][1](host.keepCanvas), V = view(), f = i.frames?.[0]; add({ at: 'front', ...i, x: Math.round(V.w / 2 - (f?._w || 0) / 2), y: Math.round(screen.deep ? V.h - 40 : V.h / 3) }); }
   /** Pictures and texts of your own, on a window. */
   function addSide() {
     const s = has(), mine = Object.keys(s.pictures || {}).sort((a, b) => b - a), V = view();
-    return [h('div', { class: 'side-buttons' }, btn('Add a picture...', () => picked((f) => addFrames(f))), fileButton('Add from a file...', (f) => addFrames(f)), btn('Add text', () => add({ text: 'Text', x: Math.round(V.w / 2 - 16), y: Math.round(screen.deep ? V.h - 40 : V.h / 3), font: 14, bold: true, edge: '#000000', at: 'front' }))),
+    return [h('div', { class: 'side-buttons' }, btn('Add a picture...', () => picked((f) => addFrames(f))), fileButton('Add from a file...', (f) => addFrames(f)), btn('Add text', () => add({ text: 'Text', x: Math.round(V.w / 2 - 16), y: Math.round(screen.deep ? V.h - 40 : V.h / 3), font: 14, bold: true, edge: '#000000', at: 'front' })),
+      h('select', { 'aria-label': 'Add something that works', onchange: (e) => { const k = e.target.value; e.target.value = ''; if (k) addReady(k); } }, [['', 'Add something that works...'], ...Object.entries(READY).map(([k, [n]]) => [k, n])].map(([v, n]) => h('option', { value: v }, n)))),
       mine.length ? h('div', { class: 'login-items' }, mine.map((id) => btn(nameOfItem(s.pictures[id]), () => { pick({ k: 'own', key: `own:${keyOf()}:${id}`, part: keyOf(), id }); host.picked(); }))) : null];
   }
   /** The background and what is on it, for the screen open. */

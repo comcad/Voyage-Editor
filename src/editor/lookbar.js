@@ -1,0 +1,148 @@
+/**
+ * What makes the bar, or a window, a look's own all through: the bar without anything of the game's on it, its chat and quick
+ * slots laid out anew, and pictures and texts of yours that are more than decoration: a gauge, a number that is kept up to date, the
+ * character, a button that opens something (loginart.js and lookrules.js say what each can be; the client draws them by the same code).
+ * Used by lookpieces.js for the page and for the AI tools.
+ */
+import { h } from './ui.js';
+import { DOES, WHEN, GLYPHS } from './loginart.js';
+import { heldBy } from './lookrules.js';
+
+/** What a character is told to be while a look is made. */
+export const SAMPLE = { words: { name: 'Player', level: 180, job: 'Hero', guild: 'Voyage', alliance: '-', fame: 25, hp: 24310, maxhp: 30000, mp: 29631, maxmp: 30000, exp: '390,027,863', maxexp: '994,417,104', 'exp%': '39.221', str: 2066, dex: 400, int: 4, luk: 4, ap: 5, mesos: '12,772,997', channel: 1, slots: 24, maxslots: 48 }, parts: { hp: 0.81, mp: 0.99, exp: 0.392 } };
+/** A figure where the character stands. */
+export function drawFigure(ctx, x, y, k) { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.globalAlpha *= 0.6; ctx.fillStyle = '#8fa3b8'; ctx.beginPath(); ctx.arc(0, -52, 17, 0, 7); ctx.fill(); ctx.beginPath(); ctx.roundRect(-12, -34, 24, 34, 7); ctx.fill(); ctx.restore(); }
+
+const KEYS = [42, 82, 71, 73, 29, 83, 79, 81, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18, 19, 30, 31, 32, 33, 20, 21, 22, 23, 34, 35, 36, 37], LABEL = 'UI/UIWindow.img/KeyConfig/quickslotConfig/key/';
+const ICONS_AT = [[654, 457], [689, 457], [724, 457], [759, 457], [654, 490], [689, 490], [724, 490], [759, 490]];
+/** Which part of the bar a recorded drawing is: 'log', 'line' (the row it is typed in), 'slots', 'menu' or null (the bar itself). */
+function partOf(o, i, raw) {
+  if (/\/(GameMenu|ShortCut)\//.test(o.p || '')) return 'menu';
+  if (/\/chatTarget$|\/Basic\.img\/Bt(Min|Max)\/|\/BtEmoji\//.test(o.p || '') || (o.k === 't' && o.x === 5 && o.y === 542)) return 'line';
+  if (o.k === 'r' && o.w > 80 && o.w < 100 && o.y >= 380) return 'list';
+  if (o.k === 't' && o.x === 8) return 'list';
+  if (/\/VScr5\//.test(o.p || '') || (o.k === 'r' && o.w === 566) || (o.k === 't' && o.x === 3)) return 'log';
+  if (/\/base\/quickSlot$/.test(o.p || '') || (o.k !== 't' && o.x >= 647 && o.y >= 449 && o.y + o.h <= 529)) return 'slots';
+  return null;
+}
+/** Where the chat and the slots of a look's own are, on the bar's own 800 by 600: { log, line, slots: [x, y, w, h], shift: [x, y] }. */
+export function barParts(B, edge) {
+  const c = B?.chat, s = B?.slots, dx = c ? c.at[0] + heldBy(c.hold, edge) : 0, dy = c ? c.at[1] - 536 : 0, w = c?.w || 580, tall = c?.h || 70;
+  return { shift: [dx, dy], w, tall, log: [dx, 531 - tall + dy, w - 14, tall], line: [dx, 536 + dy, w - 14, 22], slots: s ? [s.at[0] + heldBy(s.hold, edge), s.at[1], s.panels * 4 * s.step[0], 2 * s.step[1]] : null };
+}
+/**
+ * The recorded bar as a look's settings lay it out: a list of drawings to go in place of `raw`. `sizeOf(path)`: [w, h] of a picture;
+ * `menuAt`: where the thing that opens the menu is, for the menu to stand over ({ x, y, w }).
+ */
+export function layBar(raw, B, edge, sizeOf, menuAt) {
+  if (!B) return raw;
+  const at = barParts(B, edge), out = [], [dx, dy] = at.shift, wide = at.w - 580, taller = at.tall - 70, closed = !raw.some((o) => /chatTarget$/.test(o.p || ''));
+  let menu = null;
+  raw.forEach((o, i) => {
+    const of = partOf(o, i, raw);
+    if (of === null) { if (!B.own) out.push(o); return; }
+    if (of === 'slots') {
+      if (!B.slots) { out.push(o); return; }
+      const k = ICONS_AT.findIndex(([x, y]) => o.x >= x - 1 && o.x < x + 34 && o.y >= y - 1 && o.y < y + 33);
+      if (k < 0 || /\/base\/quickSlot$/.test(o.p)) return;
+      out.push({ ...o, of, x: at.slots[0] + (k & 3) * B.slots.step[0] + o.x - ICONS_AT[k][0], y: at.slots[1] + (k >> 2) * B.slots.step[1] + o.y - ICONS_AT[k][1] });
+      return;
+    }
+    if (of === 'menu') {
+      if (/backgrnd$/.test(o.p)) menu = menuAt?.(/GameMenu/.test(o.p) ? 'menu' : 'shortcut') && { from: o, to: menuAt(/GameMenu/.test(o.p) ? 'menu' : 'shortcut') };
+      out.push(menu ? { ...o, of, x: o.x + Math.round(menu.to.x + menu.to.w / 2 - menu.from.w / 2) - menu.from.x, y: o.y + menu.to.y - menu.from.h - menu.from.y } : o);
+      return;
+    }
+    if (!B.chat) { out.push(o); return; }
+    const n = { ...o, of, x: o.x + dx, y: o.y + dy };
+    if (/\/VScr5\//.test(o.p || '')) { n.x += wide; if (!closed && /prev/.test(o.p)) n.y -= taller; if (!closed && /base/.test(o.p)) { n.y -= taller; n.h += taller; } }
+    if (/\/Bt(Min|Max|Emoji)\//.test(o.p || '')) n.x += wide;
+    if (o.k === 'r' && of === 'log') { n.w += wide; if (!closed) { n.y -= taller; n.h += taller; } if (B.chat.back) n.c = B.chat.back; }
+    out.push(n);
+  });
+  if (B.slots) for (let k = 8; k < 8 * B.slots.panels; k++) {
+    const p = LABEL + KEYS[k], size = sizeOf(p);
+    if (size) out.push({ k: 'i', p, of: 'slots', x: at.slots[0] + ((k >> 3) * 4 + (k & 3)) * B.slots.step[0] + 2, y: at.slots[1] + ((k & 7) >> 2) * B.slots.step[1] + 2, w: size[0], h: size[1], o: null, a: 1, s: null });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- beside it
+const DOES_NAMES = { inventory: 'Item window', equip: 'Equipment', stat: 'Stats', skill: 'Skills', quest: 'Quests', questalarm: 'Quest helper', userlist: 'Friends window', friends: 'Buddies', party: 'Party', guild: 'Guild', monsterbook: 'Monster Book', messenger: 'Messenger', medal: 'Medals', worldmap: 'World map', minimap: 'Minimap', keyconfig: 'Key settings', gameopt: 'Game options', sysopt: 'System options', channel: 'Change channel', cashshop: 'Cash Shop', mts: 'MTS (trade)', report: 'Report', menu: 'The menu (channel, options, quit)', shortcut: 'The shortcut menu', slots: 'Quick slots, shown or hidden', exp: 'Use the stored EXP', quit: 'Leave the game', 'chat-all': 'Chat: everything', 'chat-party': 'Chat: only party', 'chat-buddy': 'Chat: only buddies', 'chat-guild': 'Chat: only guild', ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`tab-${n}`, `This window’s tab ${n}`])) };
+const WHEN_NAMES = { typing: 'The chat line is open', log: 'The chat log is open', slots: 'The quick slots are shown', noslots: 'The quick slots are hidden', 'chat-all': 'Chat shows everything', 'chat-party': 'Chat shows only party', 'chat-buddy': 'Chat shows only buddies', 'chat-guild': 'Chat shows only guild', 'not-chat-all': 'Chat does not show everything', 'not-chat-party': 'Chat is not on party', 'not-chat-buddy': 'Chat is not on buddies', 'not-chat-guild': 'Chat is not on guild', ...Object.fromEntries([1, 2, 3, 4, 5, 6].flatMap((n) => [[`tab-${n}`, `Tab ${n} is open`], [`not-tab-${n}`, `Tab ${n} is not open`]])) };
+const HOLDS = [['', 'The middle, with the bar'], ['left', 'The left edge of the screen'], ['right', 'The right edge of the screen']], WORD_NAMES = { name: 'Name', level: 'Level', job: 'Job', guild: 'Guild', alliance: 'Alliance', fame: 'Fame', hp: 'HP', maxhp: 'Most HP', mp: 'MP', maxmp: 'Most MP', exp: 'EXP', maxexp: 'EXP for the level', 'exp%': 'EXP in percent', str: 'STR', dex: 'DEX', int: 'INT', luk: 'LUK', ap: 'Ability points', mesos: 'Mesos', channel: 'Channel', slots: 'Items on the open tab', maxslots: 'Slots of the open tab' };
+export const HOLD_NAMES = HOLDS;
+
+/** The tools for what one of yours tells or does. `t`: { item(), put(k, v, plain), change, choose, number, btn, fileButton, picked, urlOf, isBar, keepCanvas, live }. */
+export function smartSide(i, t) {
+  const text = typeof i.text === 'string', me = i.shows === 'me', opt = (all) => [['', 'Nothing'], ...all];
+  const state = (k, name) => h('div', { class: 'phone-pic' }, h('span', null, name), i[k] ? h('img', { src: t.urlOf(Object.values(i[k])[0]), alt: '' }) : null, t.btn('Use a picture...', () => t.picked((f) => t.put(k, f))), t.fileButton('From a file...', (f) => t.put(k, f)), i[k] ? t.btn('×', () => t.put(k), { class: 'quiet', title: 'Without it', 'aria-label': `${name}: without it` }) : null);
+  return h('section', { class: 'group look-smart' }, h('h3', null, 'What it does'),
+    text ? h('label', { class: 'phone-fit' }, 'Put in', h('select', { onchange: (e) => { const w = e.target.value; e.target.value = ''; if (w) t.change(() => { const v = t.item(); v.text = `${v.text === 'Text' ? '' : v.text}{${w}}`; }); } }, [['', 'Something that is kept up to date...'], ...Object.entries(WORD_NAMES)].map(([v, n]) => h('option', { value: v }, n)))) : null,
+    text ? [t.choose('Its place is', i.align || '', [['', 'where it begins'], ['center', 'its middle'], ['right', 'its end']], (v) => t.put('align', v || undefined)), digitsSide(i, t)] : null,
+    text || me ? null : t.choose('Fills up with', i.shows || '', [['', 'Nothing: all of it shows'], ['hp', 'HP'], ['mp', 'MP'], ['exp', 'EXP']], (v) => t.put('shows', v || undefined)),
+    t.choose('A click opens', i.does || '', opt(DOES.filter((d) => !t.isBar || !/^tab-/.test(d)).map((d) => [d, DOES_NAMES[d] || d])), (v) => t.change(() => { const x = t.item(); if (v) x.does = v; else { delete x.does; delete x.over; delete x.down; } })),
+    i.does && !text ? [state('over', 'Under the mouse'), state('down', 'Pressed')] : null,
+    t.choose('Shown', i.when || '', [['', 'Always'], ...WHEN.filter((w) => t.isBar ? !/tab-/.test(w) : !/slots|typing|log/.test(w)).map((w) => [w, `When: ${WHEN_NAMES[w]}`])], (v) => t.put('when', v || undefined)),
+    t.parts ? t.choose('In the', i.part || '', [['', 'small and the wide window'], ['small', 'small window'], ['full', 'wide window']], (v) => t.put('part', v || undefined)) : null,
+    t.isBar ? t.choose('Keeps to', i.hold || '', [...HOLDS, ...(text ? [] : [['across', 'Both edges: as wide as the screen']]), ['log', 'The top of the chat log'], ['line', 'The line the chat is typed in']], (v) => t.keepAt(v))
+      : text || me ? null : t.tick('As wide as the window', i.hold === 'across', (v) => t.put('hold', v ? 'across' : undefined)));
+}
+/** A text written with pictures: a strip of them cut up. */
+function digitsSide(i, t) {
+  const f = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async (e) => {
+    const x = e.target.files[0]; e.target.value = '';
+    if (!x) return;
+    const signs = prompt('Which signs are in it, from left to right? Each has the same width.', '0123456789/.%[],');
+    if (!signs) return;
+    const bmp = await createImageBitmap(x), n = [...signs].length, w = Math.floor(bmp.width / n), glyphs = {};
+    for (const [k, ch] of [...signs].entries()) {
+      // (each as wide as what is drawn in it, so that a 1 takes less room than an 8)
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: bmp.height }), g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(bmp, -k * w, 0);
+      const d = g.getImageData(0, 0, w, bmp.height).data; let x0 = w, x1 = -1;
+      for (let p = 3; p < d.length; p += 4) if (d[p] > 8) { const px = ((p - 3) / 4) % w; x0 = Math.min(x0, px); x1 = Math.max(x1, px); }
+      if (x1 < 0) { x0 = 0; x1 = Math.max(0, Math.floor(w / 3)); }
+      const s = Object.assign(document.createElement('canvas'), { width: x1 - x0 + 1, height: bmp.height });
+      s.getContext('2d').drawImage(c, -x0, 0);
+      const name = GLYPHS[ch] || ch;
+      if (/^[A-Za-z0-9]+$/.test(name)) glyphs[name] = await t.keepCanvas(s);
+    }
+    t.put('glyphs', glyphs);
+  } });
+  return h('div', { class: 'phone-pic' }, h('span', null, 'Letters of your own'), i.glyphs ? Object.values(i.glyphs).slice(0, 4).map((g) => h('img', { src: t.urlOf(g), alt: '' })) : null, t.btn(i.glyphs ? 'Another strip...' : 'From a strip...', () => f.click(), { title: 'A picture with the digits side by side, each the same width' }), f,
+    i.glyphs ? [t.number('Apart', i.gap ?? 1, (v) => t.put('gap', v, 1)), t.btn('×', () => t.change(() => { const x = t.item(); delete x.glyphs; delete x.gap; }), { class: 'quiet', title: 'Written with the font again', 'aria-label': 'Letters of your own: without them' })] : null);
+}
+
+/** A plain gauge or button drawn here, to begin from. */
+function plain(w, hh, top, foot, edge, words = '') {
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: hh }), g = c.getContext('2d'), f = g.createLinearGradient(0, 0, 0, hh);
+  f.addColorStop(0, top); f.addColorStop(1, foot); g.fillStyle = f; g.beginPath(); g.roundRect(0.5, 0.5, w - 1, hh - 1, Math.min(5, hh / 3)); g.fill(); g.strokeStyle = edge; g.stroke();
+  if (words) { g.fillStyle = '#fff'; g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(words, w / 2, hh / 2 + 0.5); }
+  return c;
+}
+const COLOURS_OF = { hp: ['#ff6b8b', '#d92d55', '#7c1430'], mp: ['#6fb4ff', '#2d6bd9', '#14317c'], exp: ['#d8f24a', '#9ab81c', '#4c5c0c'] };
+/** The pieces that can be added ready made, for `add` to put on: an object for each. */
+export const READY = {
+  button: ['A button', async (keep) => ({ name: 'Button', frames: { 0: await keep(plain(76, 24, '#5d6b7a', '#3a4552', '#222a33', 'Button')) }, over: { 0: await keep(plain(76, 24, '#7f90a3', '#50606f', '#222a33', 'Button')) }, down: { 0: await keep(plain(76, 24, '#3a4552', '#2d3641', '#222a33', 'Button')) }, does: 'inventory' })],
+  hp: ['An HP bar', (keep) => gauge('hp', keep)], mp: ['An MP bar', (keep) => gauge('mp', keep)], exp: ['An EXP bar', (keep) => gauge('exp', keep)],
+  me: ['The character', async () => ({ name: 'The character', shows: 'me' })],
+  who: ['Name and level', async () => ({ text: 'Lv.{level} {name}', font: 14, bold: true, edge: '#000000' })],
+  hpnow: ['HP in numbers', async () => ({ text: '{hp} / {maxhp}', font: 11, bold: true, align: 'center', edge: '#000000' })],
+  meso: ['Mesos', async () => ({ text: '{mesos}', font: 12, align: 'right' })],
+};
+const gauge = async (k, keep) => ({ name: `${k.toUpperCase()} bar`, frames: { 0: await keep(plain(k === 'exp' ? 600 : 200, k === 'exp' ? 8 : 16, ...COLOURS_OF[k])) }, shows: k });
+
+/** The bar as a whole: what of the game's is on it, and where its chat and quick slots are. `t`: { set(fn), choose, number, tick, btn, colour, data (the bar's settings as saved) }. */
+export function barSide(t) {
+  const B = t.data || {}, s = B.slots, c = B.chat, sub = (k, fn) => t.set((b) => fn(b[k] ??= {}));
+  const hold = (k, v) => sub(k, (x) => { const was = heldBy(x.hold, t.edge), is = heldBy(v, t.edge); x.at = [Math.round(x.at[0] + was - is), x.at[1]]; if (v) x.hold = v; else delete x.hold; });   // (it stays where it is on this screen)
+  return h('section', { class: 'group look-bar' }, h('h3', null, 'How the bar is made'),
+    t.tick('Only what I put on it', !!B.own, (v) => t.set((b) => { if (v) b.own = true; else delete b.own; })), h('p', { class: 'muted' }, 'The game’s background, gauges, name and buttons are gone, and between your pieces a click reaches the map. The chat, the quick slots and the menus stay.'),
+    t.tick('Quick slots laid out my way', !!s, (v) => t.set((b) => { if (v) b.slots = { at: [240, 460], step: [35, 34], panels: 4 }; else delete b.slots; })),
+    s ? [h('div', { class: 'look-move' }, t.number('First at', s.at[0], (v) => sub('slots', (x) => { x.at = [v, x.at[1]]; })), t.number('down', s.at[1], (v) => sub('slots', (x) => { x.at = [x.at[0], v]; })), t.number('Step right', (s.step || [35, 33])[0], (v) => sub('slots', (x) => { x.step = [v, (x.step || [35, 33])[1]]; })), t.number('down', (s.step || [35, 33])[1], (v) => sub('slots', (x) => { x.step = [(x.step || [35, 33])[0], v]; }))),
+      t.choose('How many', String(s.panels || 2), [1, 2, 3, 4].map((n) => [String(n), `${n * 8}`]), (v) => sub('slots', (x) => { x.panels = Number(v); })), t.choose('Keep to', s.hold || '', HOLDS, (v) => hold('slots', v)), h('p', { class: 'muted' }, 'Put a picture under them for how they look. The third and fourth eight have keys of their own (Q W E R, A S D F, T Y U I, G H J K), changed in Key Settings.')] : null,
+    t.tick('Chat laid out my way', !!c, (v) => t.set((b) => { if (v) b.chat = { at: [0, 536], w: 420, h: 135 }; else delete b.chat; })),
+    c ? [h('div', { class: 'look-move' }, t.number('Its line at', c.at[0], (v) => sub('chat', (x) => { x.at = [v, x.at[1]]; })), t.number('down', c.at[1], (v) => sub('chat', (x) => { x.at = [x.at[0], v]; })), t.number('Wide', c.w || 580, (v) => sub('chat', (x) => { x.w = Math.max(300, Math.min(900, v)); })), t.number('Tall', c.h || 70, (v) => sub('chat', (x) => { x.h = Math.max(26, Math.min(507, v)); }))),
+      t.choose('Keep to', c.hold || '', HOLDS, (v) => hold('chat', v)), t.colour('Behind it', c.back || 'rgba(0, 0, 0, 0.54)', (v) => { (t.live().chat ??= {}).back = v; }, c.back ? () => sub('chat', (x) => { delete x.back; }) : null), h('p', { class: 'muted' }, 'With Move, the chat and the quick slots can be dragged too.')] : null);
+}

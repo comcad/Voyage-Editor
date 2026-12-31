@@ -286,6 +286,7 @@ export async function dressing(kind, rec, size = null) {
   const pieceOf = (p) => art.piece(p)?.base || p;
   const host = {
     login: LOG, rec: () => rec, theirs: () => false, image: (url) => art.image(url), settled: (url) => art.settled(url), urlOf: (n) => `/assets/UI/${n._canvas}`, hidden: () => true, keep() {}, touched() { art.wear(rec.tree); }, redraw() {}, side() {}, picked() {}, picPicked: () => null, pickPic() {},
+    sizeOf: (path) => { const n = art.node(path, false) || art.node(path, true); return n ? [n._w, n._h] : null; },
     grownBy: (path) => { const was = art.node(path, true), now = art.node(path, false); return was && now ? [now._w - was._w, now._h - was._h] : [0, 0]; },
     keysOf: (pic) => { const e = known.get(pic) || art.piece(pic); return e ? e.parts.map((x) => x.path) : [pic]; }, pieceOf, isPiece: (p) => !!placeOf(p), nameOf: (pic) => art.piece(pic)?.name || pic,
   };

@@ -49,8 +49,12 @@ export function layBar(raw, B, edge, sizeOf, menuAt) {
       return;
     }
     if (of === 'menu') {
-      if (/backgrnd$/.test(o.p)) menu = menuAt?.(/GameMenu/.test(o.p) ? 'menu' : 'shortcut') && { from: o, to: menuAt(/GameMenu/.test(o.p) ? 'menu' : 'shortcut') };
-      out.push(menu ? { ...o, of, x: o.x + Math.round(menu.to.x + menu.to.w / 2 - menu.from.w / 2) - menu.from.x, y: o.y + menu.to.y - menu.from.h - menu.from.y } : o);
+      // (nothing on the bar opens this one: it is shown over what opens the other, or where it was, whole)
+      if (/backgrnd$/.test(o.p)) {
+        const to = menuAt?.(/GameMenu/.test(o.p) ? 'menu' : 'shortcut') || (B.own && (menuAt?.('menu') || menuAt?.('shortcut') || { x: o.x, y: o.y + o.h, w: o.w })), x = to && Math.round(to.x + to.w / 2 - o.w / 2);
+        menu = to ? { dx: (B.own ? Math.max(-edge.l, Math.min(800 + edge.r - o.w, x)) : x) - o.x, dy: to.y - o.h - o.y } : null;
+      }
+      out.push(menu ? { ...o, of, x: o.x + menu.dx, y: o.y + menu.dy } : o);
       return;
     }
     if (!B.chat) { out.push(o); return; }

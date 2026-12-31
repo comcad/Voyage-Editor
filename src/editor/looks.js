@@ -366,7 +366,7 @@ export function looksTab(host, kind = 'ui') {
     // (what is yours or was moved can be off the window: it is shown there too)
     if (win && !full && !theirs) for (const o of all) { const d = o.key ? own.boxAt(o) : o.k === 'i' ? placed(o) : win.ruleOf(o) ? win.rectOf(o) : null; if (d) { x0 = Math.min(x0, Math.max(-400, d.x)); y0 = Math.min(y0, Math.max(-400, d.y)); x1 = Math.max(x1, Math.min(screen.w + 400, d.x + d.w)); y1 = Math.max(y1, Math.min(screen.h + 400, d.y + d.h)); } }
     if (win?.spotsNow && !full && !theirs) for (const { target: t, name } of win.spotsNow()) { const b = win.spotBox(name); if (b.x !== t.at[0] || b.y !== t.at[1]) { x0 = Math.min(x0, Math.max(-400, b.x)); y0 = Math.min(y0, Math.max(-400, b.y)); x1 = Math.max(x1, Math.min(screen.w + 400, b.x + b.w)); y1 = Math.max(y1, Math.min(screen.h + 400, b.y + b.h)); } }
-    if (screen.cls === 'StatusBar') y0 = Math.max(0, Math.min(...screen.ops.map((o) => (o.k === 't' ? o.y : o.y))) - 12);
+    if (screen.cls === 'StatusBar') y0 = Math.max(0, Math.min(...screen.ops.map((o) => o.y), ...(theirs ? [] : all.filter((o) => o.key).map((o) => own.boxAt(o)?.y ?? 600))) - 12);
     const m = full ? 0 : 8;
     under.classList.toggle('full', full);
     box = { x: x0 - m, y: y0 - m, w: x1 - x0 + 2 * m, h: y1 - y0 + 2 * m };
@@ -696,11 +696,18 @@ export function looksTab(host, kind = 'ui') {
   function textBox() {
     const all = new Map(), c = rec.tree[EXTRA] || {}, mine = LOG ? c.colours || {} : everyWindow ? c.every || {} : c.windows?.[screen.cls] || {};
     for (const s of screens) if (s.cls === screen.cls) for (const [k, v] of coloursOf(s)) if (v === 'Text' || !all.has(k)) all.set(k, v);
+    const types = !LOG && (everyWindow || screen.cls === 'StatusBar');   // (what players type is no part of the picture: it has a colour of its own)
     const sample = (k) => screens.filter((s) => s.cls === screen.cls).flatMap((s) => s.ops).find((o) => o.k === 't' && o.c === k)?.t.trim().slice(0, 22) || 'A plain box';
     const put = (k, hex) => { const v = withAlpha(hex, partsOfColour(k).a), m = colourPlace(everyWindow ? null : screen.cls); if (v === k) delete m[k]; else m[k] = v; tidyColours(); art.wear(rec.tree); redraw(); };
     const rows = [...all].map(([k, what]) => { let kept = false; return h('div', { class: 'look-colour' }, h('span', { class: 'look-dot', style: { background: k }, title: `The game’s: ${k}` }),
       h('input', { type: 'color', value: partsOfColour(mine[k] || (!everyWindow && c.every?.[k]) || k).hex, 'aria-label': `${what} ${k}`, oninput: (e) => { if (!kept) { keep(); kept = true; } put(k, e.target.value); }, onchange: () => touched() }),
       h('span', null, what === 'Text' ? sample(k) : 'A plain box'), k in mine ? btn('×', () => { keep(); delete mine[k]; tidyColours(); touched(); }, { class: 'quiet', title: 'Back to the game’s', 'aria-label': 'Back to the game’s' }) : null); });
+    if (types) {
+      let kept = false;
+      const now = mine.typed || (!everyWindow && c.every?.typed) || mine['#000000'] || (!everyWindow && c.every?.['#000000']) || '#000000', set = (v) => { const m = colourPlace(everyWindow ? null : screen.cls); if (v) m.typed = v; else delete m.typed; tidyColours(); };
+      rows.unshift(h('div', { class: 'look-colour' }, h('span', { class: 'look-dot', style: { background: '#000000' }, title: 'The game’s: #000000' }), h('input', { type: 'color', value: partsOfColour(now).hex, 'aria-label': 'What players type', oninput: (e) => { if (!kept) { keep(); kept = true; } set(e.target.value); }, onchange: () => touched() }),
+        h('span', null, everyWindow ? 'What players type, in any window' : 'What players type in the chat bar'), mine.typed ? btn('×', () => { keep(); set(null); touched(); }, { class: 'quiet', title: 'Back to the game’s', 'aria-label': 'Back to the game’s' }) : null));
+    }
     return h('details', { class: 'look-box', open: boxes.text, ontoggle: (e) => { boxes.text = e.target.open; } }, h('summary', null, 'Text colours'),
       rows.length ? [LOG ? null : h('div', { class: 'segmented', role: 'group', 'aria-label': 'Where' }, [[false, 'This window'], [true, 'Every window']].map(([v, name]) => h('button', { type: 'button', class: v === everyWindow ? 'on' : null, 'aria-pressed': v === everyWindow, onclick: () => { everyWindow = v; drawSide(); } }, name))),
         h('p', { class: 'muted' }, LOG ? 'The colours the login writes in, on all of its screens. Words that are part of a picture are changed with the picture.' : everyWindow ? 'What is written in one of these colours in any window is written in yours.' : 'The colours this window writes in. Text that is part of a picture is changed with the picture.'), rows] : h('p', { class: 'muted' }, 'Nothing is written in this one: its words are pictures.'));

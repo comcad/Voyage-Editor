@@ -39,7 +39,8 @@ export function windowUi(host) {
     s.laid = key;
     const over = (does) => { const i = Object.values(partOf(s)?.pictures || {}).find((x) => x.does === does), b = i && boxOf(pen, i, 0, { w: 800, h: 600, edge: e }); return b && { ...b, x: b.x - 0 }; };
     s.ops = layBar(s.raw, B, e, (p) => host.sizeOf?.(p), over);
-    s.front = s.ops.length; s.ui = B?.own ? 0 : s.ops.findIndex((o) => !(o.k === 'i' && isGround(s, o.w, o.h))); if (s.ui < 0) s.ui = s.ops.length;
+    const menus = B?.own ? s.ops.findIndex((o) => o.of === 'menu' || o.of === 'list') : -1;   // (a menu is over all there is on a look's own bar)
+    s.front = menus < 0 ? s.ops.length : menus; s.ui = B?.own ? 0 : s.ops.findIndex((o) => !(o.k === 'i' && isGround(s, o.w, o.h))); if (s.ui < 0) s.ui = s.ops.length;
   }
   const isQuick = (o) => !o.of && o.x >= 647 && o.y >= 449 && (o.k === 't' ? o.y : o.y + o.h) <= 529 && isBar();
   /** How far a drawing is from where it was recorded: with the board it is on, or beside the bar on a wide screen. */

@@ -353,6 +353,12 @@ export class CustomStore {
   /** The draft becomes what players get. */
   publish(k, id) {
     this.checkId(k, id);
+    const fresh = k === 'locale' && !this.state(k, id).live;
+    const out = this.putLive(k, id);
+    if (fresh) this.localeCame(id);
+    return out;
+  }
+  putLive(k, id) {
     if (k === 'cash') { if (this.putEntry(id)) this.changed(); return this.state(k, id); }
     const text = (() => { try { return fs.readFileSync(this.draftFile(k, id)); } catch { return null; } })();
     if (!text && this.packOf(k, id)) { this.setOn(this.packNumbers(k, id), true); this.changed(); return this.state(k, id); }   // (imported, and not changed: as it came)

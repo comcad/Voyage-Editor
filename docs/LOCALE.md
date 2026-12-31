@@ -48,7 +48,7 @@ The first of these that is published:
 
 1. `?lang=pt-BR` in the address
 2. What they picked in the game: **System Options**, **LANGUAGE** (there once a language is published)
-3. The one everybody starts in
+3. The one everybody starts in: the language published last, or none when you untick **Everybody starts in it**
 4. Their browser's language
 5. English
 

@@ -193,7 +193,7 @@ export function localeTab(host) {
       await api(url('/publish'), { method: 'POST', body: {} }); await reload();
       await dialog('It is published', (close) => [
         h('p', null, english() ? 'The game says what you wrote.' : `Players can play in ${l.name}.`), h('p', null, 'They have it the next time they open or reload the game. Nothing has to be restarted.'),
-        english() ? null : h('p', null, 'Whose browser is in that language gets it by itself. Anyone else picks it in the game: Menu, System Options, Language.'),
+        english() ? null : h('p', null, 'Who wants another one, English too, picks it in the game: Menu, System Options, Language.'),
         english() ? null : h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: lang().first, onchange: (e) => first(e.target.checked) }), `Everybody starts in ${l.name}, unless they pick another`),
         h('div', { class: 'dialog-foot' }, h('button', { type: 'button', class: 'primary', onclick: () => close(true) }, 'OK'))]);
     } catch (e) { say(e); }

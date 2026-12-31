@@ -95,6 +95,8 @@ export function addLocales(CustomStore, { readJson, writeFile, bad, KINDS }) {
     localeFirst() { return Number(readJson(path.join(this.dir, KINDS.locale.dir, FIRST_FILE))?.id) || 0; },
     /** Which language everybody starts in who picked none (0: their browser's). It counts at once. */
     setLocaleFirst(id) { writeFile(path.join(this.dir, KINDS.locale.dir, FIRST_FILE), JSON.stringify({ id: Number(id) || 0 }), true); this.changed(); },
+    /** A language was published that wasn't: from then on everybody starts in it, until they pick another or this is changed. */
+    localeCame(id) { if (id !== ENGLISH) this.setLocaleFirst(id); },
     /** The languages there are, the game's own first: [{ id, name, code, draft, live, waits, done, came, first }], and how many texts there are of each part. */
     localeList() {
       const all = this.localeTexts(), own = this.own('locale'), first = this.localeFirst(), parts = {};

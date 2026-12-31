@@ -96,6 +96,7 @@ for (const [r, list] of Object.entries(SHOWN)) for (const l of list.split('|')) 
   if (!fs.readFileSync(path.join(client, 'src', `${r}.js`), 'utf8').includes(l.replaceAll("'", "\\'")) && !fs.readFileSync(path.join(client, 'src', `${r}.js`), 'utf8').includes(l)) console.warn(`${r} no longer says "${l}"`);
   else drawn.add(l, r);
 }
+drawn.add('{1} is', 'ui/hud/notifier');   // (somebody you know, over "logged in.")
 
 const out = { scripts: [...scripts.m], server: [...words.m], client: [...drawn.m] };
 fs.writeFileSync(path.join(here, 'own', 'words.json'), `{\n${Object.entries(out).map(([k, l]) => `${JSON.stringify(k)}: [\n${l.map((e) => JSON.stringify(e)).join(',\n')}\n]`).join(',\n')}\n}\n`);

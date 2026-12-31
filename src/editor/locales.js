@@ -21,13 +21,13 @@ export const PARTS = [
   ['use', 'Use items', 'Potions, scrolls, stars, arrows', [['String/Consume.img']]],
   ['setup', 'Set-up items', 'Chairs and the like', [['String/Ins.img']]],
   ['etc', 'Etc items', 'What monsters drop, what quests need', [['String/Etc.img']]],
-  ['cash', 'Cash items', 'What the Cash Shop sells to use', [['String/Cash.img']]],
+  ['cash', 'Cash items', 'What the Cash Shop sells to use, and its categories', [['String/Cash.img'], ['Etc/Category.img', some('Name')]]],
   ['pets', 'Pets', 'Their names, and what they say', [['String/Pet.img'], ['String/PetDialog.img']]],
   ['looks', 'Hair and faces', 'What they are called', [['String/Eqp.img', (k, p) => p[1] === 'Face' || p[1] === 'Hair']]],
   ['skills', 'Skills', 'Names, descriptions, and each level', [['String/Skill.img']]],
   ['maps', 'Maps', 'Names of maps and streets', [['String/Map.img']]],
   ['mobs', 'Monsters', 'Names, and the Monster Book', [['String/Mob.img'], ['String/MonsterBook.img', some('episode')]]],
-  ['npcs', 'NPCs', 'Names, and what they say as you walk by', [['String/Npc.img']]],
+  ['npcs', 'NPCs', 'Names, what they say as you walk by, and the lines you pick when they offer more than one thing', [['String/Npc.img'], ['Etc/ScriptInfo.img']]],
   ['quests', 'Quests', 'The quest log: names and what is to be done', [['Quest/QuestInfo.img', (k) => !['showLayerTag', 'timerUI'].includes(k)], ['Etc/QuestCategory.img']]],
   ['questtalk', 'Quest talk', 'What NPCs say as a quest is given and handed in', [['Quest/Say.img']]],
   ['talk', 'NPC talk', 'What NPCs, portals and events say, from the server’s scripts', [[SERVER]], 'scripts'],
@@ -35,7 +35,7 @@ export const PARTS = [
   ['client', 'Windows and messages', 'The client’s own words: questions, buttons, notices', [[CLIENT]], 'client'],
   ['hints', 'Hints and tips', 'What shows under the mouse, and the tips in the chat', [['String/ToolTipHelp.img'], ['Etc/Tips.img', (k) => /^\d+$/.test(k)]]],
   ['events', 'Events', 'Monster Carnival’s skills, the OX quiz, Maple Life', [['Skill/MCSkill.img', some('name', 'desc')], ['Skill/MCGuardian.img', some('name', 'desc')], ['Etc/OXQuiz.img', some('q', 'd')], ['String/GLcloneC.img']]],
-  ['papers', 'Rules and agreements', 'Terms of use, changing a name or a world', [['String/EULA.img'], ['String/NameChange.img'], ['String/TransferWorld.img']]],
+  ['papers', 'Rules and agreements', 'Terms of use, changing a name or a world, a blocked account', [['Etc/BlockReason.img', some('msg')], ['String/EULA.img'], ['String/NameChange.img'], ['String/TransferWorld.img']]],
 ].map(([id, name, about, files, from]) => ({ id, name, about, files, from }));
 export const PART = Object.fromEntries(PARTS.map((p) => [p.id, p]));
 export const FILES = [...new Set(PARTS.flatMap((p) => p.files.map(([f]) => f)))];

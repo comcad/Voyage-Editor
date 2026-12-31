@@ -8668,6 +8668,7 @@
 ["Grade","ui/social/userlist"],
 ["Enter the Guild Union notice.","ui/social/userlist"],
 ["Unknown","ui/social/userlist"],
-["ETC","ui/social/userlist"]
+["ETC","ui/social/userlist"],
+["{1} is","ui/hud/notifier"]
 ]
 }

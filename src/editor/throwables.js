@@ -23,6 +23,8 @@ export const isThrowable = (id) => thrownKind(id) !== '';
 export const rechargesAnyway = (id) => ['star', 'bullet', 'fire', 'ice'].includes(thrownKind(id));
 /** Whether a stack of it stays when it runs out, to be filled again at a shop. */
 export const recharges = (id, info) => (THROWN[thrownKind(id)]?.cover ? false : info?.rechargeable === undefined ? rechargesAnyway(id) : Number(info.rechargeable) !== 0);
+/** Whether two stacks of it never become one, rechargeable or not (the game server goes by the same): only the game's own arrows are put together. */
+export const staysApart = (id, info) => rechargesAnyway(id) || Number(id) % 1000 >= 100 || info?.rechargeable !== undefined;
 /** What one costs to fill up when nobody has said, and the least the game counts (it goes by 1/32 of a meso). */
 export const UNIT_PRICE = 0.3, LEAST_UNIT = 1 / 32;
 /** Says whether it can be: what is as usual isn't written down. */

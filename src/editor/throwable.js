@@ -25,7 +25,7 @@ import { sellPanel } from './petextras.js';
 import { lookOf, model } from './playerstage.js';
 import { iconFrom } from './chair.js';
 import { plainEffect } from './effectitems.js';
-import { LEAST_UNIT, THROWN, UNIT_PRICE, recharges, setRecharges, thrownKind } from './throwables.js';
+import { LEAST_UNIT, THROWN, UNIT_PRICE, recharges, setRecharges, thrownKind, staysApart } from './throwables.js';
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), isPic = (v) => isObj(v) && typeof v._canvas === 'string';
 const numbered = (o) => Object.keys(isObj(o) ? o : {}).filter((k) => /^\d+$/.test(k)).sort((a, b) => a - b);
@@ -216,7 +216,7 @@ export function throwableEditor(c) {
     if (sort.cover) return h('p', { class: 'muted' }, `It is only how the ${sort.cover} they throw look: it is never used up, so there is nothing to recharge.`);
     const now = recharges(rec.id, info);
     return h('div', { class: 'form-group' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: now, 'data-key': 'rechargeable', onchange: (ev) => { setRecharges(rec.id, info, ev.target.checked); did(); } }), 'Rechargeable'),
-      h('p', { class: 'muted' }, now ? 'A stack that runs out stays in the inventory, and any shop fills it up again. Stacks of it are never put together or split.' : 'A stack that runs out is gone. Stacks of it are put together and split like potions.'),
+      h('p', { class: 'muted' }, `${now ? 'On: a stack that runs out stays in the inventory, and any shop fills it up again.' : 'Off: a stack that runs out is gone, and shops can’t fill it up.'} ${staysApart(rec.id, info) ? 'Two stacks never merge into one, on or off.' : 'Stacks of the game’s own arrows merge, as they always did.'}`),
       now ? num(info, 'unitPrice', 'Filling up, each', 'What a shop asks for each one it fills up. The game counts it in 1/32 of a meso', 'mesos', UNIT_PRICE, 'any') : null);
   }
   function draw() {

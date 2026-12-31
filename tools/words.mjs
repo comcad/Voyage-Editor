@@ -39,6 +39,10 @@ for (const [r, s] of files(path.join(server, 'src/main/java'), '.java')) {
     for (const l of linesIn(t.text.replace(/%[-,.\d]*[sdf]/g, () => `{${n++}}`))) if (/\s/.test(l) || /^[A-Z].*[.!?]$/.test(l)) words.add(l, r.split('/').pop().slice(0, -5));
   }
 }
+// (what is sent from a table, the Monster Carnival's notices, and the greeting config.yaml gives each world)
+for (const t of textsIn(fs.readFileSync(path.join(server, 'src/main/java/client/FamilyEntitlement.java'), 'utf8'))) for (const l of linesIn(t.text)) if (/\s/.test(l)) words.add(l, 'FamilyEntitlement');
+for (const t of textsIn(fs.readFileSync(path.join(server, 'src/main/java/constants/string/LanguageConstants.java'), 'utf8').match(/lang = Language\.LANG_ENG[\s\S]*?\n\s*\n/)?.[0] || '')) for (const l of linesIn(t.text)) if (/\s/.test(l)) words.add(l, 'MonsterCarnival');
+words.add('Welcome to {1}!', 'config.yaml');
 
 // ---------------------------------------------------------------- the client's own words
 const DRAWN = /^(?:uiText|text|tipText|small|label|title|notice|say|line|wrapText|richText|wrap|modal|toast|confirm|ask|alert|button|row|head|note|tell|chat|addLine|error|status|log|classed|el|h|overlayText|sheet|item|btn|check|choice|section|field|tab|message|sys|system|warn|fail|ok|msg|print|show\w*|draw\w*|open\w*|start\w*|add\w*|push|set\w*)$/i;
@@ -59,6 +63,38 @@ for (const [r, s] of files(path.join(client, 'src'), '.js')) {
       if (phrase ? /[A-Z.!?,:%]/.test(l) || said : said && /^[A-Z][A-Za-z.!?' ]+[:.!?]?$/.test(l) && !/^[A-Z]?[a-z]+[A-Z]/.test(l)) if (!/^[a-z][\w-]*(?: [a-z][\w-]*)*$/.test(l) && !/^(?:Arial|Bt[A-Z]|Escape|Enter|Shift|Control|Tab|Backspace|Arrow\w+|Key[A-Z]|Digit\d|Space)/.test(l)) drawn.add(l, r.slice(0, -3));
     }
   }
+}
+
+// Words by themselves that stand in tables, so that nothing beside them tells they are shown: by the file they are in.
+const SHOWN = {
+  "data/data": "Warrior|Fighter|Crusader|Hero|Page|Paladin|Spearman|Magician|Wizard (F/P)|Mage (F/P)|Wizard (I/L)|Mage (I/L)|Cleric|Priest|Bishop|Bowman|Hunter|Ranger|Bowmaster|Crossbowman|Sniper|Marksman|Thief|Assassin|Hermit|Bandit|Shadower|Pirate|Brawler|Marauder|Buccaneer|Gunslinger|Outlaw|Corsair|Evan|Aran|Swordman|Archer|Rogue|Equip|Set-up|Cash|Accessory|Weapon|Face|Hair",
+  "input/controls": "Cross|Circle|Square|Triangle|Share|Options|D-pad|Equipment|Ability|Skill|Buddy|Messenger|Quest|Shortcut|Helper|Sit|Attack|Jump",
+  "items/cash-items": "Enter a note.",
+  "items/inventory": "Success|Failure",
+  "social/trade": "Enter the title of your shop.|Enter the title of your store.",
+  "ui/cash/mts": "Sold|Purchased|Cancelled|Exhibit|Bid|Wanted|Auction|All",
+  "ui/cash/cashshop/catalog": "Package",
+  "ui/cash/cashshop/dialogs": "None",
+  "ui/cash/owl": "HAT|EARRING|TOP|BOTTOM|GLOVE|SHOES|SHIELD|CAPE|Potion|Summon|Ore|DAGGER|WAND|STAFF|SPEAR|BOW|CROSSBOW|CLAW|KNUCKLE|GUN",
+  "ui/hud/notifier": "Arrived!",
+  "ui/hud/statusbar": "ITEMS|EQUIP|STATS|SKILLS|QUESTS|BUDDY|PARTY|GUILD|MONSTERBOOK|MESSENGER|MEDAL|WORLDMAP|MINIMAP|KEYS|CASHSHOP|Shop|Claim",
+  "ui/login/login-scene": "Info|Orient|January|February|March|April|May|June|July|August|September|October|November|December|Coat|Longcoat|Pants|Shoes",
+  "ui/login/login-ui": "Enter the PIN again.|Enter PIN|Enter PIC|Skin|Top|Bottom",
+  "ui/mobile/mobilehud": "Items|Skills|Quests|Stats|Medals|Community|Buddies",
+  "ui/mobile/mobilesheets": "Accuracy|Avoidability|Hands|Cap|Forehead|Ring|Eye|Earrings|Cape|Pendant|Shield|Gloves|Belt|Completed|Inventory|Basic|Job|General|Challenge|Event|Special|Episode|Drops|Alliance|Blacklist|Note|Block|Unblock|Delete|Expel|Notice|Add|Leader|Senior's Senior|Senior|You|Junior|Junior's Junior|Friends|Functions|Macros|Equipped|Name|Fame|Auto (STR)|Auto (DEX)|Auto|Off|Controller|Function|Juniors|Reputation|Today's Rep|Not started|In progress|Obtained|Find NPC|Cover|The book's cover|More cards open more pages|Summary|Rewards",
+  "ui/mobile/mobileskins": "Must|Buy|Recharge|Sell|Storage|Waiting...|Empty|Incomplete|Pets|Mount|Cards",
+  "ui/npc/dialogs": "STR :|DEX :|INT :|LUK :|HP :|MP :|ACCURACY :|AVOIDABILITY :|HANDS :|SPEED :|JUMP :|OVERALL|RING|PENDANT|BELT|SADDLE|FASTEST|FASTER|FAST|NORMAL|SLOW|SLOWER|SLOWEST|PERMANENT",
+  "ui/player/keyconfig-tabs": "On|Small|Medium|Large|X-Large|Huge|Opacity",
+  "ui/social/claim": "Advertising|Fraud",
+  "ui/social/family": "Enter the family precepts.",
+  "ui/social/memo": "NOTE(S).",
+  "ui/social/newyear": "SYSTEM|YOU",
+  "ui/social/social": "Animal|Plant|Pattern|Letter",
+  "ui/social/userlist": "none|Master|Jr.Master|Member|Grade|Enter the Guild Union notice.|Unknown|ETC",
+};
+for (const [r, list] of Object.entries(SHOWN)) for (const l of list.split('|')) {
+  if (!fs.readFileSync(path.join(client, 'src', `${r}.js`), 'utf8').includes(l.replaceAll("'", "\\'")) && !fs.readFileSync(path.join(client, 'src', `${r}.js`), 'utf8').includes(l)) console.warn(`${r} no longer says "${l}"`);
+  else drawn.add(l, r);
 }
 
 const out = { scripts: [...scripts.m], server: [...words.m], client: [...drawn.m] };

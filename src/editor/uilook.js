@@ -136,7 +136,7 @@ const PIECE = {
   move: pair(-2000, 2000), hide: truth(true), size: range(25, 400), see: range(0, 1), flip: truth(true), ink: colour, edge: colour, font: range(6, 72), bold: [(v) => typeof v === 'boolean', 'true or false'], face: LOGIN_ITEM.face, align: [(v) => ['left', 'center', 'right'].includes(v), 'left, center or right'], say: words(200),
 };
 /** What a picture or a text of yours can be on a window, beside what it can on a login screen (loginart.js). */
-const SMART = { at: one(['sky', 'back', 'front', ...MENUS]), frames: LOGIN_ITEM.frames, over: LOGIN_ITEM.frames, down: LOGIN_ITEM.frames, does: one(DOES), when: one(WHEN), hold: one(['left', 'right', 'across', 'log', 'line']), align: one(['center', 'right']), shows: one(['hp', 'mp', 'exp', 'me']), gap: whole(-20, 40), part: one(['small', 'full', 'worn', 'pet']),
+const SMART = { at: one(['sky', 'back', 'front', ...MENUS]), frames: LOGIN_ITEM.frames, over: LOGIN_ITEM.frames, down: LOGIN_ITEM.frames, does: one(DOES), when: one(WHEN), hold: one(['left', 'right', 'across', 'log', 'line']), align: one(['center', 'right']), shows: [(v) => typeof v === 'string' && v.length <= 60 && /^(?:hp|mp|exp|me|(?:icon:)?[a-z]+(?:\.[a-z0-9]+)*)$/.test(v), 'hp, mp, exp, me, one of the game’s values (docs/JSON.md), or "icon:" and one'], gap: whole(-20, 40), part: one(['small', 'full', 'worn', 'pet']),
   glyphs: [(v) => isObj(v) && Object.keys(v).length > 0 && Object.entries(v).every(([k, f]) => /^(?:[A-Za-z0-9]|slash|dot|percent|open|close|comma|space)$/.test(k) && picture[0](f)), '{ "0": a picture of yours, "1": ..., "slash", "dot", "percent", "open", "close", "comma", "space" }'] };
 /** What the bar as a whole can be told (lookrules.js: readBar). */
 const HOLD = one(['left', 'right']), BAR = { own: truth(true), slots: null, chat: null }, BAR_SLOTS = { at: pair(-4000, 4000), step: pair(16, 200), panels: whole(1, 4), hold: HOLD }, BAR_CHAT = { at: pair(-4000, 4000), w: whole(300, 900), h: whole(26, 507), hold: HOLD, back: colour };
@@ -164,7 +164,7 @@ function placesProblem(all) {
   if (!isObj(all)) return `${COLOURS} / places has to be { ... }.`;
   for (const [w, p] of Object.entries(all)) {
     const at = `${COLOURS} / places / ${w}`;
-    const why = saysOf(PLACE, p, at) || (p.pictures !== undefined && eachProblem(p.pictures, ITEM, `${at} / pictures`, (r, here) => ((r.shows === 'me' ? r.frames || r.text !== undefined : !r.frames === (r.text === undefined)) ? `${here} has to have either frames or text${r.shows === 'me' ? ', and none when it shows me' : ''}.` : null))) || (p.bar !== undefined && barProblem(p.bar, `${at} / bar`, w)) || (p.pieces !== undefined && piecesProblem(p.pieces, `${at} / pieces`)) || (p.layers !== undefined && layersProblem(p.layers, `${at} / layers`));
+    const why = saysOf(PLACE, p, at) || (p.pictures !== undefined && eachProblem(p.pictures, ITEM, `${at} / pictures`, (r, here) => ((/^(me$|icon:)/.test(r.shows || '') ? r.frames || r.text !== undefined : !r.frames === (r.text === undefined)) ? `${here} has to have either frames or text${/^(me$|icon:)/.test(r.shows || '') ? ', and none when it shows me' : ''}.` : null))) || (p.bar !== undefined && barProblem(p.bar, `${at} / bar`, w)) || (p.pieces !== undefined && piecesProblem(p.pieces, `${at} / pieces`)) || (p.layers !== undefined && layersProblem(p.layers, `${at} / layers`));
     if (why) return why;
   }
   return null;

@@ -170,6 +170,23 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
 .form > label.check { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .form input[type="number"] { width: 110px; }
 .form > label > input[type="text"], .form > label > input[type="number"], .form > label > select { width: 100%; }
+.value-pick { display: grid; gap: 10px; }
+.value-cols { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; height: min(56vh, 520px); }
+.value-groups, .value-list { overflow: auto; display: flex; flex-direction: column; gap: 1px; }
+.value-groups button, .value-row { flex: none; text-align: left; border: 0; background: none; border-radius: 5px; padding: 6px 9px; }
+.value-groups button:hover, .value-row:hover:not(:disabled) { background: var(--wash); }
+.value-groups button.on { background: var(--wash); font-weight: 600; }
+.value-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.value-which { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.value-which label { display: flex; gap: 6px; align-items: center; }
+.value-which input { width: 5em; }
+.value-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) minmax(0, 40%); gap: 10px; align-items: center; }
+.value-kind { width: 18px; height: 18px; border-radius: 4px; background: var(--wash); display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+.value-kind.text::before { content: 'T'; }
+.value-kind.bar::before { content: ''; width: 12px; height: 5px; border-radius: 2px; background: linear-gradient(90deg, #d92d55 60%, #0003 60%); }
+.value-kind.icon::before { content: ''; width: 11px; height: 11px; border-radius: 3px; background: #2f9fbe; }
+.value-now { color: var(--muted, #777); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+@media (max-width: 640px) { .value-cols { grid-template-columns: 1fr; height: auto; } .value-groups { flex-direction: row; } .value-list { max-height: 45vh; } }
 .pick-list { display: grid; max-height: 50vh; overflow: auto; }
 .pick-list button, .menu-list > button, .back-list button { text-align: left; border: 0; background: none; border-radius: 4px; padding: 6px 8px; }
 .pick-list button:hover, .menu-list > button:hover, .back-list button:hover { background: var(--wash); }

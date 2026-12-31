@@ -8,9 +8,10 @@
  */
 import { h, fill, toast, dialog } from './ui.js';
 import { COLOURS, LOGIN, LOGIN_STEPS } from './uilook.js';
-import { W, H, screenOf, hasSky, hasScenery, drawBehind, drawItem, boxOf, layerOf, moves, viewOf, MENUS } from './loginart.js';
+import { W, H, screenOf, hasSky, hasScenery, drawBehind, drawItem, boxOf, layerOf, moves, viewOf, isIcon, MENUS } from './loginart.js';
 import { isGround } from './lookrules.js';
-import { smartSide, READY, SAMPLE, drawFigure, doings, menuButton } from './lookbar.js';
+import { askValue, drawIconFor, nameOfValue, sampleOf } from './lookvalues.js';
+import { smartSide, READY, valueBar, SAMPLE, drawFigure, doings, menuButton } from './lookbar.js';
 import { matesOf, pagesOf, tabOfItem } from './looktabs.js';
 import { partsOfColour, withAlpha } from './uiart.js';
 import { musicList, importTrack, playButton, trackLength } from './music.js';
@@ -33,7 +34,7 @@ export function loginUi(host) {
   const entries = new Map(), t0 = performance.now(), probe = document.createElement('canvas').getContext('2d');
   const data = () => (isObj(host.rec()?.tree[FILE]) ? host.rec().tree[FILE] : {}), file = () => (host.rec().tree[FILE] ??= {});
   /** The screen as it is sized. */
-  const told = { ...SAMPLE, me: drawFigure, hot: (i) => host.hotOf?.(i), when: (k) => host.isSo?.(k) ?? true };
+  const told = { ...SAMPLE, value: sampleOf, part: () => 0.62, icon: (ctx, k) => drawIconFor(ctx, k, () => host.redraw()), me: drawFigure, hot: (i) => host.hotOf?.(i), when: (k) => host.isSo?.(k) ?? true };
   const view = () => (UI ? { w: screen?.w || W, h: screen?.h || H, z: host.zoomOf?.() || 1, ox: 0, oy: 0, plain: true, edge: host.edgeOf?.(), part: host.partOf?.(), tab: host.openPage?.() ? 0 : host.openTab?.() ?? 1, page: host.openPage?.() || 0, on: host.menuOn?.(), live: told } : viewOf(host.theirs() ? null : data()));
   const stepOf = (s) => (UI ? winKey(s) : s.step === 'create' ? RACE[s.id.split('.')[2]] || 'explorer' : s.step);
   const image = (n) => (n?._canvas ? host.image(host.urlOf(n)) : null), now = () => performance.now() - t0;
@@ -255,7 +256,7 @@ export function loginUi(host) {
     return h('section', { class: 'group look-piece' }, h('h3', null, nameOfItem(i)), h('p', { class: 'muted' }, `On ${partName(sel.part)}${n > 1 ? `. ${n} pictures, one after the other` : ''}.`),
       i.text !== undefined ? [h('label', { class: 'look-word' }, 'Text', h('textarea', { rows: 3, value: i.text, maxLength: 500, oninput: (e) => text.on(e.target.value), onchange: text.done })), colour('Colour', i.ink || '#ffffff', (c) => { item().ink = c; }), colour('Outline', i.edge, (c) => { item().edge = c; }, () => put('edge')), slide('Letters', i.font || 14, 8, 96, ' px', (v) => { item().font = v; }),
         choose('Font', i.face || 'Arial', FACES.map((f) => [f, f]), (v) => put('face', v, 'Arial')), tick('Bold', !!i.bold, (v) => put('bold', v, false))]
-        : i.shows === 'me' ? null : h('div', { class: 'phone-pic' }, h('span', null, 'Picture'), h('img', { src: host.urlOf(first(i.frames)), alt: '' }), btn('Use a picture...', () => picked((f) => put('frames', f))), fileButton('From a file...', (f) => put('frames', f)), n < MOST_FRAMES ? btn('Add a frame...', () => picked((f) => put('frames', { ...i.frames, [n]: { ...f[0], delay: 150 } })), { title: 'Shown after the ones it has, over and over' }) : null),
+        : i.shows === 'me' || isIcon(i) ? null : h('div', { class: 'phone-pic' }, h('span', null, 'Picture'), h('img', { src: host.urlOf(first(i.frames)), alt: '' }), btn('Use a picture...', () => picked((f) => put('frames', f))), fileButton('From a file...', (f) => put('frames', f)), n < MOST_FRAMES ? btn('Add a frame...', () => picked((f) => put('frames', { ...i.frames, [n]: { ...f[0], delay: 150 } })), { title: 'Shown after the ones it has, over and over' }) : null),
       n > 1 ? slide('Each frame', i.frames[0].delay || 100, 20, 1000, ' ms', (v) => { for (const f of Object.values(item().frames)) f.delay = v; }) : null,
       h('div', { class: 'look-move' }, number('Right', i.x || 0, (v) => put('x', v)), number('down', i.y || 0, (v) => put('y', v)), h('span', { class: 'muted' }, 'pixels, or drag it')),
       slide('Size', Math.round(i.size || 100), 5, 400, '%', (v) => { item().size = v; }), slide('Solid', Math.round((i.see ?? 1) * 100), 0, 100, '%', (v) => { item().see = v / 100; }),
@@ -308,6 +309,13 @@ export function loginUi(host) {
     change(() => { if (v) i.hold = v; else delete i.hold; if (v === 'across') { i.x = 0; return; } const is = boxOf(probe, { ...to, x: i.x || 0 }, 0, view()); if (was && is && to.hold !== 'across') { i.x = Math.round((i.x || 0) + was.x - is.x); i.y = Math.round((i.y || 0) + was.y - is.y); } });
   }
   async function addReady(k, at = null) { const i = await READY[k][1](host.keepCanvas), V = view(), f = i.frames?.[0]; add({ at: 'front', ...i, x: Math.round((at?.[0] ?? V.w / 2) - (f?._w || 0) / 2), y: Math.round(at ? at[1] - (f?._h || 14) / 2 : screen.deep ? V.h - 40 : V.h / 3) }); }
+  /** Something of the game's put on: as text, a bar that fills, or its picture. */
+  async function addValue(at = null) {
+    const r = await askValue();
+    if (!r) return;
+    const V = view(), i = r.kind === 'icon' ? { name: r.name, shows: `icon:${r.key}` } : r.kind === 'bar' ? await valueBar(r.key, r.name, host.keepCanvas) : { name: r.name, text: `{${r.key}}`, font: 12, ink: '#ffffff', edge: '#000000' }, f = i.frames?.[0], w = f?._w || 32, hh = f?._h || (r.kind === 'icon' ? 32 : 14);
+    add({ at: 'front', ...i, x: Math.round((at?.[0] ?? V.w / 2) - w / 2), y: Math.round(at ? at[1] - hh / 2 : screen.deep ? V.h - 40 : V.h / 3) });
+  }
   const addText = (at = null) => { const V = view(); add({ text: 'Text', x: Math.round((at?.[0] ?? V.w / 2) - 16), y: Math.round(at ? at[1] - 7 : screen.deep ? V.h - 40 : V.h / 3), font: 14, bold: true, edge: '#000000', at: 'front' }); };
   /** Everything there is to add, for a list of buttons: [what it is, what it is for, fn]; `at`: the middle of what it is put on. */
   const openMenu = () => Object.keys((UI && view().on) || {})[0] || null;
@@ -321,7 +329,7 @@ export function loginUi(host) {
     const has = { name: words, does: opens.value, frames: of.normal, over: of.mouseOver, down: of.pressed };
     if (i) change(() => Object.assign(item(), has)); else add({ ...has, ...host.menuRow(), at: menu });
   }
-  const addList = (at = null) => [...(host.canTab?.() ? [['A tab', 'It turns to a page of your own, to one of the window’s tabs or to some of the chat', () => host.addTab()]] : []), ...(openMenu() ? [['A button for this menu', 'It looks like the ones that are there: you say what is on it and what it opens', () => menuRow()]] : []), ['A picture of mine', 'From Pictures, or drawn there', () => picked((f) => addFrames(f, at?.[0], at?.[1]))], ['A picture from a file', 'PNG, JPG, or a GIF that moves', () => { const f = h('input', { type: 'file', accept: 'image/*', onchange: async () => { const x = f.files[0]; if (!x) return; try { const v = await framesOf(x); if (v) addFrames(v, at?.[0], at?.[1]); } catch (e) { toast(`${x.name} could not be used: ${e.message}`, true); } } }); f.click(); }],
+  const addList = (at = null) => [...(UI ? [['Something from the game', 'Any stat, item, skill, quest, pet, party member...: as text, a bar that fills or its picture', () => addValue(at)]] : []), ...(host.canTab?.() ? [['A tab', 'It turns to a page of your own, to one of the window’s tabs or to some of the chat', () => host.addTab()]] : []), ...(openMenu() ? [['A button for this menu', 'It looks like the ones that are there: you say what is on it and what it opens', () => menuRow()]] : []), ['A picture of mine', 'From Pictures, or drawn there', () => picked((f) => addFrames(f, at?.[0], at?.[1]))], ['A picture from a file', 'PNG, JPG, or a GIF that moves', () => { const f = h('input', { type: 'file', accept: 'image/*', onchange: async () => { const x = f.files[0]; if (!x) return; try { const v = await framesOf(x); if (v) addFrames(v, at?.[0], at?.[1]); } catch (e) { toast(`${x.name} could not be used: ${e.message}`, true); } } }); f.click(); }],
     ['Text', 'Words of your own, in any size and colour', () => addText(at)], ...(UI ? Object.entries(READY).filter(([k]) => k !== 'button' || !openMenu()).map(([k, [name, , about]]) => [name, about || '', () => addReady(k, at)]) : [])];
   /** Pictures and texts of your own, on a window. */
   function addSide() {

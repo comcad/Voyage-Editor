@@ -5,7 +5,8 @@
  * Used by lookpieces.js for the page and for the AI tools.
  */
 import { h } from './ui.js';
-import { DOES, WHEN, GLYPHS } from './loginart.js';
+import { DOES, WHEN, GLYPHS, isIcon } from './loginart.js';
+import { askValue, nameOfValue } from './lookvalues.js';
 import { heldBy } from './lookrules.js';
 
 /** What a character is told to be while a look is made. */
@@ -74,7 +75,7 @@ export function layBar(raw, B, edge, sizeOf, menuAt) {
 // ---------------------------------------------------------------- beside it
 const DOES_NAMES = { inventory: 'Item window', equip: 'Equipment', stat: 'Stats', skill: 'Skills', quest: 'Quests', questalarm: 'Quest helper', userlist: 'Friends window', friends: 'Buddies', party: 'Party', guild: 'Guild', monsterbook: 'Monster Book', messenger: 'Messenger', medal: 'Medals', close: 'Closes the window', worldmap: 'World map', minimap: 'Minimap', keyconfig: 'Key settings', gameopt: 'Game options', sysopt: 'System options', channel: 'Change channel', cashshop: 'Cash Shop', mts: 'MTS (trade)', report: 'Report', menu: 'The menu (channel, options, quit)', shortcut: 'The shortcut menu', slots: 'Quick slots, shown or hidden', exp: 'Use the stored EXP', quit: 'Leave the game', 'chat-all': 'Chat: everything', 'chat-party': 'Chat: only party', 'chat-buddy': 'Chat: only buddies', 'chat-guild': 'Chat: only guild', 'chat-alliance': 'Chat: only alliance', 'chat-whisper': 'Chat: only whispers', 'chat-talk': 'Chat: only what is said on the map', 'chat-notice': 'Chat: only notices', ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`tab-${n}`, `This window’s tab ${n}`])) };
 const WHEN_NAMES = { typing: 'The chat line is open', log: 'The chat log is open', slots: 'The quick slots are shown', noslots: 'The quick slots are hidden', 'chat-all': 'Chat shows everything', 'chat-party': 'Chat shows only party', 'chat-buddy': 'Chat shows only buddies', 'chat-guild': 'Chat shows only guild', 'not-chat-all': 'Chat does not show everything', 'not-chat-party': 'Chat is not on party', 'not-chat-buddy': 'Chat is not on buddies', 'not-chat-guild': 'Chat is not on guild', ...Object.fromEntries([['alliance', 'alliance'], ['whisper', 'whispers'], ['talk', 'what is said on the map'], ['notice', 'notices']].flatMap(([k, n]) => [[`chat-${k}`, `Chat shows only ${n}`], [`not-chat-${k}`, `Chat is not on ${n}`]])), ...Object.fromEntries([1, 2, 3, 4, 5, 6].flatMap((n) => [[`tab-${n}`, `Tab ${n} is open`], [`not-tab-${n}`, `Tab ${n} is not open`]])) };
-const HOLDS = [['', 'The middle, with the bar'], ['left', 'The left edge of the screen'], ['right', 'The right edge of the screen']], WORD_NAMES = { name: 'Name', level: 'Level', job: 'Job', guild: 'Guild', alliance: 'Alliance', fame: 'Fame', hp: 'HP', maxhp: 'Most HP', mp: 'MP', maxmp: 'Most MP', exp: 'EXP', maxexp: 'EXP for the level', 'exp%': 'EXP in percent', str: 'STR', dex: 'DEX', int: 'INT', luk: 'LUK', ap: 'Ability points', mesos: 'Mesos', channel: 'Channel', slots: 'Items on the open tab', maxslots: 'Slots of the open tab' };
+const HOLDS = [['', 'The middle, with the bar'], ['left', 'The left edge of the screen'], ['right', 'The right edge of the screen']];
 export const HOLD_NAMES = HOLDS;
 
 /**
@@ -97,12 +98,14 @@ const whens = (isBar, pages) => [['', 'Always'], ...WHEN.filter((w) => (isBar ? 
 export function smartSide(i, t) {
   // (the picture of a tab that is open: a click on it is for that tab, whether it says so or not)
   const lit = /^(tab-\d|page-\d|chat-\w+)$/.test(i.when || '') && DOES.includes(i.when) ? i.when : '', does = i.does === 'nothing' ? '' : i.does || lit;
-  const text = typeof i.text === 'string', me = i.shows === 'me', opt = (all) => [['', 'Nothing'], ...all];
+  const text = typeof i.text === 'string', me = i.shows === 'me' || isIcon(i), opt = (all) => [['', 'Nothing'], ...all];
   const state = (k, name) => h('div', { class: 'phone-pic' }, h('span', null, name), i[k] ? h('img', { src: t.urlOf(Object.values(i[k])[0]), alt: '' }) : null, t.btn('Use a picture...', () => t.picked((f) => t.putAll(k, f))), t.fileButton('From a file...', (f) => t.putAll(k, f)), i[k] ? t.btn('×', () => t.putAll(k), { class: 'quiet', title: 'Without it', 'aria-label': `${name}: without it` }) : null);
   return h('section', { class: 'group look-smart' }, h('h3', null, 'What it does'),
-    text ? h('label', { class: 'phone-fit' }, 'Put in', h('select', { onchange: (e) => { const w = e.target.value; e.target.value = ''; if (w) t.change(() => { const v = t.item(); v.text = `${v.text === 'Text' ? '' : v.text}{${w}}`; }); } }, [['', 'Something that is kept up to date...'], ...Object.entries(WORD_NAMES)].map(([v, n]) => h('option', { value: v }, n)))) : null,
+    text ? h('div', { class: 'phone-pic' }, h('span', null, 'Values'), t.btn('Put one in...', async () => { const r = await askValue('A value for this text', ['text']); if (r) t.change(() => { const v = t.item(); v.text = `${v.text === 'Text' ? '' : v.text}{${r.key}}`; }); }, { title: 'Something of the game that is kept up to date: a stat, how many of an item, a party member’s name...' })) : null,
+    text && /\{[a-z][\w.%]*\}/.test(i.text) ? h('p', { class: 'muted' }, 'It shows ', [...new Set(i.text.match(/\{[a-z][\w.%]*\}/g))].map((k) => nameOfValue(k.slice(1, -1))).join(', '), '. Words can go around what is in { }.') : null,
     text ? [t.choose('Its place is', i.align || '', [['', 'where it begins'], ['center', 'its middle'], ['right', 'its end']], (v) => t.put('align', v || undefined)), digitsSide(i, t)] : null,
-    text || me ? null : t.choose('Fills up with', i.shows || '', [['', 'Nothing: all of it shows'], ['hp', 'HP'], ['mp', 'MP'], ['exp', 'EXP']], (v) => t.put('shows', v || undefined)),
+    isIcon(i) ? h('div', { class: 'phone-pic' }, h('span', null, 'Shows'), t.btn(nameOfValue(i.shows), async () => { const r = await askValue('The picture of what?', ['icon']); if (r) t.change(() => { Object.assign(t.item(), { shows: `icon:${r.key}`, name: r.name }); }); }))
+      : text || me ? null : h('div', { class: 'phone-pic' }, h('span', null, 'Fills up with'), t.btn(i.shows ? nameOfValue(i.shows) : 'Nothing: all of it shows', async () => { const r = await askValue('What does it fill up with?', ['bar']); if (r) t.put('shows', r.key); }), i.shows ? t.btn('×', () => t.put('shows', undefined), { class: 'quiet', title: 'All of it shows again', 'aria-label': 'Without it' }) : null),
     t.choose('A click opens', does, opt(doings(t.isBar, t.pages)), (v) => t.change(() => { for (const x of [t.item(), ...t.twins()]) if (v && v !== lit) x.does = v; else { if (!v && lit) x.does = 'nothing'; else delete x.does; delete x.over; delete x.down; } })),
     lit && does === lit ? h('p', { class: 'muted' }, 'This is how the tab looks while it is open. While it isn’t, another picture is in its place: the one without “open” in its name, in Layers.') : null,
     i.does && i.does !== 'nothing' && !text ? [state('over', 'Under the mouse'), state('down', 'Pressed')] : null,
@@ -169,6 +172,8 @@ export const READY = {
   hpnow: ['HP in numbers', async () => ({ text: '{hp} / {maxhp}', font: 11, bold: true, align: 'center', edge: '#000000' }), 'What there is and the most there can be'],
   meso: ['Mesos', async () => ({ text: '{mesos}', font: 12, align: 'right' }), 'How many the player has'],
 };
+/** A bar that fills with a value, to begin from. */
+export const valueBar = async (k, name, keep) => ({ name: `${name} bar`, frames: { 0: await keep(plain(k === 'exp' ? 600 : 160, k === 'exp' ? 8 : 12, ...(COLOURS_OF[k] || (/^(boss|party)/.test(k) ? COLOURS_OF.hp : /^(skill|buff|map|combat)/.test(k) ? COLOURS_OF.mp : COLOURS_OF.exp)))) }, shows: k });
 const gauge = async (k, keep) => ({ name: `${k.toUpperCase()} bar`, frames: { 0: await keep(plain(k === 'exp' ? 600 : 200, k === 'exp' ? 8 : 16, ...COLOURS_OF[k])) }, shows: k });
 
 /** The bar as a whole: what of the game's is on it, and where its chat and quick slots are. `t`: { set(fn), choose, number, tick, btn, colour, data (the bar's settings as saved) }. */

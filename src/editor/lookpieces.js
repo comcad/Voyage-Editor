@@ -10,7 +10,7 @@ import { LOGIN_STEPS } from './uilook.js';
 import { FACES, readPlaces, ruleFor, fontFor, wordsFor, isGround, versionFor, inArea, inSpot, inLayers, GROUPS } from './lookrules.js';
 import { spotsOf as spotsIn, KINDS, petPage, petScreen } from './lookspots.js';
 import { layBar, barParts, barSide, buttonSide, HOLD_NAMES } from './lookbar.js';
-import { boxOf, isShown, menuMore, menuBy } from './loginart.js';
+import { boxOf, isShown, menuMore, menuGone, menuRows } from './loginart.js';
 
 const near = (a, b, d) => Math.abs(a - b) <= d, NAMES = { text: 'Text', box: 'Box', area: 'Area', spot: 'Slot or tab' };
 const GROUP_NAMES = { player1: 'First character', player2: 'Second character', player3: 'Third character', info: 'Character info, all of it' };
@@ -18,7 +18,7 @@ const bodyOf = (o) => /^Character\//.test(o.p || '');
 
 /** `host` as loginUi's, with keysOf(pic): the pictures of a piece, and nameOf(pic). */
 export function windowUi(host) {
-  const UI = !host.login, base = loginUi({ ...host, ui: UI, shifted, sizesOf: (key) => (/^StatusBar(@|$)/.test(key) ? ['StatusBar', ...versions()] : []), versionOf: (s) => keyOf(s), zoomOf: () => (isBar() ? barAt().k : 1), edgeOf: () => (isBar() ? edgeAt() : undefined), isSo: (k) => barIs(k), menuOn, menuRow, openTab: () => ({ 'quest.1': 2, 'userlist.party': 2, 'userlist.guild': 3, 'userlist.alliance': 4, 'userlist.blacklist': 5, inventory: 2, 'inventory.full': 2, 'equip.pets': 2 })[screen?.id] || 1, partOf: () => (isBar() || !screen ? undefined : spotsOf(screen)[0]?.part), partNames: () => (screen?.cls === 'EquipWin' ? [['', 'both pages'], ['worn', 'page of what is worn'], ['pet', 'page of the pets']] : null) }), pen = document.createElement('canvas').getContext('2d'), keys = new Map();
+  const UI = !host.login, base = loginUi({ ...host, ui: UI, shifted, sizesOf: (key) => (/^StatusBar(@|$)/.test(key) ? ['StatusBar', ...versions()] : []), versionOf: (s) => keyOf(s), zoomOf: () => (isBar() ? barAt().k : 1), edgeOf: () => (isBar() ? edgeAt() : undefined), isSo: (k) => barIs(k), menuOn, menuRow, menuGap, openTab: () => ({ 'quest.1': 2, 'userlist.party': 2, 'userlist.guild': 3, 'userlist.alliance': 4, 'userlist.blacklist': 5, inventory: 2, 'inventory.full': 2, 'equip.pets': 2 })[screen?.id] || 1, partOf: () => (isBar() || !screen ? undefined : spotsOf(screen)[0]?.part), partNames: () => (screen?.cls === 'EquipWin' ? [['', 'both pages'], ['worn', 'page of what is worn'], ['pet', 'page of the pets']] : null) }), pen = document.createElement('canvas').getContext('2d'), keys = new Map();
   let sel = null, screen = null, drag = null, ready = null, made = '';
   const IN_MENU = /\/(GameMenu|ShortCut)\//, menuKey = (s) => ({ 'bar.menu': 'menu', 'bar.shortcut': 'shortcut' })[UI && s?.id], menuBack = (s) => s?.ops.find((o) => IN_MENU.test(o.p || '') && /backgrnd$/.test(o.p));
   /** The menu that is open on the page of the bar: what is in it is counted from its corner. */
@@ -48,7 +48,7 @@ export function windowUi(host) {
   /** Has the bar be what the look's settings make of it (lookbar.js), from what was recorded of it. */
   function lay(s) {
     s.raw ??= s.ops;
-    const B = host.theirs() ? null : ready?.bar, e = edgeAt(), mine = host.theirs() ? [] : Object.values(partOf(s)?.pictures || {}), menu = menuKey(s), more = menu && menuBack(s) ? menuMore(pen, mine, menu, s.raw.find((o) => IN_MENU.test(o.p || '') && /backgrnd$/.test(o.p)).h, menuBy(partOf(s)?.pieces, menu)) : 0, key = B || more ? JSON.stringify([B, e, mine, more]) : '';
+    const B = host.theirs() ? null : ready?.bar, e = edgeAt(), mine = host.theirs() ? [] : Object.values(partOf(s)?.pictures || {}), menu = menuKey(s), more = menu && menuBack(s) ? menuMore(pen, mine, menu, s.raw.find((o) => IN_MENU.test(o.p || '') && /backgrnd$/.test(o.p)).h, menuGone(partOf(s)?.pieces, menu)) : 0, key = B || more ? JSON.stringify([B, e, mine, more]) : '';
     if (s.laid === key) return;
     s.laid = key;
     const over = (does) => { const i = Object.values(partOf(s)?.pictures || {}).find((x) => x.does === does), b = i && boxOf(pen, i, 0, { w: 800, h: 600, edge: e }); return b && { ...b, x: b.x - 0 }; };
@@ -99,15 +99,29 @@ export function windowUi(host) {
   const put = (t, k, v) => base.change(() => say(t, (r) => { if (v === undefined) delete r[k]; else r[k] = v; }));
   const by = (dx, dy) => (r) => { r.move = [Math.round((r.move?.[0] || 0) + dx), Math.round((r.move?.[1] || 0) + dy)]; };
   const move = (t, dx, dy) => base.change(() => say(t, by(dx, dy)));
+  /** A button of yours went out of the menu: what is under it moves up, unless something else is in its row. */
+  function menuGap(i) {
+    const k = menuKey(screen), back = k && menuBack(screen), y = i.y || 0;
+    if (!back || i.at !== k || !i.does) return;
+    const up = menuRows(pen, i) * 26, down = (o) => o.y - back.y + (get(targetOf(o)).move?.[1] || 0), near = (v) => Math.abs(v - y) < 20;
+    const theirs = screen.ops.filter((o) => o !== back && IN_MENU.test(o.p || '') && !get(targetOf(o)).hide).map((o) => [targetOf(o), down(o)]), mine = (key) => Object.values(base.data().places?.[key]?.pictures || {}).filter((x) => x.at === k && x !== i);
+    if (theirs.some(([, v]) => near(v)) || mine(keyOf()).some((x) => x.does && near(x.y || 0))) return;
+    for (const [t, v] of theirs) if (v > y) say(t, by(0, -up));
+    for (const key of ['StatusBar', ...versions()]) for (const x of mine(key)) if ((x.y || 0) > y) x.y -= up;
+  }
   // ---------------------------------------------------------------- several at once
   let many = [];   // ({ key }: one of yours; { t }: a thing with a rule)
   const nameIn = (m) => m.key || JSON.stringify(m.t), inMany = (m) => many.some((x) => nameIn(x) === nameIn(m));
   const thingOf = (o) => (o.key ? (o.k === 'own' ? { key: o.key } : null) : o.k === 'i' && !host.canPlace(o.p) ? null : { t: targetOf(o) });
   /** Adds them to those that are selected; one alone that was is taken off again. */
-  function addMany(list, again) { if (again && list.every(inMany)) many = many.filter((m) => !list.some((x) => nameIn(x) === nameIn(m))); else for (const m of list) if (!inMany(m)) many.push(m); }
-  /** All that is within a box of the canvas; `rect(o)`: where a drawing is there, null for nothing to see. */
+  function addMany(list, again) {
+    // (the frame of a menu takes all that is in the menu along)
+    const back = menuKey(screen) && menuBack(screen), frame = back && { t: targetOf(back) };
+    if (frame && !(again && inMany(frame)) && list.some((m) => nameIn(m) === nameIn(frame))) { list = [...list, ...wholeMenu()]; again = false; }
+    if (again && list.every(inMany)) many = many.filter((m) => !list.some((x) => nameIn(x) === nameIn(m))); else for (const m of list) if (!inMany(m)) many.push(m); }
+  /** All that is within a box of the canvas, half of it or more (a box is seldom drawn right around a thing's edges); `rect(o)`: where a drawing is there, null for nothing to see. */
   function within(b, rect) {
-    const inside = (r) => r.x >= b.x - 2 && r.y >= b.y - 2 && r.x + r.w <= b.x + b.w + 2 && r.y + r.h <= b.y + b.h + 2, out = [], no = new Set(), whole = spots().filter((s) => inside(seen(spotAt(s), putOf({ on: 'stage' })))).map(spotRule);
+    const over = (at, len, from, size) => Math.min(at + len, from + size) - Math.max(at, from), inside = (r) => { const w = over(r.x, r.w, b.x, b.w), hh = over(r.y, r.h, b.y, b.h); return w > 0 && hh > 0 && w * hh >= r.w * r.h / 2; }, out = [], no = new Set(), whole = spots().filter((s) => inside(seen(spotAt(s), putOf({ on: 'stage' })))).map(spotRule);
     for (const t of whole) out.push({ t });
     for (const o0 of sequence(screen)) {
       const o = o0.group ? groupOp(o0.group) : o0, m = thingOf(o), r = m && rect(o);
@@ -432,7 +446,7 @@ export function windowUi(host) {
   }
   return { ...base, sequence, ruleOf, rectOf, fontOf, wordsFor, seeAll, targetOf, selRects, tools, deleter, gone, doesSide, pieceSide, windowSide, spotSide, spotUnder, nameOf2: nameOf, spotsNow: () => (host.theirs() ? [] : spots().map((s) => ({ target: spotRule(s), name: s.name, kind: s.kind, box: seen(spotAt(s), putOf({ on: 'stage' })) }))), spotBox: (n) => spotAt(spots().find((s) => s.name === n)), spotNamed: (n) => { const s = spots().find((v) => v.name.toLowerCase() === String(n).toLowerCase()); return s ? spotRule(s) : null; }, placeSpot: (t, x, y) => base.change(() => write(t, (r) => { r.move = [Math.round(x - t.at[0]), Math.round(y - t.at[1])]; })), layersSide, groupOp, can, move, whole, pickThing,
     at: (s) => { screen = s; base.at(s); }, pick: (e) => { sel = null; many = []; base.pick(e); }, get many() { return many; }, within, manySide, moveMany, dropMany,
-    selectAll: (list, add, again = false) => { base.pick(null); sel = null; if (!add) many = []; addMany(list, again); }, thingOf, goesWith: (m, o) => (m.key ? o.key === m.key : !o.key && goes(m.t, o)), groupOp, spotRect: (t) => { const s = spots().find((x) => same(spotRule(x), t)); return s ? seen(spotAt(s), putOf({ on: 'stage' })) : null; }, isPicked: (o) => same(sel, targetOf(o)),
+    selectAll: (list, add, again = false) => { base.pick(null); sel = null; if (!add) many = []; addMany(list, again); }, thingOf, isFrame: (o) => !o.key && !!menuKey(screen) && o === menuBack(screen), goesWith: (m, o) => (m.key ? o.key === m.key : !o.key && goes(m.t, o)), groupOp, spotRect: (t) => { const s = spots().find((x) => same(spotRule(x), t)); return s ? seen(spotAt(s), putOf({ on: 'stage' })) : null; }, isPicked: (o) => same(sel, targetOf(o)),
     shift, putOf, sizeSide, keyOf, isBar, versionsOf: (cls) => Object.keys(base.data().places || {}).filter((k) => k === cls || k.startsWith(`${cls}@`)),
     canvas: () => (isBar() ? { w: bar[0], h: bar[1] } : null),
     // for whoever changes it without the page (ai/tools/ui.mjs)

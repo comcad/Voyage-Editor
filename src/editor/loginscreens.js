@@ -292,8 +292,10 @@ export function loginUi(host) {
   function drop(s) {
     const me = likeness(has(s.part).pictures?.[s.id]);
     if (!has(s.part).pictures?.[s.id]) return;
+    const was = has(s.part).pictures[s.id];
     delete part(s.part).pictures[s.id];
     for (const k of host.sizesOf?.(s.part) || []) { const all = data()[SCREENS]?.[k]?.pictures || {}, id = k === s.part ? null : likeness(all[s.id]) === me ? s.id : Object.keys(all).find((n) => likeness(all[n]) === me); if (id !== null && id !== undefined) delete all[id]; }
+    host.menuGap?.(was);
   }
   /** One of yours kept at another edge of the screen: it stays where it is on this one. */
   function keepAt(v) {

@@ -581,7 +581,7 @@ export function looksTab(host, kind = 'ui') {
   }
   /** The slot or tab at a point, unless a button or something of yours is over it. */
   let spotOver = null;
-  function spotHere(x, y) { const t = win.can() ? win.spotUnder(x, y) : null, top = t && under2(x, y)[0]; return t && !(top?.key || (top?.k === 'i' && /\/Bt[^/]*\//.test(top.p))) ? t : null; }
+  function spotHere(x, y) { const t = win.can() ? win.spotUnder(x, y) : null, top = t && under2(x, y)[0]; return t && !(top?.key || (top && win.isFrame(top)) || (top?.k === 'i' && /\/Bt[^/]*\//.test(top.p))) ? t : null; }
   stage.addEventListener('pointermove', (e) => {
     if (!rec || !screen) return;
     const [x, y] = where(e);
@@ -604,7 +604,7 @@ export function looksTab(host, kind = 'ui') {
     const grab = (d) => { if (theirs) { theirs = false; drawBar(); } drag = { x, y, dx: 0, dy: 0, own: d, k: d.name || d.target || own.isBar() ? own.view().z : 1 }; stage.setPointerCapture(e.pointerId); }, mine = (o) => { pick(null); own.pick(o); drawSide(); redraw(); grab(o.name ? { name: o.name } : { key: o.key }); };
     if (win && win.can() && (mode === 'select' || win.many.length) && !theirs) {
       const on = !e.shiftKey && inSelection(x, y);
-      if (on) { grab({ target: { many: true } }); drag.click = () => clickMany(all, false); return; }
+      if (on) { grab({ target: { many: true } }); return; }
       if (mode === 'select' || e.shiftKey) { marquee = { x0: x, y0: y, x, y, w: 0, h: 0, add: e.shiftKey, all }; stage.setPointerCapture(e.pointerId); return; }
     }
     // (the one picked is what is dragged, whatever is over it; clicked and not dragged, what is there is picked as ever)
@@ -614,6 +614,7 @@ export function looksTab(host, kind = 'ui') {
       if (spot) { pick(null); win.pickThing(spot); drawSide(); redraw(); grab({ target: spot }); return; }
       const o = all.find((v) => canDrag(v));
       if (o?.key) { mine(o); return; }
+      if (o && win.isFrame(o)) { pick(null); win.selectAll([win.thingOf(o)], false); drawSide(); redraw(); grab({ target: { many: true } }); return; }   // (a menu is moved with all that is in it)
       if (o && o.k !== 'i') { choose(o); grab({ target: win.targetOf(o) }); return; }
       if (o && own.boardOf(o.p)) { pick(o.p); grab({ name: own.boardOf(o.p) }); return; }
       if (o) { pick(o.p); const e2 = art.piece(o.p); if (byRule(e2)) grab({ target: { pic: pieceOf(o.p) } }); else { if (theirs) { theirs = false; drawBar(); } drag = { x, y, dx: 0, dy: 0, k: putOf(o).kx }; stage.setPointerCapture(e.pointerId); } return; }

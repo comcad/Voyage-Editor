@@ -25,12 +25,14 @@ const SLOTS = {
   cashtrade: () => [6, 207].flatMap((x, i) => rows(i ? 'Yours' : 'Theirs', x, 131, 190, 39, 5)),
   playershop: () => rows('For sale', 6, 157, 200, 39, 5), merchant: () => rows('For sale', 6, 157, 200, 39, 5),
   'duey.receive': () => grid('Item', 43, 408, 0, 0, 1, 1).map((s) => ({ ...s, name: 'What is in it' })),
+  'charinfo.pet': () => rows('What it wears', 105, 215, 145, 36, 3, 38), 'charinfo.taming': () => rows('Row', 105, 177, 160, 36, 3, 38), 'charinfo.book': () => [{ kind: 'slot', name: 'The medal', at: [8, 246, 32, 32] }],
+  'charinfo.item': () => rows('Item', 286, 32, 205, 36, 3), 'charinfo.wish': () => rows('Item', 286, 32, 205, 36, 3),
   cashshop: () => [...grid('For sale', 277, 97, 206, 81, 2, 5, 200, 80), ...rows('Best seller', 690, 157, 90, 68, 5, 69), ...grid('Locker', 21, 349, 35, 35, 6, 2), ...grid('Yours', 23, 481, 35, 35, 4, 3)],
   mts: () => [...grid('Not sold yet', 19, 235, 35, 35, 6, 2), ...grid('Yours', 19, 477, 35, 35, 6, 3)],
   wedgift: () => [...rows('Received', 7, 198, 190, 39, 2), ...rows('Yours', 236, 100, 200, 39, 4)],
 };
 /** Which way a window is, for the two that share their rules but not their slots. */
-const PART = { inventory: 'small', 'inventory.full': 'full' }, PAGE = { equip: 'worn', 'equip.pets': 'pet' };
+const PART = { inventory: 'small', 'inventory.full': 'full', 'charinfo.pet': 'pet', 'charinfo.taming': 'taming', 'charinfo.book': 'book' }, PAGE = { equip: 'worn', 'equip.pets': 'pet' };
 export const petPage = (data) => data?.places?.EquipWin?.pets === 'page';
 
 /** The tabs a window draws: a strip of Basic.img's pieces (a cap, then a fill and an edge for each), or a picture for each. */

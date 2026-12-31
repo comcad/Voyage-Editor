@@ -130,7 +130,7 @@ const fourth = (n) => [(v) => Array.isArray(v) && v.length === n && v.every(rang
 /** What a rule for a thing in a window can say (lookrules.js). */
 const PIECE = {
   pic: [(v) => typeof v === 'string' && /^[A-Za-z]+\/[^\s"<>]{3,300}$/.test(v) && !v.includes('..'), 'the place of a picture in the asset files, as "UI/UIWindow.img/Item/BtSort"'], kind: [(v) => ['text', 'box', 'area', 'spot'].includes(v), 'text, box, area or spot'], at: null, group: [(v) => Object.hasOwn(GROUPS, v), Object.keys(GROUPS).join(', ')], apart: truth(true),
-  part: [(v) => ['small', 'full', 'worn', 'pet'].includes(v), 'small, full, worn or pet'], room: whole(1, 40),
+  part: [(v) => ['small', 'full', 'worn', 'pet', 'taming', 'book'].includes(v), 'small, full, worn, pet, taming or book'], room: whole(1, 40),
   tint: [(v) => isObj(v) && Object.keys(v).length > 0 && Object.entries(v).every(([k, c]) => /^#[0-9a-f]{6}$/.test(k) && colour[0](c)), 'colours by what they were: { "#000000": "#ffffff" }'],
   hold: [(v) => ['left', 'right'].includes(v), 'left or right'], does: one(DOES), when: one(WHEN),
   move: pair(-2000, 2000), hide: truth(true), size: range(25, 400), see: range(0, 1), flip: truth(true), ink: colour, edge: colour, font: range(6, 72), bold: [(v) => typeof v === 'boolean', 'true or false'], face: LOGIN_ITEM.face, align: [(v) => ['left', 'center', 'right'].includes(v), 'left, center or right'], say: words(200),

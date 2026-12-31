@@ -460,9 +460,10 @@ This shows only the stats: the equip's icons and its look on a character are bes
 | `reqLevel` | Level needed |
 | `reqSTR`, `reqDEX`, `reqINT`, `reqLUK` | Stats needed |
 | `reqPOP` | Fame needed |
-| `reqJob` | Jobs that can wear it. `0`: all. `-1`: beginners only. Otherwise add up `1` warrior, `2` magician, `4` bowman, `8` thief, `16` pirate |
+| `reqJob` | Jobs that can wear it. `0`: all. `-1`: beginners only. Otherwise add up `1` warrior, `2` magician, `4` bowman, `8` thief, `16` pirate, and `32` for beginners among others. `64`: none of the game's |
+| `reqMade` | The classes of yours that can wear it, by number: `{ "0": 4100, "1": 5200 }`. Left out, each of your classes goes by its own `wears` |
 
-For warriors and pirates, `reqJob` is 1 + 16 = `17`.
+For warriors and pirates, `reqJob` is 1 + 16 = `17`. For one class of yours and nobody else, `reqJob` is `64` with that class in `reqMade`. The editor sets both under **Who can wear it**.
 
 ### Stats it gives
 
@@ -1197,6 +1198,7 @@ A class of your own is several jobs, from the 1st to the 4th. Its number says wh
 | `level` | The level it takes |
 | `quests` | Its questline, in order. Finishing the last one makes you the job |
 | `info` / `icon` | The picture at the top of the skill window |
+| `wears` | Whose equips the class can wear, added up like an equip's `reqJob` (`32` beginners). It goes beside `info` and `jobs`. Left out: beginners' and those of what it fights as |
 
 Publishing puts what each quest of a questline asks of who starts it into the quest: the job before, the level, and the quest before it done. What else they need, say and give is in the quests themselves.
 

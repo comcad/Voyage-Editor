@@ -1015,7 +1015,7 @@ Object.assign(CustomStore.prototype, {
     const list = (k) => [...this.own(k)].sort(([a], [b]) => a - b).map(([id, o]) => ({ id, o, rec: this.mine(k, id) })).filter((x) => x.rec?.tree);
     return {
       gameJobs: list('gjob').map(({ id, o, rec }) => ({ id, name: rec.words?.name || gameJobName(id), draft: !!o.draft, live: !!o.live, quests: gameQuests(rec.tree).map(quest) })),
-      classes: list('job').map(({ id, o, rec }) => ({ id, name: rec.words?.name || '', draft: !!o.draft, live: !!o.live, jobs: jobsOf(id, rec.tree).map((j) => ({ ...j, quests: j.quests.map(quest) })) })),
+      classes: list('job').map(({ id, o, rec }) => ({ id, name: rec.words?.name || '', ...(Number(rec.tree?.wears) ? { wears: Number(rec.tree.wears) } : null), draft: !!o.draft, live: !!o.live, jobs: jobsOf(id, rec.tree).map((j) => ({ ...j, quests: j.quests.map(quest) })) })),
       skills: list('skill').map(({ id, o, rec }) => ({ id, name: rec.words?.name || '', type: rec.tree.own?.type || '', passive: isPassive(rec.tree), max: topOf(rec.tree), jobs: skillJobs(rec.tree), draft: !!o.draft, live: !!o.live, waits: this.waits('skill', id) })),
     };
   },

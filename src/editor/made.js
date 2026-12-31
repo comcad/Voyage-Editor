@@ -336,6 +336,7 @@ export function madeFiles(classes, skills, base0, gameSkills = new Map(), gameJo
   for (const [id, c] of classes) {
     for (const j of jobsOf(id, c.tree)) {
       jobs[j.id] = { name: j.name || c.words?.name || `Job ${j.id}`, class: c.words?.name || '', from: j.from, level: j.level, quest: j.quests[j.quests.length - 1] || 0 };
+      if (j.off === 0 && Number(c.tree.wears)) jobs[j.id].wears = Number(c.tree.wears);   // (which of the game's equips it can wear, when not the usual: wearers.js)
       if (isObj(c.tree.info?.icon)) book(j.id).info.icon = c.tree.info.icon; else book(j.id);
       strings[pad(j.id, 3)] = { bookName: jobs[j.id].name };
     }

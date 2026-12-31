@@ -204,6 +204,8 @@ export function refs(kind, rec) {
   }
   if (kind === 'equip') {
     const off = 'Take it off the equip';
+    // (the classes of yours that can wear it: wearrule.js)
+    for (const [i, c] of Object.entries(isObj(info.reqMade) ? info.reqMade : {})) add('job', Number(c), (n) => { info.reqMade[i] = n; }, 'Don’t have it name that class', () => { delete info.reqMade[i]; });
     if (isObj(info.replace)) val(info.replace, 'itemid', 'item', off, () => { delete info.replace; });
     for (const [, c] of entries(info.level?.case)) for (const [, l] of entries(c)) if (isObj(l)) skillsIn(l.Skill, 'id', off);
     skillsIn(info.epic?.Skill, 'id', off); skillsIn(info.epic?.ItemSkill, 'id', off);

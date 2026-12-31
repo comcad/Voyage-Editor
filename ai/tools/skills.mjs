@@ -2,6 +2,7 @@
 import { iconsFrom, letterIcon } from '../../src/editor/effects.js';
 import { CLASS_KINDS, TYPES, STATUSES, ELEMENTS, ACTIONS, FIELDS, WEAPONS, AMMO, MOVE_AFTER, MOST_LEVELS, newSkill, spread, endsOf, topOf, fieldsFor, canReach, needsReach, reachFor, describe, numbered } from '../../src/editor/made.js';
 import { api, str, int, num, bool, one, arr, obj, ref, wrong, isObj, idOf, jobOf, open, save, called, nameOf, numberFor, find, slug, jobLines, RESTART } from '../kit.mjs';
+import { GAME_WEARERS, NOBODY } from '../../src/editor/wearrule.js';
 import { SOURCE, RECOLOUR, make, keep, recoloured } from '../pics.mjs';
 import { ANIMATION, animation, kept } from './art.mjs';
 import { pictureOf, strip } from '../draw.mjs';
@@ -82,6 +83,7 @@ export default [
     description: 'Makes a class with its jobs from the 1st to the 4th, or changes one (give its id): names, levels, icon, more branches, and the questline that makes a player each job (quests made with make_quests, in order: finishing the last one makes them the job). What it fights as can’t be changed later. Give it skills with make_skill, by its jobs’ names. Without a questline nobody can become it.',
     input: obj({
       id: int('The class to change, by its number'), name: str('What the class is called'), description: str(), fights_as: one(Object.values(CLASS_KINDS).map((k) => k.toLowerCase()), 'Its HP and MP, its stat, and the gear it can wear'), icon: SOURCE,
+      wears: arr(one(['beginner', 'warrior', 'magician', 'bowman', 'thief', 'pirate']), 'Whose equips it can wear, besides those for everyone (left out: beginners’ and those of what it fights as)'),
       jobs: arr(obj({ tier: int('1 to 4', { minimum: 1, maximum: 4 }), branch: int('Which branch (1), for tiers 2 to 4', { minimum: 1, maximum: 9 }), name: str(), level: int('The level it takes (10, 30, 70, 120; a magician’s 1st 8)', { minimum: 1, maximum: 250 }), quests: arr(str(), 'Its questline, in order: quests by number or name'), remove: bool('Take this job out') }, ['tier']), 'Its jobs. A new class has all four of one branch, named after it, unless said otherwise'), publish: bool('Put it in the game too'),
     }),
     async run(x, a) {
@@ -93,6 +95,7 @@ export default [
         rec = { id, kind: 'job', tree: { info: {}, jobs: Object.fromEntries([0, 10, 11, 12].map((o, i) => [o, { name: i ? `${x.name} ${['', 'II', 'III', 'IV'][i]}` : x.name, level: i === 0 && kind === 2 ? 8 : LEVELS[i], quests: {} }])) }, words: { name: x.name, desc: x.description || '' } };
       } else if (x.fights_as) a.note('What a class fights as is part of its number and can’t be changed.');
       const t = rec.tree;
+      if (x.wears) t.wears = x.wears.reduce((n, w) => n | Number(Object.keys(GAME_WEARERS).find((b) => GAME_WEARERS[b].toLowerCase() === w)), 0) || NOBODY;
       if (x.name) rec.words = { ...rec.words, name: x.name };
       if (x.description !== undefined) rec.words = { ...rec.words, desc: x.description };
       for (const j of x.jobs || []) { const off = j.tier === 1 ? 0 : (j.branch || 1) * 10 + j.tier - 2; if (j.remove) { delete t.jobs[off]; continue; } const w = (t.jobs[off] ??= { name: `${nameOf('job', rec)} ${['', 'I', 'II', 'III', 'IV'][j.tier]}`, level: LEVELS[j.tier - 1], quests: {} }); if (j.name) w.name = j.name; if (j.level) w.level = j.level; if (j.quests) { const l = []; for (const q of j.quests) l.push(await idOf('quest', q, a)); w.quests = numbered(l); } }

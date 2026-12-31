@@ -19,6 +19,7 @@
  * As with maps: Save keeps a draft only this page sees, Publish writes it into the assets' customs folder (which the
  * client and the server read) and Unpublish takes it out again. Export zip carries one to another editor.
  */
+import { wearersSide } from './wearers.js';
 import { h, fill, toast, dialog, settled, pickFromList, restartNotice, openOnTab, askedToOpen, savedElsewhere, menuInView, DIRS, TAB_OF } from './ui.js';
 import { filesMoved } from './filebar.js';
 import { filesOfRecord } from './files.js';
@@ -656,10 +657,10 @@ export function thingsTab(host, kinds, blurb) {
 
   // ---------------------------------------------------------------- what a node holds (beside the board)
   /** Rows to change a node's own values. */
-  function fields(node, more) {
+  function fields(node, more, skip = []) {
     const rows = [];
     for (const [k, v] of Object.entries(node)) {
-      if (k.startsWith('_') || (v !== null && typeof v === 'object')) continue;
+      if (k.startsWith('_') || skip.includes(k) || (v !== null && typeof v === 'object')) continue;
       const input = FLAGS.has(k) && (v === 0 || v === 1) ? h('input', { type: 'checkbox', checked: v === 1, onchange: (e) => { node[k] = e.target.checked ? 1 : 0; touch(); } })
         : typeof v === 'number'
           ? h('input', { type: 'number', step: 'any', value: v, onchange: (e) => { const n = Number(e.target.value); if (e.target.value !== '' && Number.isFinite(n)) { node[k] = n; touch(); } else e.target.value = node[k]; } })
@@ -667,7 +668,7 @@ export function thingsTab(host, kinds, blurb) {
       rows.push(h('label', { class: 'field', title: HINTS[k] || null }, labelOf(k), input,
         h('button', { type: 'button', class: 'quiet', title: `Take ${k} off`, 'aria-label': `Take ${k} off`, onclick: () => { delete node[k]; touch(); side(); } }, '×')));
     }
-    const left = more.filter((k) => !(k in node));
+    const left = more.filter((k) => !(k in node) && !skip.includes(k));
     const adder = left.length ? h('select', { class: 'adder', 'aria-label': 'Add a field', onchange: (e) => { if (!e.target.value) return; node[e.target.value] = 0; touch(); side(); } },
       h('option', { value: '' }, 'Add a value...'), left.map((k) => h('option', { value: k }, LABELS[k] ? `${LABELS[k]}  (${k})` : `${k}${HINTS[k] ? `  (${HINTS[k]})` : ''}`))) : null;
     const custom = h('input', { type: 'text', placeholder: 'or one by the game’s name', class: 'adder' });
@@ -1062,9 +1063,9 @@ export function thingsTab(host, kinds, blurb) {
         return `pose:${p}`;
       },
       inspect(id) {
-        if (!id || id === 'thing') return [h('h3', null, NAMES[rec.kind]), wordsPanel(), preview ? h('h3', null, 'Worn') : null, preview?.el, equip ? animateButton(null, 'Animate it') : null,
+        if (!id || id === 'thing') return [h('h3', null, NAMES[rec.kind]), wordsPanel(), preview ? h('h3', null, 'Worn') : null, preview?.el, equip ? animateButton(null, 'Animate it') : null, equip ? wearersSide(t.info, touch) : null,
           h('p', { class: 'muted' }, equip ? 'Animate shows it worn, large: click a part to move it, turn it or paint it, live. The board shows how it is made: pick a box to change it.' : 'Pick a box to change it: its stats, its icon, what using it does.')];
-        if (id === 'stats') return [h('h3', null, `Stats${rec.folder ? ` (${rec.folder.toLowerCase()})` : ''}`), fields(t.info, MORE[rec.kind] || [])];
+        if (id === 'stats') return [h('h3', null, `Stats${rec.folder ? ` (${rec.folder.toLowerCase()})` : ''}`), fields(t.info, MORE[rec.kind] || [], equip ? ['reqJob'] : []), equip ? wearersSide(t.info, touch) : null];
         if (id === 'icon') return [h('h3', null, 'Icon'), pictureRow(t.info, 'icon', 'icon', (p) => [0, p.h]), pictureRow(t.info, 'iconRaw', 'iconRaw', (p) => [0, p.h]),
           isCanvas(t.info.icon) ? h('button', { type: 'button', title: 'iconRaw becomes the same picture as icon (as it is now)', onclick: async () => { await flushOne(t.info.icon); t.info.iconRaw = structuredClone(t.info.icon); touch(); side(); showBoard(); } }, 'Make iconRaw the same as icon') : null,
           h('p', { class: 'muted' }, 'The game keeps two of every icon, icon and iconRaw: give both the same picture unless you have two. An icon is 32 by 32 or a little less. Paint... changes its pixels.')];

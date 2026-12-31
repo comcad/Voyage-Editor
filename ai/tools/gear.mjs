@@ -1,12 +1,14 @@
 /** Items, equips and monsters. */
 import { isCanvas } from '../../src/assets.js';
-import { str, int, num, bool, one, arr, obj, ref, any, api, wrong, isObj, idOf, itemOf, open, save, called, nameOf, numberFor, slug, RESTART } from '../kit.mjs';
+import { str, int, num, bool, one, arr, obj, ref, any, api, wrong, isObj, idOf, itemOf, jobOf, open, save, called, nameOf, numberFor, slug, RESTART } from '../kit.mjs';
 import { SOURCE, RECOLOUR, make, within, keep, recoloured, sizeTo } from '../pics.mjs';
 import { ANIMATION, animation, kept } from './art.mjs';
 import { canvasOf, character, pictureOf, poseFrames, posesOf, strip, sheet, trim } from '../draw.mjs';
 import { noSuchSkill, publish, problemsOf, wear } from './general.mjs';
 import { placeLife, PLACE } from './maps.mjs';
 import { mobSkillOf } from './mobskills.mjs';
+import { isMadeJob } from '../../src/editor/made.js';
+import { ALL, setWearers } from '../../src/editor/wearrule.js';
 import { giveCastPose, partsOfSkill } from '../../src/editor/mobskills.js';
 import { SOUNDS, putSounds } from './reactors.mjs';
 
@@ -34,7 +36,13 @@ const SORTS = { hat: 100, face_accessory: 101, eye_accessory: 102, earring: 103,
   sword: 130, axe: 131, mace: 132, dagger: 133, wand: 137, staff: 138, two_handed_sword: 140, two_handed_axe: 141, two_handed_mace: 142, spear: 143, polearm: 144, bow: 145, crossbow: 146, claw: 147, knuckle: 148, gun: 149, cash_weapon: 170 };
 const sortOf = (id) => Object.keys(SORTS).find((k) => SORTS[k] === Math.floor(id / 10000));
 const isWeapon = (id) => id >= 1300000 && id < 1800000, SWUNG = new Set([130, 131, 132, 133, 137, 138, 140, 141, 142, 143, 144, 170]), BOXED = new Set([100, 101, 102, 103, 109]);
-const JOBS = { all: 0, beginner: -1, warrior: 1, magician: 2, bowman: 4, thief: 8, pirate: 16 };
+/** A class made here, by its name, one of its jobs' or a number. */
+async function classNamed(v) {
+  const want = String(v).trim().toLowerCase(), c = ((await api('/made')).classes || []).find((x) => String(x.name || '').trim().toLowerCase() === want), id = c?.id ?? await jobOf(v);
+  if (!isMadeJob(id)) wrong(`“${v}” is one of the game’s jobs: say warrior, magician, bowman, thief or pirate for those.`);
+  return Math.floor(id / 100) * 100;
+}
+const JOBS = { all: 0, beginner: 32, warrior: 1, magician: 2, bowman: 4, thief: 8, pirate: 16 };
 /** The first of the game's equips of a sort, for everyone to wear: what a new one is made from when nobody says. */
 async function plainOf(sort) {
   const p = SORTS[sort] * 10000;
@@ -215,7 +223,7 @@ export default [
     input: obj({
       id: int('The equip to change. Left out: a new one'), name: str('Its name'), description: str('What it says when pointed at'), sort: one(Object.keys(SORTS), 'For a new one, when like is left out'), like: ref('The equip it is made from: look with search (only: "Weapon", "Cap", "Longcoat"...) and view'),
       recolour: RECOLOUR, picture: SOURCE, points: one(Object.keys(POINTS), 'For a weapon’s picture: which way its tip points in it (up_right when left out)'), size: num('For picture: how large against the one it takes the place of (1)', { minimum: 0.2, maximum: 5 }), move: arr(num(), 'For a hat or the like: moved [right, down] by pixels', { minItems: 2, maxItems: 2 }), back: SOURCE, icon: SOURCE,
-      stats: STAT, level: int('Level needed', { minimum: 0, maximum: 250 }), needs: obj({ str: int(), dex: int(), int: int(), luk: int(), fame: int() }, [], 'Stats needed'), jobs: arr(one(Object.keys(JOBS)), 'Who can wear it (all when left out)'),
+      stats: STAT, level: int('Level needed', { minimum: 0, maximum: 250 }), needs: obj({ str: int(), dex: int(), int: int(), luk: int(), fame: int() }, [], 'Stats needed'), jobs: arr(str(), 'Who can wear it: all, beginner, warrior, magician, bowman, thief, pirate, or classes made here by name or number (all when left out)'),
       upgrades: int('How many scrolls it takes', { minimum: 0, maximum: 127 }), attack_speed: int('For a weapon: 2 faster to 9 slower', { minimum: 2, maximum: 9 }), price: int(undefined, { minimum: 0 }), cash: bool('A Cash equip: only for looks'), no_trade: bool(), one_only: bool(), info: { type: 'object', additionalProperties: true, description: 'Any other values for info' }, publish: bool('Put it in the game too'),
     }),
     async run(x, a) {
@@ -252,7 +260,12 @@ export default [
       setStats(i, x.stats);
       if (x.level !== undefined) i.reqLevel = x.level;
       for (const [k, v] of Object.entries(x.needs || {})) i[k === 'fame' ? 'reqPOP' : `req${k.toUpperCase()}`] = v;
-      if (x.jobs) i.reqJob = x.jobs.includes('all') ? 0 : x.jobs.length === 1 ? JOBS[x.jobs[0]] : x.jobs.filter((j) => j !== 'beginner').reduce((n, j) => n | JOBS[j], 0);
+      if (x.jobs) {
+        const all = x.jobs.some((j) => String(j).trim().toLowerCase() === 'all'), mine = [];
+        let bits = 0;
+        for (const j of x.jobs) { const b = JOBS[String(j).trim().toLowerCase()]; if (b !== undefined) { bits |= b; continue; } const n = await classNamed(j); if (!mine.includes(n)) mine.push(n); }
+        if (all) setWearers(i, ALL, 'all'); else setWearers(i, bits, mine.length ? mine : null);
+      }
       for (const [k, v] of [['tuc', x.upgrades], ['attackSpeed', x.attack_speed], ['price', x.price]]) if (v !== undefined) i[k] = v;
       for (const [k, v] of [['cash', x.cash], ['tradeBlock', x.no_trade], ['only', x.one_only]]) if (v !== undefined) i[k] = v ? 1 : 0;
       Object.assign(i, x.info || {});

@@ -988,3 +988,5 @@ a.button { display: inline-block; padding: 5px 12px; border: 1px solid var(--bor
 .see-edges :is(.tab-body, dialog) img { outline: 1px dashed rgba(255, 47, 160, 0.55); outline-offset: -1px; }
 .see-faint .map-stage canvas, .see-edges .map-stage canvas { filter: none !important; }
 .menu-list .menu-split { border-top: 1px solid var(--border); }
+.wearers-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px 10px; margin: 8px 0; }
+.wearers-list .check, .wearers > .check { display: flex; align-items: baseline; gap: 6px; font-size: 13px; }

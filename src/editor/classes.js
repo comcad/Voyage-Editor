@@ -10,6 +10,7 @@ import { playButton, musicList, importTrack } from './music.js';
 import { loadCanvas } from './picedit.js';
 import { makeAnimation, iconsFrom, letterIcon, keepIcons } from './effects.js';
 import { framesOf, standing } from './skillview.js';
+import { wearsSide } from './wearers.js';
 import { CLASS_KINDS, TIER, TYPES, LOOKS, WEAPONS, STATUSES, ELEMENTS, ACTIONS, FIELDS, GAME_JOBS, MOST_LEVELS, jobsOf, tierOf, branchOf, listed, numbered, topOf, endsOf, spread, describe, retype, reachFor, newSkill,
   AMMO, ammoKinds, namedAmmo, isAmmo, POSE_MS, CAST_MS, canCastAgain, HIT_MS, MOVE_AFTER, fieldName, fieldsFor, canReach, needsReach, gameJobName, isMadeJob, classOf, kindOf, isPassive, skillProblems, classProblems } from './made.js';
 
@@ -187,7 +188,7 @@ export function jobSpec(c) {
       }
       return [h('h3', null, 'The class'), c.wordsPanel(), h('h4', null, 'Its icon'), h('div', { class: 'pic-row' }, h('div', { class: 'pic-frame small' }, isPic(t.info.icon) ? h('img', { alt: '', src: c.picSrc(t.info.icon) }) : 'none'),
         h('div', { class: 'pic-buttons' }, h('button', { type: 'button', onclick: async () => { const p = await c.pickPicture(); if (!p) return; try { c.dropEdit(t.info.icon); Object.assign(t.info, await keepIcons('job', rec.id, { icon: iconsFrom(await loadCanvas(pictureUrl('job', p.name, p.at)), 26, 30).icon }, [-4, 30])); again(); } catch (e) { toast(e.message, true); } } }, 'Use a picture...'), isPic(t.info.icon) ? h('button', { type: 'button', onclick: () => c.paintDialog(t.info.icon) }, 'Paint...') : null)),
-        h('p', { class: 'muted' }, 'It shows at the top of the skill window.'), h('h4', null, 'Check'), problemList(problems()),
+        h('p', { class: 'muted' }, 'It shows at the top of the skill window.'), wearsSide(rec, c.touch), h('h4', null, 'Check'), problemList(problems()),
         h('p', { class: 'muted' }, 'Read along the board: a Beginner does a questline and becomes a job, with skills of its own, then goes on to the next. Pick a box to change it. Publish puts the class in the game with its quests.')];
     },
     problems,

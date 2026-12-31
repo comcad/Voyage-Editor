@@ -6,6 +6,7 @@
  * game. With no look open, it is the game's own UI, to look through: what is changed there begins a look.
  */
 import { seeNow, whenSeen } from './see.js';
+import { petScreen } from './lookspots.js';
 import { h, fill, toast, dialog, settled, restartNotice, askedToOpen, download } from './ui.js';
 import { filesMoved } from './filebar.js';
 import { topBar } from './topbar.js';
@@ -84,6 +85,7 @@ export function looksTab(host, kind = 'ui') {
     if (!r.ok) throw new Error('The windows could not be read.');
     const [data] = await Promise.all([r.json(), art.loadAll(), phone.load()]);
     screens = data.screens.filter((s) => (s.cls === 'Login') === LOG).map((s) => ({ ...s, ops: s.ops.map((o) => (o[0] === 'i' ? { k: 'i', p: data.pics[o[1]], x: o[2], y: o[3], w: o[4], h: o[5], o: o[6], a: o[7] ?? 1, s: o[8] || null } : o[0] === 't' ? { k: 't', t: o[1], x: o[2], y: o[3], c: o[4], f: o[5], al: o[6], b: o[7] } : { k: o[0], x: o[1], y: o[2], w: o[3], h: o[4], c: o[5] })) }));
+    { const i = screens.findIndex((s) => s.id === 'equip'); if (i >= 0) screens.splice(i + 1, 0, { ...screens[i], id: 'equip.pets', name: 'Equipment: the pets', ops: [], pets: petScreen(screens[i]) }); if (i >= 0) { const p = screens[i + 1]; p.ops = p.pets.panel; p.w = 352; } }
     art.wear({});
     own?.prepare(screens);
     for (const s of screens) for (const e of art.piecesOf(s.ops.filter((o) => o.k === 'i' && placeOf(o.p)).map((o) => o.p))) { if (!users.has(e.base)) users.set(e.base, []); users.get(e.base).push(s); }

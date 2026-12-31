@@ -8,7 +8,7 @@ import { h, toast } from './ui.js';
 import { loginUi } from './loginscreens.js';
 import { LOGIN_STEPS } from './uilook.js';
 import { FACES, readPlaces, ruleFor, fontFor, wordsFor, isGround, versionFor, inArea, inSpot, inLayers, GROUPS } from './lookrules.js';
-import { spotsOf, KINDS } from './lookspots.js';
+import { spotsOf as spotsIn, KINDS, petPage, petScreen } from './lookspots.js';
 import { layBar, barParts, barSide, HOLD_NAMES } from './lookbar.js';
 import { boxOf } from './loginart.js';
 
@@ -18,9 +18,11 @@ const bodyOf = (o) => /^Character\//.test(o.p || '');
 
 /** `host` as loginUi's, with keysOf(pic): the pictures of a piece, and nameOf(pic). */
 export function windowUi(host) {
-  const UI = !host.login, base = loginUi({ ...host, ui: UI, shifted, versionOf: (s) => keyOf(s), zoomOf: () => (isBar() ? barAt().k : 1), edgeOf: () => (isBar() ? edgeAt() : undefined), isSo: (k) => barIs(k), openTab: () => ({ 'quest.1': 2, 'userlist.party': 2, 'userlist.guild': 3, 'userlist.alliance': 4, 'userlist.blacklist': 5, inventory: 2, 'inventory.full': 2 })[screen?.id] || 1, partOf: () => (isBar() || !screen ? undefined : spotsOf(screen)[0]?.part) }), pen = document.createElement('canvas').getContext('2d'), keys = new Map();
+  const UI = !host.login, base = loginUi({ ...host, ui: UI, shifted, versionOf: (s) => keyOf(s), zoomOf: () => (isBar() ? barAt().k : 1), edgeOf: () => (isBar() ? edgeAt() : undefined), isSo: (k) => barIs(k), openTab: () => ({ 'quest.1': 2, 'userlist.party': 2, 'userlist.guild': 3, 'userlist.alliance': 4, 'userlist.blacklist': 5, inventory: 2, 'inventory.full': 2, 'equip.pets': 2 })[screen?.id] || 1, partOf: () => (isBar() || !screen ? undefined : spotsOf(screen)[0]?.part), partNames: () => (screen?.cls === 'EquipWin' ? [['', 'both pages'], ['worn', 'page of what is worn'], ['pet', 'page of the pets']] : null) }), pen = document.createElement('canvas').getContext('2d'), keys = new Map();
   let sel = null, screen = null, drag = null, ready = null, made = '';
   const keysOf = (pic) => { if (!keys.has(pic)) keys.set(pic, host.keysOf(pic)); return keys.get(pic); };
+  const paged = () => UI && !host.theirs() && petPage(base.data()), spotsOf = (s) => spotsIn(s, paged());
+  const ownTabs = () => Object.values(partOf(screen)?.pictures || {}).some((i) => /^tab-/.test(i.does || ''));
   const can = (s = screen) => !!s && s.cls !== 'Tip';
   // the bar is laid out on the player's screen: `bar` is the size of one, for which it can have a version of its own
   let bar = [800, 600];
@@ -47,7 +49,7 @@ export function windowUi(host) {
   const shift = (o) => (isBar() ? (isQuick(o) && barAt().side ? [155, 71] : [0, 0]) : UI ? grown(o) : base.shift(o));
   /** The buttons that keep to a window's right edge, when a look's background is of another size: as the client places them. */
   function grown(o) {
-    if (o.k !== 'i' || host.theirs() || !screen || !(/^UI\/Basic\.img\/BtClose\//.test(o.p) || (screen.cls === 'EquipWin' && /\/BtPetEquip/.test(o.p)) || (screen.cls === 'InventoryWin' && /\/Bt(Full|Small|Gather|Sort)\//.test(o.p)))) return [0, 0];
+    if (o.k !== 'i' || host.theirs() || !screen || !(/^UI\/Basic\.img\/BtClose\//.test(o.p) || (screen.cls === 'EquipWin' && /Equip\/(BtPet|pet$)/.test(o.p) && !(paged() && !/BtPetEquip/.test(o.p))) || (screen.cls === 'InventoryWin' && /\/Bt(Full|Small|Gather|Sort)\//.test(o.p)))) return [0, 0];
     const bg = screen.ops.find((v) => v.k === 'i' && isGround(screen, v.w, v.h)), [dw, dh] = (bg && host.grownBy(bg.p)) || [0, 0];
     return [dw, screen.cls === 'EquipWin' && /\/BtPetEquip/.test(o.p) ? dh : 0];
   }
@@ -113,7 +115,7 @@ export function windowUi(host) {
     for (const s of all) { const k = s.kind === 'row' ? s.name.replace(/ \d+$/, '') : s.kind; if (!sets.has(k)) sets.set(k, []); sets.get(k).push(s); }
     return h('section', { class: 'group look-spots' }, h('h3', null, 'Slots and tabs'), h('p', { class: 'muted' }, 'With Move, drag a slot or a tab to where it should be: what is in it goes along, and it is clicked and dropped on there. Shown by dotted frames. The slots painted on the window are part of its background picture.'),
       [...sets].map(([k, list]) => {
-        const kind = list[0].kind, now = list.map((s) => { const b = spotAt(s); return s.cap ? { ...b, x: b.x + s.cap } : b; }), free = k === 'slot' && screen.id === 'equip', full = screen.id === 'inventory.full', v = free ? null : full ? { ...gridOf(now.slice(0, 24)), gap: most(now.slice(24).map((b, i) => b.x - now[i].x)) } : gridOf(now, list[0].at);
+        const kind = list[0].kind, now = list.map((s) => { const b = spotAt(s); return s.cap ? { ...b, x: b.x + s.cap } : b; }), free = k === 'slot' && screen.cls === 'EquipWin', full = screen.id === 'inventory.full', v = free ? null : full ? { ...gridOf(now.slice(0, 24)), gap: most(now.slice(24).map((b, i) => b.x - now[i].x)) } : gridOf(now, list[0].at);
         const lay = () => placeAll(list.map((s, i) => { const b = full ? Math.floor(i / 24) : 0, j = full ? i % 24 : i; return [s, v.x - (s.cap || 0) + b * v.gap + (j % v.cols) * v.dx, v.y + Math.floor(j / v.cols) * v.dy]; }));
         const num = (label, key) => base.number(label, v[key], (n) => { v[key] = key === 'cols' ? Math.max(1, Math.round(n)) : n; lay(); }), shiftAll = (dx, dy) => placeAll(list.map((s, i) => [s, now[i].x + dx, now[i].y + dy]));
         const title = { slot: 'All slots', tab: 'All tabs' }[kind] || `${k}: all rows`, moved = list.some((s) => idOf(spotRule(s)) !== null);
@@ -131,6 +133,9 @@ export function windowUi(host) {
     if (now !== made) { made = now; ready = readPlaces(part, keysOf); }
     if (ready) { ready.part = UI ? spotsOf(s)[0]?.part : undefined; ready.edge = isBar(s) ? edgeAt() : undefined; }
     if (isBar(s)) lay(s);
+    if (s.pets) { const page = paged(); s.ops = page ? s.pets.page : s.pets.panel; s.w = page ? 175 : 352; }
+    // (with tabs of the look's own, the game's button for the pets is gone)
+    if (s.cls === 'EquipWin') { s.whole ??= s.ops; const all = s.pets ? s.ops : s.whole; s.ops = paged() && ownTabs() ? (s.bare ??= new Map()).get(all) || s.bare.set(all, all.filter((o) => !/BtPetEquip/.test(o.p || ''))).get(all) : all; }
     return host.theirs() ? base.sequence(s) : sorted(base.sequence(s));
   }
   // ---------------------------------------------------------------- the layers: what is over what
@@ -318,9 +323,16 @@ export function windowUi(host) {
     const w = base.has(keyOf()), set = (k, plain) => (v) => { const p = base.part(keyOf()); if (v === plain) delete p[k]; else p[k] = v; }, tip = !can();
     return h('section', { class: 'group' }, h('h3', null, isBar() ? 'The bar' : 'This window'),
       tip ? null : base.slide('Size', Math.round(w.size || 100), 50, 300, '%', (v) => { set('size', 100)(v); host.resized(true); }), base.slide('Solid', Math.round((w.see ?? 1) * 100), 0, 100, '%', (v) => set('see', 1)(v / 100)),
+      screen.cls === 'EquipWin' ? base.tick('The pets on a page of the window, not beside it', petPage(base.data()), petsOn) : null,
       base.choose('Font', w.face || '', [['', 'The game’s'], ...FACES.map((f) => [f, f])], (v) => base.change(() => set('face', '')(v))),
       tip ? h('p', { class: 'muted' }, 'A tooltip is as large as what is in it, so its pieces can’t be moved one by one.') : [h('p', { class: 'muted' }, 'With Move, drag any piece. Drag across its background to take in everything there and move it together.'), base.addSide(),
         changedHere()]);
+  }
+  /** The pets' things on a page of their own or beside the window: where your equipment's slots are counts for that page then. */
+  function petsOn(on) {
+    base.change(() => { const p = base.part(keyOf()); if (on) p.pets = 'page'; else delete p.pets; for (const r of Object.values(p.pieces || {})) if (r.kind === 'spot') { if (on && !r.part) r.part = 'worn'; else if (!on && r.part === 'worn') delete r.part; } });
+    if (on && !ownTabs()) toast('The game’s button goes from one page to the other. For tabs of your own, add two pictures that open tab 1 and tab 2.');
+    host.resized(true);
   }
   function changedHere() {
     const rules = Object.values(pieces()).filter((r) => r.kind !== 'spot');

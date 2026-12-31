@@ -129,19 +129,19 @@ const fourth = (n) => [(v) => Array.isArray(v) && v.length === n && v.every(rang
 /** What a rule for a thing in a window can say (lookrules.js). */
 const PIECE = {
   pic: [(v) => typeof v === 'string' && /^[A-Za-z]+\/[^\s"<>]{3,300}$/.test(v) && !v.includes('..'), 'the place of a picture in the asset files, as "UI/UIWindow.img/Item/BtSort"'], kind: [(v) => ['text', 'box', 'area', 'spot'].includes(v), 'text, box, area or spot'], at: null, group: [(v) => Object.hasOwn(GROUPS, v), Object.keys(GROUPS).join(', ')], apart: truth(true),
-  part: [(v) => ['small', 'full'].includes(v), 'small or full'], room: whole(1, 40),
+  part: [(v) => ['small', 'full', 'worn', 'pet'].includes(v), 'small, full, worn or pet'], room: whole(1, 40),
   tint: [(v) => isObj(v) && Object.keys(v).length > 0 && Object.entries(v).every(([k, c]) => /^#[0-9a-f]{6}$/.test(k) && colour[0](c)), 'colours by what they were: { "#000000": "#ffffff" }'],
   hold: [(v) => ['left', 'right'].includes(v), 'left or right'],
   move: pair(-2000, 2000), hide: truth(true), size: range(25, 400), see: range(0, 1), flip: truth(true), ink: colour, edge: colour, font: range(6, 72), bold: [(v) => typeof v === 'boolean', 'true or false'], face: LOGIN_ITEM.face, align: [(v) => ['left', 'center', 'right'].includes(v), 'left, center or right'], say: words(200),
 };
 const one = (list) => [(v) => list.includes(v), `one of ${list.join(', ')}`];
 /** What a picture or a text of yours can be on a window, beside what it can on a login screen (loginart.js). */
-const SMART = { frames: LOGIN_ITEM.frames, over: LOGIN_ITEM.frames, down: LOGIN_ITEM.frames, does: one(DOES), when: one(WHEN), hold: one(['left', 'right', 'across', 'log', 'line']), align: one(['center', 'right']), shows: one(['hp', 'mp', 'exp', 'me']), gap: whole(-20, 40), part: one(['small', 'full']),
+const SMART = { frames: LOGIN_ITEM.frames, over: LOGIN_ITEM.frames, down: LOGIN_ITEM.frames, does: one(DOES), when: one(WHEN), hold: one(['left', 'right', 'across', 'log', 'line']), align: one(['center', 'right']), shows: one(['hp', 'mp', 'exp', 'me']), gap: whole(-20, 40), part: one(['small', 'full', 'worn', 'pet']),
   glyphs: [(v) => isObj(v) && Object.keys(v).length > 0 && Object.entries(v).every(([k, f]) => /^(?:[A-Za-z0-9]|slash|dot|percent|open|close|comma|space)$/.test(k) && picture[0](f)), '{ "0": a picture of yours, "1": ..., "slash", "dot", "percent", "open", "close", "comma", "space" }'] };
 /** What the bar as a whole can be told (lookrules.js: readBar). */
 const HOLD = one(['left', 'right']), BAR = { own: truth(true), slots: null, chat: null }, BAR_SLOTS = { at: pair(-4000, 4000), step: pair(16, 200), panels: whole(1, 4), hold: HOLD }, BAR_CHAT = { at: pair(-4000, 4000), w: whole(300, 900), h: whole(26, 507), hold: HOLD, back: colour };
 const barProblem = (b, at, name) => (!/^StatusBar(@|$)/.test(name) ? `${at}: only the bar (StatusBar) has that.` : saysOf(BAR, b, at) || [['slots', BAR_SLOTS], ['chat', BAR_CHAT]].map(([k, has]) => (b[k] === undefined ? null : saysOf(has, b[k], `${at} / ${k}`) || (b[k].at ? null : `${at} / ${k} needs at: [x, y].`))).find(Boolean) || null);
-const PLACE = { size: range(50, 300), see: range(0, 1), face: LOGIN_ITEM.face, pictures: null, pieces: null, layers: null, bar: null };
+const PLACE = { size: range(50, 300), see: range(0, 1), face: LOGIN_ITEM.face, pictures: null, pieces: null, layers: null, bar: null, pets: one(['page']) };
 /** One thing put over another (lookrules.js: layers). */
 const LAYER_NAME = /^(?:text:-?\d+,-?\d+|box:(?:-?\d+,){3}-?\d+|group:\w{1,20}|own:(?:[a-z]+:)?\d{1,6}|[A-Za-z]+\/[^\s"<>]{3,300})$/;
 const layer = (none) => [(v) => typeof v === 'string' && ((none && v === '') || (LAYER_NAME.test(v) && !v.includes('..'))), `a layer: the place of a picture, or "text:x,y", "box:x,y,w,h", "group:name" or "own:0"${none ? ', or "" for the bottom' : ''}`];

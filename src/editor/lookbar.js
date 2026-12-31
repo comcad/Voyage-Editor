@@ -88,7 +88,7 @@ export function smartSide(i, t) {
     t.choose('A click opens', i.does || '', opt(DOES.filter((d) => !t.isBar || !/^tab-/.test(d)).map((d) => [d, DOES_NAMES[d] || d])), (v) => t.change(() => { const x = t.item(); if (v) x.does = v; else { delete x.does; delete x.over; delete x.down; } })),
     i.does && !text ? [state('over', 'Under the mouse'), state('down', 'Pressed')] : null,
     t.choose('Shown', i.when || '', [['', 'Always'], ...WHEN.filter((w) => t.isBar ? !/tab-/.test(w) : !/slots|typing|log/.test(w)).map((w) => [w, `When: ${WHEN_NAMES[w]}`])], (v) => t.put('when', v || undefined)),
-    t.parts ? t.choose('In the', i.part || '', [['', 'small and the wide window'], ['small', 'small window'], ['full', 'wide window']], (v) => t.put('part', v || undefined)) : null,
+    t.parts ? t.choose('In the', i.part || '', Array.isArray(t.parts) ? t.parts : [['', 'small and the wide window'], ['small', 'small window'], ['full', 'wide window']], (v) => t.put('part', v || undefined)) : null,
     t.isBar ? t.choose('Keeps to', i.hold || '', [...HOLDS, ...(text ? [] : [['across', 'Both edges: as wide as the screen']]), ['log', 'The top of the chat log'], ['line', 'The line the chat is typed in']], (v) => t.keepAt(v))
       : text || me ? null : t.tick('As wide as the window', i.hold === 'across', (v) => t.put('hold', v ? 'across' : undefined)));
 }

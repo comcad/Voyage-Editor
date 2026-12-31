@@ -24,6 +24,9 @@ const SLOTS = {
   trade: () => [6, 170].flatMap((x, i) => grid(i ? 'Yours' : 'Theirs', x + 1, 128, 39, 38, 3, 3, 36, 36)),
   cashtrade: () => [6, 207].flatMap((x, i) => rows(i ? 'Yours' : 'Theirs', x, 131, 190, 39, 5)),
   playershop: () => rows('For sale', 6, 157, 200, 39, 5), merchant: () => rows('For sale', 6, 157, 200, 39, 5),
+  'duey.receive': () => grid('Item', 43, 408, 0, 0, 1, 1).map((s) => ({ ...s, name: 'What is in it' })),
+  cashshop: () => [...grid('For sale', 277, 97, 206, 81, 2, 5, 200, 80), ...rows('Best seller', 690, 157, 90, 68, 5, 69), ...grid('Locker', 21, 349, 35, 35, 6, 2), ...grid('Yours', 23, 481, 35, 35, 4, 3)],
+  mts: () => [...grid('Not sold yet', 19, 235, 35, 35, 6, 2), ...grid('Yours', 19, 477, 35, 35, 6, 3)],
   wedgift: () => [...rows('Received', 7, 198, 190, 39, 2), ...rows('Yours', 236, 100, 200, 39, 4)],
 };
 /** Which way a window is, for the two that share their rules but not their slots. */
@@ -57,7 +60,7 @@ const made = new Map();
 export function spotsOf(screen, page = false) {
   if (!screen?.ops) return [];
   const part = PART[screen.id] || (page ? PAGE[screen.id] : null), id = `${screen.id}${page ? '.page' : ''}`;
-  if (!made.has(id)) made.set(id, /^(bar|login|cashshop|mts|tip)(\.|$)/.test(screen.id) ? [] : [...(SLOTS[screen.id]?.(page) || []), ...tabsOf(screen)].map((s) => (part ? { ...s, part } : s)));
+  if (!made.has(id)) made.set(id, /^(bar|login|tip)(\.|$)/.test(screen.id) ? [] : [...(SLOTS[screen.id]?.(page) || []), ...tabsOf(screen)].map((s) => (part ? { ...s, part } : s)));
   return made.get(id);
 }
 /** The Equipment window with the pets' things, made from what was recorded of the window: { panel, page, worn } (what it draws beside the window, on a page, and what the other page draws). */

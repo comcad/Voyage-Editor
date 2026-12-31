@@ -1022,7 +1022,7 @@ a.button { display: inline-block; padding: 5px 12px; border: 1px solid var(--bor
 .fx-ready { height: auto; image-rendering: pixelated; }
 
 /* the UI tab's side panel: five tabs, and your pictures to drag onto the window */
-.look-side .side-tabs { display: flex; flex: none; min-height: 32px; position: sticky; top: -8px; z-index: 2; background: var(--panel, #fff); margin-bottom: 8px; }
+.look-side .side-tabs { display: flex; flex: none; min-height: 32px; position: sticky; top: -8px; z-index: 2; background: var(--surface); margin-bottom: 8px; }
 .look-side .side-tabs button { flex: 1 1 auto; padding: 6px 4px; font-size: 12.5px; text-align: center; white-space: nowrap; }
 .look-start ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
 .start-buttons { display: grid; gap: 6px; } .start-buttons button { text-align: left; }

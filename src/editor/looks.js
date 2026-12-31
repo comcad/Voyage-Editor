@@ -86,7 +86,7 @@ export function looksTab(host, kind = 'ui') {
     const r = await fetch('/ui-screens.json');
     if (!r.ok) throw new Error('The windows could not be read.');
     const [data] = await Promise.all([r.json(), art.loadAll(), phone.load()]);
-    screens = data.screens.filter((s) => (s.cls === 'Login') === LOG).map((s) => ({ ...s, ops: s.ops.map((o) => (o[0] === 'i' ? { k: 'i', p: data.pics[o[1]], x: o[2], y: o[3], w: o[4], h: o[5], o: o[6], a: o[7] ?? 1, s: o[8] || null } : o[0] === 't' ? { k: 't', t: o[1], x: o[2], y: o[3], c: o[4], f: o[5], al: o[6], b: o[7] } : { k: o[0], x: o[1], y: o[2], w: o[3], h: o[4], c: o[5] })) }));
+    screens = data.screens.filter((s) => (s.cls === 'Login') === LOG).map((s) => ({ ...s, ops: s.ops.map((o) => (o[0] === 'i' ? { k: 'i', p: data.pics[o[1]], x: o[2], y: o[3], w: o[4], h: o[5], o: o[6], a: o[7] ?? 1, s: o[8] || null, ...(o[9] ? { group: o[9] } : null), ...(o[10] ? { mirror: true } : null) } : o[0] === 't' ? { k: 't', t: o[1], x: o[2], y: o[3], c: o[4], f: o[5], al: o[6], b: o[7], ...(o[8] ? { group: o[8] } : null) } : { k: o[0], x: o[1], y: o[2], w: o[3], h: o[4], c: o[5], ...(o[6] ? { group: o[6] } : null) })) }));
     { const i = screens.findIndex((s) => s.id === 'equip'); if (i >= 0) screens.splice(i + 1, 0, { ...screens[i], id: 'equip.pets', name: 'Equipment: the pets', ops: [], pets: petScreen(screens[i]) }); if (i >= 0) { const p = screens[i + 1]; p.ops = p.pets.panel; p.w = 352; } }
     art.wear({});
     own?.prepare(screens);
@@ -485,13 +485,14 @@ export function looksTab(host, kind = 'ui') {
     if (drag?.on && !drag.own && o.o && art.piece(o.p)?.base === piece?.base) { x += drag.dx; y += drag.dy; }
     if (o.on === 'frame' && !own.view().plain) return ruled(o, { path, node: n, url: art.urlOf(path, n), x: 0, y: 0, w: o.w, h: o.h, crop: null });
     const rx = n._w / b._w, ry = n._h / b._h, s = o.s;
-    return ruled(o, { path, node: n, url: art.urlOf(path, n), x, y, w: (s ? o.w === s[2] : o.w === b._w) ? o.w * rx : o.w, h: (s ? o.h === s[3] : o.h - (o.more || 0) === b._h) ? b._h * ry + (o.more || 0) : o.h, crop: s ? [s[0] * rx, s[1] * ry, s[2] * rx, s[3] * ry] : null });
+    return ruled(o, { path, node: n, url: art.urlOf(path, n), x, y, w: (s ? o.w === s[2] : o.w === b._w) ? o.w * rx : o.w, h: s ? (o.h === s[3] ? o.h * ry : o.h) : o.h - (o.more || 0) === b._h ? b._h * ry + (o.more || 0) : o.h, crop: s ? [s[0] * rx, s[1] * ry, s[2] * rx, s[3] * ry] : null });
   }
   /** A picture with what this window does to it: moved, larger, turned round. */
   function ruled(o, d) {
     const r = win.ruleOf(o, d);
+    if (o.mirror) d.flip = true;
     if (!r) return d;
-    return { ...d, x: d.x + r.dx - (d.w * (r.size - 1)) / 2, y: d.y + r.dy - (d.h * (r.size - 1)) / 2, w: d.w * r.size, h: d.h * r.size, see: r.see, flip: r.flip, hide: r.hide };
+    return { ...d, x: d.x + r.dx - (d.w * (r.size - 1)) / 2, y: d.y + r.dy - (d.h * (r.size - 1)) / 2, w: d.w * r.size, h: d.h * r.size, see: r.see, flip: !!r.flip !== !!o.mirror, hide: r.hide };
   }
   function stateOf(o, state) { const e = art.piece(o.p); return e?.kind === 'button' && e.parts.some((x) => x.path === o.p && x.state === 'normal') ? e.parts.find((x) => x.state === state)?.path || o.p : o.p; }
   function paint() {
@@ -581,6 +582,7 @@ export function looksTab(host, kind = 'ui') {
       if (o.k !== 'i' || (!placeOf(o.p) && !o.group)) continue;
       const d = placed(o);
       if (!d || d.hide || x < d.x || y < d.y || x >= d.x + d.w || y >= d.y + d.h) continue;
+      if (!d.node) { if (o.group && sx >= d.x && sy >= d.y && sx < d.x + d.w && sy < d.y + d.h) add(solid, o); continue; }   // (a picture of the game's that isn't of the UI: a character's, an NPC's, a map's)
       const img = art.image(d.url), c = d.crop || [0, 0, d.node._w, d.node._h];
       let a = 0;
       if (img) { probe.clearRect(0, 0, 1, 1); probe.drawImage(img, c[0] + Math.floor(((x - d.x) / d.w) * c[2]), c[1] + Math.floor(((y - d.y) / d.h) * c[3]), 1, 1, 0, 0, 1, 1); a = probe.getImageData(0, 0, 1, 1).data[3]; }

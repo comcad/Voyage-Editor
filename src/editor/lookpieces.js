@@ -14,8 +14,11 @@ import { askTab, pageBoard, pagesOf, plainTab, tabPicture, tabsOf, widthFor } fr
 import { boxOf, isShown, menuMore, menuGone, menuRows } from './loginart.js';
 
 const near = (a, b, d) => Math.abs(a - b) <= d, NAMES = { text: 'Text', box: 'Box', area: 'Area', spot: 'Slot or tab' };
-const GROUP_NAMES = { player1: 'First character', player2: 'Second character', player3: 'Third character', info: 'Character info, all of it' };
-const bodyOf = (o) => /^Character\//.test(o.p || '');
+const GROUP_NAMES = { player1: 'First character', player2: 'Second character', player3: 'Third character', info: 'Character info, all of it',
+  'trade.them': 'The other player', 'trade.me': 'You', 'cashtrade.them': 'The other player', 'cashtrade.me': 'You', 'shop.npc': 'The shopkeeper', 'shop.me': 'You', 'storage.npc': 'The storage keeper', 'storage.me': 'You', 'fredrick.npc': 'Fredrick',
+  'playershop.0': 'The owner', 'playershop.1': 'First visitor', 'playershop.2': 'Second visitor', 'playershop.3': 'Third visitor', 'game.0': 'The host', 'game.1': 'The challenger', 'rps.me': 'You', 'rps.npc': 'The NPC',
+  'messenger.0': 'First person', 'messenger.1': 'Second person', 'messenger.2': 'Third person', 'npc.face': 'The NPC, with their name', 'style.npc': 'The NPC', 'style.me': 'You, trying it on', 'charinfo.me': 'The character', 'maplelife.me': 'The new character', 'minimap.map': 'The map', 'worldmap.map': 'The map, with its spots', 'skill.book': 'The job’s book', 'game.cards': 'The cards', 'cashshop.me': 'You, trying things on', 'mts.me': 'You' };
+const bodyOf = (o) => /^Character\//.test(o.p || '') || (o.group || '').includes('.');
 
 /** `host` as loginUi's, with keysOf(pic): the pictures of a piece, and nameOf(pic). */
 export function windowUi(host) {
@@ -438,7 +441,7 @@ export function windowUi(host) {
   function pieceSide() {
     if (!sel) return base.pieceSide();
     if (sel.kind === 'bar') return h('section', { class: 'group look-piece' }, h('h3', null, nameOf(sel)), h('p', { class: 'muted' }, 'Drag it, or say where it is under Window, How the bar is made.'));
-    return h('section', { class: 'group look-piece' }, h('h3', null, nameOf(sel)), h('p', { class: 'muted' }, sel.group ? sel.group === 'info' ? 'The scroll with all that is told of the character picked. It moves the same whichever is picked.' : 'Whoever stands in this place, on every page: the character with its name, its lights and its lamp. It is picked where you put it.' : sel.kind === 'spot' ? `${{ slot: 'A slot: the item in it', row: 'A row: its icon and words', tab: 'A tab with its name' }[spots().find((s) => same(spotRule(s), sel))?.kind || 'slot']}, and where it is clicked${/Tab/.test(nameOf(sel)) ? '' : ' and dropped on'}.` : sel.kind === 'area' ? 'Everything wholly inside the frame: pictures, text, icons, and where they are clicked. It goes for every page of it.' : sel.kind === 'text' ? UI ? 'What this window writes here, on every page of it.' : 'What the login writes here.' : UI ? 'A plain box this window fills with a colour.' : 'A plain box the login fills with a colour.'), tools(sel));
+    return h('section', { class: 'group look-piece' }, h('h3', null, nameOf(sel)), h('p', { class: 'muted' }, sel.group ? sel.group === 'info' ? 'The scroll with all that is told of the character picked. It moves the same whichever is picked.' : sel.group.includes('.') ? /\.(map|book|cards)$/.test(sel.group) ? 'It is drawn by the game as it is now. Drag it, make it larger, or delete it.' : 'Whoever stands here in the game. Drag it, make it larger, or delete it.' : 'Whoever stands in this place, on every page: the character with its name, its lights and its lamp. It is picked where you put it.' : sel.kind === 'spot' ? `${{ slot: 'A slot: the item in it', row: 'A row: its icon and words', tab: 'A tab with its name' }[spots().find((s) => same(spotRule(s), sel))?.kind || 'slot']}, and where it is clicked${/Tab/.test(nameOf(sel)) ? '' : ' and dropped on'}.` : sel.kind === 'area' ? 'Everything wholly inside the frame: pictures, text, icons, and where they are clicked. It goes for every page of it.' : sel.kind === 'text' ? UI ? 'What this window writes here, on every page of it.' : 'What the login writes here.' : UI ? 'A plain box this window fills with a colour.' : 'A plain box the login fills with a colour.'), tools(sel));
   }
   /** The window itself: its size, how solid it is, its font, what is yours on it and what was changed in it. */
   /** The size of the screen the bar is shown on, and whether that size has a bar of its own. */

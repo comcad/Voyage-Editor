@@ -83,8 +83,8 @@ function throwStage(c, on) {
       if (mine === body) { look = l; pose = at; clock = 0; }
     } catch (err) { toast(err.message, true); }
   }
-  dress();
-  assets.json(`Mob/${MOB}.img`).then(async (m) => { await assets.preload([...framesOf(m.stand), ...framesOf(m.hit1)]); mob = m; }).catch(() => {});
+  const dressed = dress();
+  const there = assets.json(`Mob/${MOB}.img`).then(async (m) => { await assets.preload([...framesOf(m.stand), ...framesOf(m.hit1)]); mob = m; }).catch(() => {});
   function img(node) { const url = c.picSrc(node); if (!pics.has(url)) { const i = new Image(); i.src = url; pics.set(url, i); } const i = pics.get(url); return i.complete && i.naturalWidth ? i : null; }
   const list = (k) => framesOf(c.rec.tree[k]), spin = () => Number(c.rec.tree.bullet?.rotatePeriod) || 0;
   /** One throw: when it leaves, when it strikes, and when the next begins. */
@@ -157,7 +157,32 @@ function throwStage(c, on) {
     } catch (err) { toast(`The GIF could not be made: ${err.message}`, true); }
     gif.disabled = false;
   }
-  return { el, gif, again() { clock = 0; spun = 0; }, stop() { alive = false; }, forget: () => pics.clear() };
+  return { el, gif, again() { clock = 0; spun = 0; }, stop() { alive = false; }, forget: () => pics.clear(), saveGif: () => Promise.all([dressed, there]).then(saveGif) };
+}
+/** Saves it being thrown as a GIF, from a view without that stage. */
+export async function throwGif(c) {
+  const s = throwStage(c, { part: () => 'bullet', frame: () => null, move() {}, moved() {} });
+  try { await s.saveGif(); } finally { s.stop(); }
+}
+/** The window that makes an animation of it, opened with the pictures it has. Whether one was made. */
+async function newAnimation(c, part) {
+  const { rec } = c, t = rec.tree, hit = part === 'hit', from = await Promise.all(framesOf(t[part]).map((n) => loadCanvas(c.picSrc(n)))).catch(() => []);
+  const made = await makeAnimation({ slot: hit ? 'hit' : 'ball', id: rec.id, folder: folderOf(rec), kind: 'item', title: PARTS[part], where: hit ? 'Its middle goes where the throw strikes the monster.' : 'It points left; the game turns it the way it flies.', motion: hit ? 'burst' : 'spin', ms: hit ? 400 : 300, from });
+  if (!made) return false;
+  for (const n of framesOf(t[part])) c.dropEdit(n);
+  const rest = Object.fromEntries(Object.entries(t[part] || {}).filter(([k]) => !/^\d+$/.test(k) && k !== '_order' && k !== 'rotatePeriod'));   // (its pictures move by themselves now)
+  t[part] = { ...made, ...rest };
+  c.touch();
+  return true;
+}
+/** What the Animate view (studio.js) asks of it, besides what it asks of anything with frames. */
+export function throwAnim(c) {
+  const { rec } = c, t = rec.tree, parts = THROWN[thrownKind(rec.id)].cover ? ['bullet', 'hit'] : ['bullet'], has = (p) => framesOf(t[p]).length > 0;
+  return {
+    behind: null, whole: 'this animation', most: 8, empty: 'It has no picture yet.',
+    nameOf: (p) => PARTS[p] || p, ownPoses: () => parts.filter(has), allPictures: (p) => framesOf(t[p]), turnOf: (p) => (p === 'bullet' ? Number(t.bullet?.rotatePeriod) || 0 : 0),
+    more: (p, again) => h('div', { class: 'tool' }, h('div', { class: 'side-buttons' }, (p ? [p, ...parts.filter((x) => x !== p && !has(x))] : parts).map((x) => h('button', { type: 'button', class: p ? null : 'primary', title: 'Make a picture move, or use a GIF or a sheet of frames', onclick: async () => { if (await newAnimation(c, x)) again(); } }, x === p ? 'Make another...' : `Make one: ${PARTS[x].toLowerCase()}...`)))),
+  };
 }
 
 // ---------------------------------------------------------------- the editor
@@ -175,7 +200,7 @@ export function throwableEditor(c) {
   const opts = (more = {}) => ({ side: part === 'hit' ? 120 : SIDE[kind], base: `${rec.id}-${part}`, folder: folderOf(rec), ...more });
   const use = async (pics) => { if (pics?.length) try { give(await flying(await canvasesOf(pics), opts())); } catch (err) { toast(`That can’t be brought in: ${err.message}.`, true); } };
   async function take(files) { try { if (files.length) await use(await bringIn(files, folderOf(rec), 'item')); } catch (err) { toast(`That can’t be brought in: ${err.message}.`, true); } }
-  async function animate() { const made = await makeAnimation({ slot: part === 'hit' ? 'hit' : 'ball', id: rec.id, folder: folderOf(rec), kind: 'item', title: PARTS[part], where: part === 'hit' ? 'Its middle goes where the throw strikes the monster.' : 'It points left; the game turns it the way it flies.', motion: part === 'hit' ? 'burst' : 'spin', ms: part === 'hit' ? 400 : 300 }); if (made) { if (t[part]) delete t[part].rotatePeriod; give(made); } }   // (its pictures move by themselves now)
+  async function animate() { if (await newAnimation(c, part)) { frame = null; stage.again(); draw(); } }
   /** Every picture of it drawn anew: turned, or of another size. */
   async function again(fn) {
     try {
@@ -203,8 +228,8 @@ export function throwableEditor(c) {
       fs.length ? h('div', { class: 'nb-thumbs' }, fs.map((f, i) => h('button', { type: 'button', class: `chair-frame${i === frame ? ' on' : ''}`, title: `Picture ${i + 1}: change it alone`, 'aria-pressed': i === frame, onclick: () => { frame = i === frame ? null : i; draw(); } }, h('img', { alt: `Picture ${i + 1}`, src: c.picSrc(f) })))) : h('p', { class: 'muted' }, part === 'hit' ? 'Nothing: the monster is just struck. Drop a picture here, or several to have it move.' : 'Drop its picture here, pointing left, or several to have it move.'));
     const swap = (by) => { const l = [...fs], to = frame + by; if (to < 0 || to >= l.length) return; [l[frame], l[to]] = [l[to], l[frame]]; frame = to; keep(l); did(); };
     return h('div', { class: 'form-group' },
-      sort.cover ? h('div', { class: 'segmented', role: 'group', 'aria-label': 'Which part' }, Object.entries(PARTS).map(([k, name]) => h('button', { type: 'button', class: k === part ? 'on' : null, 'aria-pressed': k === part, onclick: () => { part = k; frame = null; stage.again(); draw(); } }, name))) : null, drop,
-      h('div', { class: 'side-buttons' }, h('button', { type: 'button', class: fs.length ? null : 'primary', onclick: () => file.click() }, 'Choose files...'), h('button', { type: 'button', onclick: async () => use(await picturesWindow('item', { many: true })) }, 'From your pictures...'), h('button', { type: 'button', onclick: animate, title: 'Make one picture move, or use a GIF or a sheet of frames' }, 'Animate...'),
+      sort.cover ? h('div', { class: 'segmented', role: 'group', 'aria-label': 'Which part' }, Object.entries(PARTS).map(([k, name]) => h('button', { type: 'button', class: k === part ? 'on' : null, 'aria-pressed': k === part, onclick: () => { part = k; frame = null; stage.again(); draw(); } }, name))) : null, fs.length ? c.animateButton(part, 'Animate: move, turn, paint') : null, drop,
+      h('div', { class: 'side-buttons' }, h('button', { type: 'button', class: fs.length ? null : 'primary', onclick: () => file.click() }, 'Choose files...'), h('button', { type: 'button', onclick: async () => use(await picturesWindow('item', { many: true })) }, 'From your pictures...'), h('button', { type: 'button', onclick: animate, title: 'Make a picture move, or use a GIF or a sheet of frames' }, fs.length ? 'Make another...' : 'Make an animation...'),
         fs.length ? [h('button', { type: 'button', onclick: flip, title: 'It should point left: this turns it round when it doesn’t' }, 'Turn it round'), h('button', { type: 'button', onclick: quarter, title: 'A quarter turn, clockwise' }, 'Quarter turn'), h('button', { type: 'button', onclick: resize }, 'Size...'), h('button', { type: 'button', onclick: () => { for (const f of fs) c.dropEdit(f); keep([]); frame = null; did(); } }, 'Take it off')] : null),
       one ? h('div', { class: 'picked' }, h('strong', null, `Picture ${frame + 1} of ${fs.length}`), num(one, 'delay', 'It shows for', 'How long this picture stays', 'ms', 100),
         h('div', { class: 'side-buttons' }, h('button', { type: 'button', class: 'primary', onclick: async () => { await c.paintDialog(one); stage.forget(); did(); } }, 'Draw...'), fs.length > 1 ? [h('button', { type: 'button', disabled: !frame, onclick: () => swap(-1) }, 'Earlier'), h('button', { type: 'button', disabled: frame === fs.length - 1, onclick: () => swap(1) }, 'Later')] : null,

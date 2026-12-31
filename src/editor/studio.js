@@ -28,7 +28,9 @@ const POSE_WORDS = { stand1: 'standing', stand2: 'standing, two hands', walk1: '
  *       in it), ownPoses(), addPose(pose, frames), replacePicture(node), zLayers(), ownLooks(), addFrame(pose, f),
  *       removeFrame(pose, f), swapFrames(pose, a, b), behind(ctx, alpha, pose, frame) (what is drawn behind it: a skill's caster,
  *       the pet that wears it), nameOf(pose), whole, about (what it is sized and turned about), room (how large what is behind it is: [w, h]),
- *       delayOf(pose, f), frameExtra(pose, f, again) (what is offered for a frame in place of adding and taking off frames) }
+ *       delayOf(pose, f), frameExtra(pose, f, again) (what is offered for a frame in place of adding and taking off frames),
+ *       turnOf(pose) (how long a whole turn takes that the game gives it as it plays, ms), more(pose, again) (offered under it all, pose null
+ *       when it has none), empty (what is said then), most (the largest it is shown at first) }
  */
 export function studio(o) {
   const { assets, zmap } = shared();
@@ -63,7 +65,7 @@ export function studio(o) {
     if (equip) { const parts = composed(); if (parts.length) { const xs = parts.flatMap((q) => [q.x, q.x + (q.node._w || 0)]), ys = parts.flatMap((q) => [q.y, q.y + (q.node._h || 0)]); w2 = 2 * Math.max(...xs.map(Math.abs)); h2 = -Math.min(...ys); } }
     else if (o.room) [w2, h2] = o.room; else { const n = npcNode(), q = n && npcPic(n); if (q) { w2 = 2 * Math.max(q.origin[0], q.w - q.origin[0]); h2 = q.origin[1]; } }
     const room = Math.min((cv.width - 40) / Math.max(1, w2), (cv.height * 0.72 - 30) / Math.max(1, h2));
-    view.k = [...ZOOMS].reverse().find((z) => z <= Math.min(3, room)) || ZOOMS[0];
+    view.k = [...ZOOMS].reverse().find((z) => z <= Math.min(o.most || 3, room)) || ZOOMS[0];
     view.x = 0; view.y = 0;
   }
   const hint = h('div', { class: 'studio-hint' });
@@ -208,6 +210,8 @@ export function studio(o) {
       const n = frameCount(), was = onion && !playing && n > 1 ? o.partsOf(action, (frame + n - 1) % n)?.[0]?.node : null, q = was && npcPic(was);
       if (right) ctx.scale(-1, 1);
       if (q) { ctx.globalAlpha = 0.35; ctx.drawImage(q.img, -q.origin[0], -q.origin[1]); ctx.globalAlpha = 1; }
+      const turn = playing && Number(o.turnOf?.(action));
+      if (turn) ctx.rotate(-(Math.PI * 2 * (last % turn)) / turn);
       if (p) ctx.drawImage(p.img, -p.origin[0], -p.origin[1]);
     }
     ctx.restore();
@@ -334,7 +338,7 @@ export function studio(o) {
       fill(side, h('h3', null, 'Animate'), h('p', null, o.borrowed()), h('button', { type: 'button', class: 'primary', onclick: async () => { if (await o.ownLooks()) buildNpc(); } }, 'Give it looks of its own (a copy)'));
       return;
     }
-    if (!action) { fill(side, h('h3', null, 'Animate'), h('p', { class: 'muted' }, equip ? 'Reading the character...' : 'It has no poses yet: add one on the Looks board.')); hint.textContent = ''; return; }
+    if (!action) { fill(side, h('h3', null, 'Animate'), h('p', { class: 'muted' }, equip ? 'Reading the character...' : o.empty || 'It has no poses yet: add one on the Looks board.'), o.more?.(null, buildNpc)); hint.textContent = ''; return; }
     const parts = o.partsOf(action, frame), out = [h('h3', null, `${o.nameOf ? o.nameOf(action) : action}${POSE_WORDS[action] ? `  (${POSE_WORDS[action]})` : ''}, frame ${frame}`)];
     hint.textContent = playing ? 'Playing: click a part to stop on its frame and change it.' : equip ? 'Click a part of the equip to change it. Drag it to move it; arrow keys nudge it (Shift: 10 pixels). Drag the background to look about, the wheel to zoom.' : 'Drag the picture to move it; arrow keys nudge it. Drag the background to look about, the wheel to zoom.';
     if (parts === null) {
@@ -356,7 +360,7 @@ export function studio(o) {
     if (!equip && parts[0]) sel = 'npc';
     if (pickedPart) out.push(...tools(pickedPart));
     else if (equip && parts.length) out.push(h('p', { class: 'muted' }, 'Click a part on the character, or in the list, to change it.'));
-    if (!equip) out.push(...frameTools());
+    if (!equip) out.push(...frameTools(), o.more?.(action, () => { frame = 0; sel = null; buildNpc(); }));
     fill(side, out);
   }
   /** What can be done to the part picked. */

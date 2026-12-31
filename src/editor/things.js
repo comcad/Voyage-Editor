@@ -42,7 +42,7 @@ import { petGif } from './petextras.js';
 import { isChair } from './chairs.js';
 import { effectEditor, effectProblems, newEffect } from './cashfx.js';
 import { isEffectItem } from './effectitems.js';
-import { newThrowable, throwableEditor, throwableProblems } from './throwable.js';
+import { newThrowable, throwAnim, throwGif, throwableEditor, throwableProblems } from './throwable.js';
 import { THROWN, asSort, isThrowable, thrownKind } from './throwables.js';
 import { mountEditor, newMount } from './mount.js';
 import { isMount, isSaddle, mountProblems } from './mounts.js';
@@ -231,7 +231,7 @@ const POSED = new Set(['pet', 'mob', 'npc', 'reactor']);
 const VIEWS = {
   mount: [['mount', 'Mount', 'Somebody riding it, and everything there is to set'], ['look', 'Board', 'Every value the game keeps of it']],
   effect: [['effect', 'Effect', 'Somebody with it on, and everything there is to set'], ['look', 'Board', 'Every value the game keeps of it']],
-  throwable: [['throwable', 'Throwable', 'Somebody throwing it, and everything there is to set'], ['look', 'Board', 'Every value the game keeps of it']],
+  throwable: [['throwable', 'Throwable', 'Somebody throwing it, and everything there is to set'], ['studio', 'Animate', 'Large and live: move, turn and paint each frame'], ['look', 'Board', 'Every value the game keeps of it']],
   chair: [['chair', 'Chair', 'Somebody sitting on it, and everything there is to set'], ['look', 'Board', 'Every value the game keeps of it']],
   wear: [['look', 'Board', 'How it is made: its stats, its icon and the pets that wear it'], ['studio', 'Animate', 'Worn by a pet, large: move, turn and paint it, frame by frame'], ['try', 'Try it', 'See it on a pet that follows you about, before it is in the game']],
   equip: [['look', 'Board', 'How it is made: its stats, icon, looks and poses'], ['studio', 'Animate', 'Worn by a character, large: move, turn and paint its parts, live']],
@@ -658,7 +658,7 @@ export function thingsTab(host, kinds, blurb) {
   /** What the one open can be shown as: a tool or a ring of a pet's has nothing but a board. */
   const views = () => (wear() ? isClothes(rec.id) && wearersOf(rec.tree).length ? VIEWS.wear : null : seat() ? VIEWS.chair : glow() ? VIEWS.effect : thrown() ? VIEWS.throwable : ride() ? VIEWS.mount : VIEWS[rec.kind]);
   /** What saves the one open as a GIF, when it moves: the button of the stage it is on, or a window that asks which animation. */
-  const gifOf = () => anim?.gif || (POSED.has(rec.kind) ? petPoses(rec.tree).some((p) => hasFrames(rec.tree, p)) && (() => petGif({ rec, picSrc }, posePicked() || undefined)) : preview?.gif) || null;
+  const gifOf = () => anim?.gif || (thrown() && view === 'studio' ? () => throwGif({ rec, picSrc }) : POSED.has(rec.kind) ? petPoses(rec.tree).some((p) => hasFrames(rec.tree, p)) && (() => petGif({ rec, picSrc }, posePicked() || undefined)) : preview?.gif) || null;
   function drawHead() {
     filesMoved();
     const pictures = kinds[0][0] === 'quest' ? null : () => openPictures(rec ? rec.kind : real(kind)), noPictures = 'Quests have no pictures of their own';
@@ -959,7 +959,7 @@ export function thingsTab(host, kinds, blurb) {
         const p = await pickPicture(rec.kind);
         if (!p) return false;
         delete node._at;
-        Object.assign(node, canvasOf(rec.kind, p, skill ? pointFor(ofMob ? slots.find((x) => framesOf(t[x]).includes(node))?.split('/')[0] : game ? (/^(ball|hit)/.exec(slots.find((x) => framesOf(t[x]).includes(node)) || '')?.[1] || 'effect') : Object.keys(LOOKS).find((x) => framesOf(t[x]).includes(node)), p.w, p.h) : equip ? [Math.round(p.w / 2), Math.round(p.h / 2)] : rec.kind === 'pet' ? petPoint(petPoses(t).find((x) => Object.values(t[x]).includes(node)), p.w, p.h) : [Math.round(p.w / 2), p.h]));
+        Object.assign(node, canvasOf(rec.kind, p, skill ? pointFor(ofMob ? slots.find((x) => framesOf(t[x]).includes(node))?.split('/')[0] : game ? (/^(ball|hit)/.exec(slots.find((x) => framesOf(t[x]).includes(node)) || '')?.[1] || 'effect') : Object.keys(LOOKS).find((x) => framesOf(t[x]).includes(node)), p.w, p.h) : equip || thrown() ? [Math.round(p.w / 2), Math.round(p.h / 2)] : rec.kind === 'pet' ? petPoint(petPoses(t).find((x) => Object.values(t[x]).includes(node)), p.w, p.h) : [Math.round(p.w / 2), p.h]));
         touch();
         return true;
       },
@@ -987,7 +987,7 @@ export function thingsTab(host, kinds, blurb) {
         if (fr[ks[a]] && fr[ks[b]]) [fr[ks[a]], fr[ks[b]]] = [fr[ks[b]], fr[ks[a]]];
       },
       removeFrame: (pose, f) => {
-        if (numKeys(t[pose]).length < 2) { toast('A pose keeps one frame at least: take the pose off on the Looks board instead.', true); return false; }
+        if (numKeys(t[pose]).length < 2) { toast(thrown() ? 'It keeps one frame at least: Take it off, on its Throwable page, takes all of it.' : 'A pose keeps one frame at least: take the pose off on the Looks board instead.', true); return false; }
         if (linkOf(t, pose)) t[pose] = ownFrames(t, pose);
         const v = npcParts(pose, f)[0]?.node;
         if (v) edits.delete(v);
@@ -995,7 +995,7 @@ export function thingsTab(host, kinds, blurb) {
         renumber(t[pose]);
         return true;
       },
-      ...(rec.kind === 'reactor' ? reactorAnim(forMade()) : {}),
+      ...(rec.kind === 'reactor' ? reactorAnim(forMade()) : thrown() ? throwAnim(forMade()) : {}),
     });
   }
 

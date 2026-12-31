@@ -111,11 +111,11 @@ export async function keepFrames(kind, frames, base, folder, said = () => {}) {
  * The window. `name`: what the skill is called (its pictures go in a folder of that name); `backdrop(ctx)` draws what it
  * is seen with, its point at 0, 0. Resolves the frames ({ 0: canvas node, ... }) or nothing.
  * For something alive (a pet): `alive`, with `kind` (whose pictures), `title`, `where` (a line about it), `motion` and
- * `ms` (what it starts with) and `pointOf(w, h)` (a frame's point, its feet otherwise).
+ * `ms` (what it starts with) and `pointOf(w, h)` (a frame's point, its feet otherwise). `from`: the pictures it opens with (canvases).
  */
-export function makeAnimation({ slot, id, folder, backdrop, kind = 'skill', alive = false, title = LOOKS[slot]?.[0] || slot, where = LOOKS[slot]?.[1] || '', motion: first = null, ms = 600, pointOf = (w, hh) => [Math.round(w / 2), hh], start: begin = 'one' }) {
+export function makeAnimation({ slot, id, folder, backdrop, kind = 'skill', alive = false, title = LOOKS[slot]?.[0] || slot, where = LOOKS[slot]?.[1] || '', motion: first = null, ms = 600, pointOf = (w, hh) => [Math.round(w / 2), hh], start: begin = 'one', from = [] }) {
   const moves = alive ? LIVELY : MOTIONS;
-  let way = begin, pic = null, pics = [], gif = [], frames = [], motion = first || (slot === 'ball' ? 'spin' : slot === 'effect' ? 'slash' : 'burst');
+  let way = begin, pic = from[0] || null, pics = [...from], gif = [], frames = [], motion = first || (slot === 'ball' ? 'spin' : slot === 'effect' ? 'slash' : 'burst');
   const v = { frames: alive ? 6 : 8, ms, size: 100, amount: 1, cols: 4, rows: 1, count: 4, back: false };
   return dialog(`An animation: ${title.toLowerCase()}`, (close) => {
     const cv = h('canvas', { class: 'fx-canvas', width: 420, height: 340, 'aria-label': 'How it looks' }), ctx = cv.getContext('2d');
@@ -177,6 +177,7 @@ export function makeAnimation({ slot, id, folder, backdrop, kind = 'skill', aliv
     };
     requestAnimationFrame(tick);
     draw();
+    if (from.length) make();
     return [tabs, h('div', { class: 'fx-maker' }, h('div', null, cv, says, strip), box), h('div', { class: 'dialog-foot' }, h('button', { type: 'button', onclick: () => close(undefined) }, 'Cancel'), go)];
   }, { wide: true });
 }

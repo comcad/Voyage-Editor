@@ -131,6 +131,8 @@ const isMp3 = (buf) => Buffer.isBuffer(buf) && buf.length > 4 && (buf.toString('
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
+/** What a file is now, without reading it: when it was written, and its size; null when it isn't there. */
+const standing = (file) => { try { const s = fs.statSync(file); return `${s.mtimeMs}:${s.size}:${s.ino}`; } catch { return null; } };
 /** Told of each file about to be written or taken out: (file, own), own when it is no copy of something kept elsewhere (ai/history.mjs). */
 let told = () => {};
 export function watchWrites(fn) { told = fn; }
@@ -175,6 +177,7 @@ export class CustomStore {
     this.folders = null;     // an equip's folder of Character, by id
     this.index = null;       // what is published (see published())
     this.texts = new Map();  // a served file's text, made once per change
+    this.kept = new Map();   // the customs folder's files as mirror() left them, and what each was made from
     this.pics = new Map();   // a pictures folder's listing
     this.trackList = null;   // the music folder's listing
     this.gameMusic = null;   // the assets' music sets, read once
@@ -359,9 +362,9 @@ export class CustomStore {
     return out;
   }
   putLive(k, id) {
-    if (k === 'cash') { if (this.putEntry(id)) this.changed(); return this.state(k, id); }
+    if (k === 'cash') { if (this.putEntry(id)) this.changedSoon(); return this.state(k, id); }
     const text = (() => { try { return fs.readFileSync(this.draftFile(k, id)); } catch { return null; } })();
-    if (!text && this.packOf(k, id)) { this.setOn(this.packNumbers(k, id), true); this.changed(); return this.state(k, id); }   // (imported, and not changed: as it came)
+    if (!text && this.packOf(k, id)) { this.setOn(this.packNumbers(k, id), true); this.changedSoon(); return this.state(k, id); }   // (imported, and not changed: as it came)
     if (!text) throw bad('Save it first.');
     // a class goes in with its quests; one it no longer has, or whose class goes, comes out
     if (MADE.has(k) || GAME.has(k)) {
@@ -376,17 +379,17 @@ export class CustomStore {
     writeFile(this.liveFile(k, id), text);
     for (const n of out) this.takeOut(k, n);
     if (this.packOf(k, id)) this.packIn(k, id, JSON.parse(text).tree);
-    this.changed();
+    this.changedSoon();
     return { ...this.state(k, id), instead: out.length ? readJson(this.draftFile(k, out[0]))?.words?.name || `${k === 'ui' ? 'look' : 'login screen'} ${out[0]}` : undefined };
   }
   /** Players get the assets' own again (or, for one of your own or an imported one, nothing). */
   unpublish(k, id) {
     this.checkId(k, id);
-    if (k === 'cash') { this.takeEntry(id); this.changed(); return this.state(k, id); }
+    if (k === 'cash') { this.takeEntry(id); this.changedSoon(); return this.state(k, id); }
     for (const q of this.questsOf(k, id, readJson(this.liveFile(k, id))?.tree)) removeFile(this.liveFile('quest', q));
     if (isLook(k) || this.packOf(k, id)) this.takeOut(k, id); else removeFile(this.liveFile(k, id));
     if (this.packOf(k, id)) this.setOn(this.packNumbers(k, id), false);
-    this.changed(); return this.state(k, id);
+    this.changedSoon(); return this.state(k, id);
   }
   /** Takes a look out of the game; it is kept as a draft when it has none. */
   takeOut(k, id) {
@@ -398,11 +401,15 @@ export class CustomStore {
     for (const [file, bytes] of list) if (bytes) writeFile(file, bytes, true); else { onWrite(file, true); fs.rmSync(file, { force: true }); }
     this.pics.clear(); this.trackList = null; this.changed();
   }
-  changed() { this.index = null; this.texts.clear(); clearTimeout(this.later); this.mirror(); }
-  /** The same a moment later: pictures and music come and go many at a time, and the page is given them from here anyway. */
+  changed() { this.index = null; this.texts.clear(); clearTimeout(this.later); this.later = null; this.mirror(); this.failed = false; }
+  /**
+   * The same a moment later: things published, pictures and music come and go many at a time, and the page is given them
+   * from here anyway. When the last time went wrong it is done at once, for whoever asked to be told if it does again.
+   */
   changedSoon() {
+    if (this.failed) { this.changed(); return; }
     this.index = null; this.texts.clear(); clearTimeout(this.later);
-    this.later = setTimeout(() => { try { this.mirror(); } catch (e) { console.error(`The customs folder could not be brought up to date (${e.message})`); } }, 400);
+    this.later = setTimeout(() => { this.later = null; try { this.mirror(); } catch (e) { this.failed = true; console.error(`The customs folder could not be brought up to date (${e.message})`); } }, 400);
   }
 
   // ---------------------------------------------------------------- the customs folder
@@ -475,11 +482,17 @@ export class CustomStore {
       if (base.startsWith(MADE_PIC)) { if (!made.has(dir)) made.set(dir, namesIn(path.join(this.customs, dir))); if (made.get(dir).has(base)) continue; }
       // (a picture packs brought never changes: one that is there is the same)
       if (what.same) { try { if (fs.statSync(path.join(this.customs, rel)).size === fs.statSync(what.file).size) continue; } catch { /* not there yet */ } }
-      const file = path.join(this.customs, rel), data = typeof what === 'string' ? Buffer.from(what) : what.data || fs.readFileSync(what.file);
+      const file = path.join(this.customs, rel), data = typeof what === 'string' ? Buffer.from(what) : what.data;
+      // (neither what it is made from nor the file itself has changed since it was last looked at: nothing is read)
+      const from = data ? crypto.createHash('sha1').update(data).digest('base64') : standing(what.file), was = this.kept.get(rel);
+      if (was && from && was.from === from && was.to === standing(file)) continue;
+      const bytes = data || fs.readFileSync(what.file);
       let same = false;
-      try { same = fs.readFileSync(file).equals(data); } catch { /* not there yet */ }
-      if (!same) writeFile(file, data);
+      try { same = fs.readFileSync(file).equals(bytes); } catch { /* not there yet */ }
+      if (!same) writeFile(file, bytes);
+      this.kept.set(rel, { from, to: standing(file) });
     }
+    for (const rel of this.kept.keys()) if (!want.has(rel)) this.kept.delete(rel);
     this.wrote = new Set(want.keys());
     writeFile(this.writtenFile, JSON.stringify([...this.wrote].sort(), null, 1));
   }
@@ -1335,11 +1348,29 @@ Object.assign(CustomStore.prototype, {
   },
   /** The same of pictures of yours for looks, by name. */
   async ownPictures(names) {
-    const want = (Array.isArray(names) ? names : []).filter((n) => PIC_NAME.test(n)).slice(0, 20000), got = new Array(want.length);
+    const want = lookNames(names), got = new Array(want.length);
     let i = 0;
     await Promise.all(Array.from({ length: 24 }, async () => { while (i < want.length) { const at = i++; got[at] = await fs.promises.readFile(path.join(this.picDir('ui'), `${want[at]}.png`)).catch(() => null); } }));
     const here = want.map((n, at) => [n, got[at]]).filter(([, b]) => b);
     return framed(here.map(([n, b]) => [n, b.length]), here.map(([, b]) => b));
+  },
+  /**
+   * Those pictures in parcels of a few megabytes, and what each is called: the same as long as none of the pictures in it
+   * changes, so the browser can keep them (it keeps nothing that is too large).
+   */
+  async pictureParcels(names) {
+    const want = lookNames(names), is = new Array(want.length), dir = this.picDir('ui'), keys = [];
+    let i = 0, some = [], size = 0;
+    await Promise.all(Array.from({ length: 24 }, async () => { while (i < want.length) { const at = i++; is[at] = await fs.promises.stat(path.join(dir, `${want[at]}.png`)).catch(() => null); } }));
+    const close = () => {
+      if (!some.length) return;
+      const key = crypto.createHash('sha1').update(some.map(([n, s]) => `${n}:${s.size}:${s.mtimeMs}`).join('\n')).digest('hex');
+      this.asked ??= new Map(); this.asked.delete(key); this.asked.set(key, some.map(([n]) => n)); keys.push(key); some = []; size = 0;
+    };
+    want.forEach((n, at) => { if (!is[at]) return; if (size + is[at].size > 2 * 1024 * 1024) close(); some.push([n, is[at]]); size += is[at].size; });
+    close();
+    while (this.asked?.size > 2000) this.asked.delete(this.asked.keys().next().value);
+    return keys;
   },
   /**
    * Many pictures at once: [{ name, label, folder, bytes }] (`fresh`: none in the place of one that is there). Those the editor made (MADE_PIC) are in no
@@ -1388,6 +1419,7 @@ Object.assign(CustomStore.prototype, {
     this.pics.delete(k);
   },
 });
+const lookNames = (names) => (Array.isArray(names) ? names : []).filter((n) => PIC_NAME.test(n)).slice(0, 20000);
 /** Files in one: how long the list is (4 bytes), the list ([[name, size]]), then the files. */
 function framed(list, bytes) { const head = Buffer.from(JSON.stringify(list)), n = Buffer.alloc(4); n.writeUInt32BE(head.length); return Buffer.concat([n, head, ...bytes]); }
 const namesIn = (dir) => { try { return new Set(fs.readdirSync(dir)); } catch { return new Set(); } };
@@ -1456,6 +1488,13 @@ export function customRoutes(api, guard, store) {
   api.get(/^\/ui-file\/(.+)$/, guard, wrap((req, res) => { const file = store.uiFile(req.params[0]); if (!fs.existsSync(file)) { res.json({}); return; } res.type('json').send(fs.readFileSync(file)); }));
   api.get(/^\/ui-pictures\/(.+)$/, guard, wrap((req, res) => res.type('application/octet-stream').send(store.uiPictures(req.params[0]))));
   api.post('/picture-batch/ui', guard, (req, res, next) => { store.ownPictures(req.body?.names).then((b) => res.type('application/octet-stream').send(b), next); });
+  // (the same in two steps, which lets the browser keep them: what parcels they are in, then each of those)
+  api.post('/picture-parcels/ui', guard, (req, res, next) => { store.pictureParcels(req.body?.names).then((keys) => res.json({ keys }), next); });
+  api.get('/picture-batch/ui/:key', guard, (req, res, next) => {
+    const names = store.asked?.get(req.params.key);
+    if (!names) { res.status(404).json({ error: 'Those pictures have to be asked for again.' }); return; }
+    store.ownPictures(names).then((b) => res.set('Cache-Control', 'private, max-age=31536000, immutable').type('application/octet-stream').send(b), next);
+  });
   api.put('/picture-batch/:kind', guard, express.raw({ type: 'application/octet-stream', limit: '64mb' }), (req, res, next) => wrap(() => {
     const k = req.params.kind, buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), n = buf.length > 4 ? buf.readUInt32BE(0) : 0;
     let list = null, at = 4 + n;

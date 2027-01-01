@@ -4,6 +4,7 @@
  * into the assets' customs folder, where Voyage-Client and Voyage-Server read it.
  */
 import express from 'express';
+import compression from 'compression';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -54,6 +55,8 @@ const signedIn = (req) => { if (ai.isTool(req)) return true; if (!PASSWORD) retu
 
 const app = express();
 app.disable('x-powered-by');
+// text (the page, lists, asset files) goes out packed, to whoever isn't on this machine; what is told as it happens never waits for it
+app.use(compression({ level: 4, filter: (req, res) => !local(req) && !/event-stream/.test(String(res.getHeader('Content-Type') || '')) && compression.filter(req, res) }));
 /** Where the game's page is, the one thing the editor shows in a frame (the UI tab): Editor.GameUrl, or port 3000 of the host asked for. */
 const gameOrigin = (req) => { if (GAME_URL) return new URL(GAME_URL).origin; const host = /^(\[[0-9a-f:]+\]|[\w.-]+)(:\d+)?$/i.exec(req.headers.host || '')?.[1]; return host ? `http://${host}:3000 https://${host}:3000` : "'none'"; };
 app.use((req, res, next) => {

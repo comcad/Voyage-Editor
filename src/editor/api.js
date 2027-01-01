@@ -28,7 +28,11 @@ export async function unframed(res) {
   return out;
 }
 /** Pictures of yours for looks, by name: [[name, bytes]], those that are there. */
-export const lookPictures = async (names) => (names.length ? unframed(await api('/picture-batch/ui', { method: 'POST', body: { names }, raw: true })) : []);
+export async function lookPictures(names) {
+  if (!names.length) return [];
+  const { keys } = await api('/picture-parcels/ui', { method: 'POST', body: { names } });
+  return (await Promise.all(keys.map(async (k) => unframed(await api(`/picture-batch/ui/${k}`, { raw: true }))))).flat();
+}
 /** Sends many pictures, for looks unless `kind` says ([{ name, label, folder, blob }]), a few hundred at a time; `say(done, all)` as they go. */
 export async function sendLookPictures(list, say = () => {}, kind = 'ui') {
   for (let i = 0; i < list.length;) {

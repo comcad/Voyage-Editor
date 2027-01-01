@@ -78,13 +78,14 @@ export function windowUi(host) {
     host.resized(true);
     toast(`${forClass.name} has a tab with the skills of ${jobNameOf(job)} now.`);
   }
-  /** The class to see the Skills window of, to choose above the window. */
+  /** The class to see the Skills window of, or the one with the character's stats, to choose above the window. */
   function classBar(s) {
-    if (!UI || s?.id !== 'skill') return null;
-    const el = h('select', { class: 'look-class', 'aria-label': 'Which class’s window', title: 'Every class has a set of jobs of its own on this window' });
+    const stat = s?.cls === 'StatWin';
+    if (!UI || (s?.id !== 'skill' && !stat)) return null;
+    const el = h('select', { class: 'look-class', 'aria-label': 'Which class’s window', title: stat ? 'The classes the game has pictures for are told by those here, any other one by its name' : 'Every class has a set of jobs of its own on this window' });
     const draw = () => {
       const groups = classRows(), key = String(forClass?.keys || '');
-      el.replaceChildren(h('option', { value: '' }, 'Every class'), ...groups.map(([label, rows]) => h('optgroup', { label }, rows.map((r) => h('option', { value: String(r.keys), selected: String(r.keys) === key }, r.name)))));
+      el.replaceChildren(h('option', { value: '' }, stat ? 'As a Hero' : 'Every class'), ...groups.map(([label, rows]) => h('optgroup', { label }, rows.map((r) => h('option', { value: String(r.keys), selected: String(r.keys) === key }, r.name)))));
       el.onchange = () => { forClass = groups.flatMap(([, r]) => r).find((r) => String(r.keys) === el.value) || null; base.pick(null); sel = null; many = []; tellClass(); host.resized(); };
     };
     draw(); classesNow().then(draw, () => {});
@@ -337,6 +338,20 @@ export function windowUi(host) {
     if (classDrawn.key !== key) Object.assign(classDrawn, { key, ops: drawnFor(s.whole, rows, jobLine(forClass.keys[0]), (p) => host.sizeOf?.(p), own, () => { classDrawn.key = ''; host.redraw(); }) });
     return classDrawn.ops;
   }
+  const statDrawn = new Map(), JOB = 'UI/UIWindow.img/Stat/Job';
+  /** The window with the stats as the class has it: its job in the game's pictures, or by its name when it has none (drawJob in the client's ui/player/stat.js). */
+  function statOps(s) {
+    const job = forClass.keys[0], key = `${s.id} ${job} ${jobNameOf(job)}`, kind = Math.floor(job / 1000), branch = Math.floor((job % 1000) / 100), of = (what) => `${JOB}/${what}/${kind === 1 ? 'premium/' : ''}${branch}`;
+    if (statDrawn.has(key)) return statDrawn.get(key);
+    const main = kind > 1 ? null : host.sizeOf?.(of('main')), sub = kind > 1 ? null : host.sizeOf?.(`${of('sub')}/${job}`), out = [];
+    for (const o of s.whole) {
+      const isMain = o.k === 'i' && o.p.startsWith(`${JOB}/main/`), isSub = o.k === 'i' && o.p.startsWith(`${JOB}/sub/`);
+      if (main && sub) out.push(isMain ? { ...o, p: of('main'), w: main[0], h: main[1] } : isSub ? { ...o, p: `${of('sub')}/${job}`, w: sub[0], h: sub[1] } : o.k === 't' && o.t === ']' ? { ...o, x: 66 + sub[0] } : o);
+      else if (isMain) out.push({ k: 't', t: jobNameOf(job), x: 61, y: 66, c: '#000000', f: '12px Arial, sans-serif', al: 'left', b: 'alphabetic' });
+      else if (!isSub && !(o.k === 't' && /^[[\]]$/.test(o.t))) out.push(o);
+    }
+    statDrawn.set(key, out); return out;
+  }
   function sequence(s) {
     screen = s;
     const own = partOf(s), part = UI ? own : own?.pieces || own?.layers ? { pieces: own.pieces, layers: own.layers } : null, now = JSON.stringify([s.id, keyOf(s), part || null]);
@@ -347,6 +362,7 @@ export function windowUi(host) {
     // (with tabs of the look's own, the game's button for the pets is gone)
     if (s.cls === 'EquipWin') { s.whole ??= s.ops; const all = s.pets ? s.ops : s.whole; s.ops = paged() && ownTabs() ? (s.bare ??= new Map()).get(all) || s.bare.set(all, all.filter((o) => !/BtPetEquip/.test(o.p || ''))).get(all) : all; }
     if (s.cls === 'SkillWin' && s.id === 'skill') { s.whole ??= s.ops; s.ops = forClass ? classOps(s) : s.whole; }
+    if (s.cls === 'StatWin') { s.whole ??= s.ops; s.ops = forClass ? statOps(s) : s.whole; }
     const all = host.theirs() ? base.sequence(s) : sorted(base.sequence(s)), open = UI ? pageNow() : 0;
     // (on a page of yours the window is only what it is on, and what is on another page isn't here)
     return !UI || host.theirs() ? all : all.filter((o) => (o.key ? !/^page-[1-9]$/.test(o.item?.when || '') || o.item.when === `page-${open}` : !open || (o.k === 'i' && (isGround(s, o.w, o.h) || /^UI\/Basic\.img\/BtClose\//.test(o.p)))));

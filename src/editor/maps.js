@@ -14,7 +14,7 @@ import { api } from './api.js';
 import { MapDoc, blankMap, KINDS, FIELDS, HINTS, LABELS, FLAGS, PORTAL_TYPES, PORTAL_NOTES, NO_MAP, isWord } from './mapdoc.js';
 import { MapView } from './mapview.js';
 import { mapPlay } from './mapplay.js';
-import { SIZES } from './lookplay.js';
+import { sizePicker } from './lookplay.js';
 import { musicList, musicPanel, importTrack, preview, playButton, trackLength } from './music.js';
 import { exportRecord } from './import.js';
 import { picturesWindow } from './pictures.js';
@@ -587,7 +587,7 @@ export function mapsTab(host, kinds = () => null) {
     parts.add = menu('+ Add', ADD);
     parts.select = button('Select', () => { view.selecting(); canvas.focus(); }, 'select-tool', 'Stop adding: click things on the map to pick and move them (V, or Escape)');
     parts.uses = h('div', { class: 'segmented look-uses', role: 'group', 'aria-label': 'Try it or edit it' }, [['use', 'Try it', 'The map with the game running on it, as players get it', tryIt], ['edit', 'Edit', 'Change what you see', edit]].map(([m, name, title, fn]) => h('button', { type: 'button', 'data-use': m, title, onclick: fn }, name)));
-    parts.trying = h('div', { class: 'map-tools' }, h('select', { 'aria-label': 'The player’s window', title: 'How large the player’s window is', onchange: (e) => { play.size = e.target.value; } }, SIZES.map(([v, name]) => h('option', { value: v }, name))),
+    parts.trying = h('div', { class: 'map-tools' }, sizePicker(play),
       button('Start again', () => play.again(), null, 'From where players arrive, everyone back in their places'));
     parts.editing = h('div', { class: 'map-tools' }, parts.select, parts.mode, parts.layer, parts.show,
       h('span', { class: 'sep' }), button('−', () => view.zoomAt(view.w / 2, view.h / 2, 1 / 1.25), null, 'Zoom out'), button('+', () => view.zoomAt(view.w / 2, view.h / 2, 1.25), null, 'Zoom in'), button('Fit', () => view.fit(), null, 'The whole map (F)'));

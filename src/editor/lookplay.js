@@ -6,12 +6,31 @@
  */
 import { isSeen, keepDrawn } from './playkept.js';
 import { lookPictures } from './api.js';
-import { h, fill } from './ui.js';
+import { h, fill, dialog } from './ui.js';
 
 const PIC = /^_custom\/ui\/(.+)\.png$/;
 /** How large the player's window is taken to be: 0 for the room there is. */
 export const SIZES = [['0', 'As large as fits'], ['800x600', '800×600'], ['1024x768', '1024×768'], ['1280x720', '1280×720'], ['1366x768', '1366×768'], ['1920x1080', '1920×1080']];
 export const PHONES = [['844x390', 'Phone, 844×390'], ['667x375', 'Small phone, 667×375'], ['1024x768', 'Tablet, 1024×768']];
+
+const named = (v) => v.replace('x', '×'), order = (a, b) => parseInt(a) - parseInt(b) || Number(a.split('x')[1]) - Number(b.split('x')[1]);
+let mine = [];   // the sizes that were typed in
+/** To choose how large the player's window is: these, those the bar has a version for (`more`), and any other. `phones`: those to choose from in their place. */
+export function sizePicker(play, phones = null, more = []) {
+  const el = h('select', { 'aria-label': 'The player’s window', title: 'How large the player’s window is', onchange: () => { if (el.value === 'other') ask(); else play.size = el.value; } });
+  const draw = () => {
+    const known = SIZES.slice(1).map(([v]) => v), all = phones || [SIZES[0], ...[...new Set([...known, ...more, ...mine])].sort(order).map((v) => [v, `${named(v)}${more.includes(v) ? ' (has its own bar)' : ''}`]), ['other', 'Another size...']];
+    fill(el, all.map(([v, name]) => h('option', { value: v, selected: v === play.size }, name)));
+  };
+  async function ask() {
+    const now = play.size === '0' ? [innerWidth, innerHeight] : play.size.split('x').map(Number), num = (i, label, lo, hi) => h('label', null, label, h('input', { type: 'number', min: lo, max: hi, value: now[i], required: true, oninput: (e) => { now[i] = Number(e.target.value); } }));
+    const ok = await dialog('How large is the player’s window?', (close) => h('form', { class: 'form', onsubmit: (e) => { e.preventDefault(); close(true); } }, h('p', { class: 'muted' }, 'The part of the browser the game is in, in pixels. In the game it is the Screen Size option, divided by its UI Size.'), h('div', { class: 'look-move' }, num(0, 'Wide', 800, 3840), num(1, 'tall', 400, 2160)), h('div', { class: 'side-buttons' }, h('button', { type: 'submit', class: 'primary' }, 'Use it'))));
+    if (ok) { const v = `${Math.round(now[0])}x${Math.round(now[1])}`; if (!mine.includes(v)) mine.push(v); play.size = v; }
+    draw();
+  }
+  draw();
+  return el;
+}
 
 /** `t`: { address(), art, tree(): the look's tree (or {} for the game's own), picked(m), failed(id), login, step(id) }. */
 export function lookPlay(t) {

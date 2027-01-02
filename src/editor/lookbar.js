@@ -33,7 +33,8 @@ export function barParts(B, edge) {
 }
 /**
  * The recorded bar as a look's settings lay it out: a list of drawings to go in place of `raw`. `sizeOf(path)`: [w, h] of a picture;
- * `menuAt`: where the thing that opens the menu is, for the menu to stand over ({ x, y, w }).
+ * `menuAt`: where the thing that opens the menu is, for the menu to stand over ({ x, y, w }). The client opens it at the same place
+ * (statusbar.js, openMenu), and as far from there as B.menus says.
  */
 export function layBar(raw, B, edge, sizeOf, menuAt) {
   if (!B) return raw;
@@ -52,8 +53,9 @@ export function layBar(raw, B, edge, sizeOf, menuAt) {
     if (of === 'menu') {
       // (nothing on the bar opens this one: it is shown over what opens the other, or where it was, whole)
       if (/backgrnd$/.test(o.p)) {
-        const to = menuAt?.(/GameMenu/.test(o.p) ? 'menu' : 'shortcut') || (B.own && (menuAt?.('menu') || menuAt?.('shortcut') || { x: o.x, y: o.y + o.h, w: o.w })), x = to && Math.round(to.x + to.w / 2 - o.w / 2);
-        menu = to ? { dx: (B.own ? Math.max(-edge.l, Math.min(800 + edge.r - o.w, x)) : x) - o.x, dy: to.y - o.h - o.y } : null;
+        const k = /GameMenu/.test(o.p) ? 'menu' : 'shortcut', over = menuAt?.(k) || null, far = B.menus?.[k]?.[over ? 'over' : 'free'] || [0, 0];
+        const to = over || { x: o.x, y: o.y + o.h, w: o.w }, x = Math.round(to.x + to.w / 2 - o.w / 2) + far[0];
+        menu = { dx: (B.own ? Math.max(-edge.l, Math.min(800 + edge.r - o.w, x)) : x) - o.x, dy: to.y - o.h - o.y + far[1] };
       }
       out.push(menu ? { ...o, of, x: o.x + menu.dx, y: o.y + menu.dy } : o);
       return;

@@ -22,7 +22,7 @@ import { makeZip, readZip } from './zip.js';
 import { isObj } from './refs.js';
 import { COLOURS, LOGIN, filesOfLook } from './uilook.js';
 import { phoneUi } from './looksphone.js';
-import { lookPlay, SIZES, PHONES } from './lookplay.js';
+import { lookPlay, sizePicker, PHONES } from './lookplay.js';
 import { windowUi } from './lookpieces.js';
 import { shelf, SHELF } from './lookshelf.js';
 import { isGround, wordsFor } from './lookrules.js';
@@ -434,7 +434,7 @@ export function looksTab(host, kind = 'ui') {
     fill(bar, uses, onPhone ? null : h('button', { type: 'button', class: 'look-add', onclick: addOne, title: LOG ? 'A picture or text on the screen that is open' : 'A picture, text, a button that opens something, a bar: on the window that is open' }, '+ Add'),
       picking ? h('span', { class: 'chip on' }, 'Click the piece you want to change') : null,
       h('div', { class: 'segmented', role: 'group', 'aria-label': 'Which look to show' }, [[false, 'Yours'], [true, 'The game’s']].map(([v, name]) => h('button', { type: 'button', class: v === theirs ? 'on' : null, 'aria-pressed': v === theirs, onclick: () => { theirs = v; drawBar(); play.touched(); } }, name))),
-      h('select', { 'aria-label': 'The player’s window', title: 'How large the player’s window is', onchange: (e) => { play.size = e.target.value; } }, (onPhone ? PHONES : SIZES).map(([v, name]) => h('option', { value: v, selected: v === play.size }, name))),
+      sizePicker(play, onPhone ? PHONES : null, win?.barSizes?.() || []),
       h('span', { class: 'spacer' }), LOG ? h('button', { type: 'button', onclick: () => play.again(), title: 'From the title, with the first characters again' }, 'Start again') : [win && !onPhone ? win.classBar?.(screen) : null, h('button', { type: 'button', onclick: () => play.closeAll() }, 'Close all windows')]);
   }
   function drawBar2(uses) {
@@ -777,7 +777,7 @@ export function looksTab(host, kind = 'ui') {
     if (pane === 'layers') return [win.layersSide() || h('p', { class: 'muted' }, 'A tooltip is as large as what is in it: it has no layers.')];
     if (pane === 'window') return [own.isBar() ? own.sizeSide() : null, win.windowSide(), win.spotSide?.() || null, own.isBar() ? null : [own.sizeSide(), own.screenSide()], windowSide()].flat();
     if (pane === 'look') return [wholeSide()];
-    if (win.can() && win.many.length) return [win.manySide(manyBox())];
+    if (win.can() && win.many.length) return [win.manySide(manyBox()), win.menuSide()];
     if (!own.sel && !piece) return [startSide()];
     return [onChatLine() ? h('section', { class: 'group look-typed' }, h('h3', null, 'What players type'), typedRow(false, 'Its colour')) : null, own.sel ? own.pieceSide() : piece ? pieceSide() : h('p', { class: 'muted' }, screen ? LOG ? 'Click a piece to change it. Click again in the same place to get at what is under it. A picture can be dropped right on it.' : 'Click a piece of the window to change it. Click again in the same place to get at what is under it. A picture can be dropped right on a piece.' : 'Click a picture to change it.'), win && screen && piece ? win.doesSide({ pic: pieceOf(part) }, statesOf(piece)) : null, win && screen && piece ? h('section', { class: 'group' }, h('h3', null, LOG ? 'On this screen' : 'In this window', isSet(pieceOf(part)) ? h('span', { class: 'muted' }, ' (the whole box)') : null), win.can() ? win.tools({ pic: pieceOf(part) }, { moves: !own.boardOf(piece.base) && !own.boardOf(part) && byRule(piece) }) : h('p', { class: 'muted' }, 'A tooltip’s pieces go where what is in it puts them.')) : null];
   }
